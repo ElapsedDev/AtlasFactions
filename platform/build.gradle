@@ -1,0 +1,13 @@
+plugins {
+    id 'java-library'
+}
+
+group = "${rootProject.group}.platform"
+
+dependencies {
+    implementation project(':core')
+
+    compileOnly libs.spigot.legacy.api
+
+    testImplementation libs.spigot.legacy.api
+}

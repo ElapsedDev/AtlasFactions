@@ -1,0 +1,249 @@
+# Testing Strategy
+
+## Status
+
+The community candidate requires the full release gate and an exact-server smoke run. Historical runs apply to their recorded artifacts.
+
+## Local verification commands
+
+Run every server-free verification layer and the structural compatibility gates with:
+
+```text
+bash ./gradlew check --console=plain
+```
+
+Run the stricter release-candidate gate and write both artifact checksum files with:
+
+```text
+bash ./gradlew clean releaseCheck --console=plain
+```
+
+Run the complete multi-project build with `bash ./gradlew buildAll --console=plain`. Run an individual
+layer with `test`, `mockTest`, or `serverHarnessTest`. `testAll` includes Core, storage, compatibility,
+platform-fork, NMS, and integration tests. Core unit, MockBukkit, and server-harness reports are
+written under `core/build/reports/tests`; JSON reports are under
+`storage/json/build/reports/tests`. All test tasks use JUnit 5,
+stop after the first failure, and reject an otherwise successful run that contains skipped tests.
+
+Tests use temporary directories and synthetic data. They must not read or overwrite a developer's
+server data directory.
+
+## Current automated coverage
+
+- Missing-file behavior and load/save round trips for factions, players, board claims, faction
+  action records, and miscellaneous data.
+- Format 0 loading, format 1 envelopes, ordered field migrations, post-load defaults, strict store
+  validation, and refusal of unknown future formats.
+- Opaque namespaced feature-data preservation through faction, player, and global-state load/save
+  cycles, including the player record copy path.
+- Recursive JSON tree-copy detachment against the Gson 2.2.4 compatibility surface.
+- Dormant faction disguise-string preservation through load/save after retirement of the external
+  disguise runtime, so later downgrades do not lose the former value.
+- Commons number formatting, pagination bounds, random-number bounds, time wrapping, duration
+  formatting, Roman numerals, and bold-text widths.
+- Temporary-file interruption, failed replacement, one-generation backup creation, validated
+  recovery, corrupt-file quarantine, non-file path rejection, and unrecoverable live-plus-backup
+  failure.
+- Faction lookup by ID and normalized tag, color/punctuation normalization, stale-index repair,
+  special factions, new faction IDs, and save snapshots.
+- Player lookup by UUID, player, and offline player; concurrent create-once caching; removal; and
+  read-only collection exposure.
+- Runtime claim parsing, lookup, counts, per-world counts, malformed claim filtering, and portable
+  save format.
+- Stale menu-executor removal, invalid player-faction and orphaned-claim repair, preservation of
+  valid claims, and Bukkit chunk leases that never release chunks loaded by another owner.
+- Relation resolution, role ordering and aliases, and faction permission assignment and lookup.
+- Duplicate and unconfigured manager initialization, active-lifecycle access, shutdown flushes,
+  safe shutdown before initialization, and post-disable manager rejection.
+- The 379-line manager signature, Commons/Core class ownership, forbidden Commons/Core
+  dependencies, and Java 8 class-file versions.
+- `plugin.yml` entrypoint, version, root command, alias, and permission hierarchy.
+- Critical `config.yml` defaults, including JSON as the standalone storage backend.
+- Full MockBukkit enable/disable lifecycle, JSON backend selection, manager availability, root
+  command registration, task/executor/writer shutdown, online-player lookup, and live Bukkit
+  statistics.
+- Lifecycle startup rollback, reverse-order and failure-isolated cleanup, bounded executor lanes,
+  thread naming, queue rejection, and post-shutdown work rejection.
+- Detached JSON snapshots, ordered cross-file writes, same-file revision coalescing, bounded queue
+  rejection, synchronous failure propagation, and shutdown flushing.
+- Tick partition balance, unique membership, full-cycle coverage, removal, and stable cycling.
+- A source audit that rejects common-pool futures, unmanaged gameplay threads/executors/timers,
+  parallel common-pool streams, and direct scheduler bypasses.
+- A shared-platform boundary audit that rejects direct CraftBukkit and NMS coupling.
+- A configuration boundary audit that rejects direct gameplay `getConfig()` access and configured
+  ItemBuilder construction outside AtlasConfig and the deprecated compatibility bridge.
+- Detached configured-item creation, hot-reload catalog replacement, last-valid/default behavior,
+  and deprecated ItemBuilder bridge behavior without a second configured-item cache.
+- Dynamic user-defined shop-item publication without enum changes, rejected-definition fallback,
+  and equivalent Legacy/Modern colored-pane material handling.
+- An exact-NMS boundary audit that rejects reflection and imports from a different server revision.
+- Integration dependency-name filtering, leading-major parsing, provider priority, unsupported and
+  ambiguous selection, construction failure wrapping, null-adapter rejection, and immutable typed
+  construction services.
+- Direct WorldGuard 6 and 7 provider ranges, shared-source optional-API isolation, reflection and
+  cross-generation source gates, merged provider descriptors, and rejection of bundled WorldGuard
+  or WorldEdit classes.
+- Direct LuckPerms 5 and Vault 1 provider ranges, merged permission-provider descriptors, Java 8
+  adapter packaging, and rejection of bundled LuckPerms or Vault API classes.
+- Direct Vault 1 economy provider range, merged economy-provider descriptor, Java 8 adapter
+  packaging, and rejection of bundled Vault API classes.
+- Non-null permission fallback, preserved hook descriptors, Bukkit-authoritative command checks,
+  local permission descriptions and denial messages, group-metadata failure isolation, and
+  permission lifecycle reset.
+- Region behavior when WorldGuard is absent, configured-required absence during MockBukkit startup,
+  fail-closed runtime query results, per-operation failure log limiting, and lifecycle reset.
+- Non-null economy fallback, preserved hook descriptors, lifecycle reset, finite and non-negative
+  amount validation, successful short-form balance modification, failed-deposit refund, and
+  rate-limited runtime provider failure isolation.
+- Direct CombatTagPlus 1 provider range, exact soft-dependency name, merged combat-provider
+  descriptor, non-null absent fallback, lifecycle reset, preserved hook descriptors, fail-closed
+  runtime lookup, log limiting, local-API isolation, and rejection of bundled CombatTagPlus classes.
+- Direct PlaceholderAPI 2 provider range, exact soft-dependency name, merged placeholder-provider
+  descriptor, non-null original-text fallback, absent-plugin lifecycle, preserved resolver methods,
+  faction/no-faction values, malformed-index handling, one-time runtime failure reporting,
+  optional-API isolation, and rejection of bundled PlaceholderAPI classes.
+- Direct EssentialsX 2.18+ provider range, major/minor parsing, exact soft-dependency name, merged
+  provider descriptor, non-null Bukkit fallback, absent-plugin lifecycle, preserved hook/facade
+  descriptors, exact `/back` matching, operation-specific runtime fallbacks, one-time logging,
+  retired Galactic source isolation, and rejection of bundled Essentials API classes.
+- Dual EssentialsX API-surface compilation against the oldest supported 2.18.0.0 JAR and the
+  officially published 2.21.2 API artifact.
+- Direct AtlasStacker/MobStacker 1, AdvancedSpawners 1-3, and FactionsKore 0.4+ provider ranges;
+  exact retained/retired soft-dependency metadata; non-null Bukkit count fallback; invalid-count
+  normalization; lifecycle reset; facade compatibility; merged provider descriptors; direct API
+  isolation; and rejection of bundled approved or retired spawner APIs.
+- Direct CoreProtect plugin/API range validation, neutral history records, unavailable and failed
+  lookup behavior, one-time logging, inspect-command activation, lifecycle state, service
+  descriptors, shared-source isolation, and rejection of bundled CoreProtect classes.
+- Direct PrinterMode 1.6+ provider range, policy allow/deny behavior, fail-closed exceptions,
+  adapter-owned listener cleanup, lifecycle state, test-only stripped-API fixture, service
+  descriptor, and rejection of PrinterMode plus retired GenBuckets/SupremeHoes APIs.
+- Minecraft version parsing, required-versus-optional capability policy, provider priority,
+  unknown-provider rejection, ambiguous-provider rejection, and compatibility lifecycle cleanup.
+- Legacy and Modern provider ranges plus material-name and legacy-data conversion.
+- Direct Paper 1.17 and 1.18 provider ranges, recognized Paper-descendant selection, plain-Spigot
+  fallback, direct Folia 1.19.4+ selection, provider priority, capability reporting, player-profile
+  ownership, and direct equipment classification.
+- A fork-source boundary that rejects reflective dispatch, prevents direct Paper/Folia calls from
+  entering the shared baseline, and requires each versioned child to retain its owned direct call.
+- Full shared-Bukkit compilation against Spigot 1.8.8 and Modern-adapter compilation against
+  Spigot 1.17.1.
+- Direct item-data and colored-particle module compilation against BuildTools-provided Spigot
+  1.8.8, 1.12.2, and 1.16.5 implementations.
+- Complete Legacy Java 8 and Modern Java 17 artifact bytecode scans, exact provider service files,
+  distribution metadata, rejection of cross-distribution provider leakage, and rejection of
+  bundled Paper APIs.
+- Console execution of `/f version`, administrator `/f health`, and `/f save`, including a
+  non-administrator permission rejection for the health command.
+- Real-server harness argument, EULA, executable, storage-output, and fatal-log validation.
+
+The tests found and now protect defects in permission-map attachment, optional-economy startup,
+console command responses, manager lifecycle state, normalized lookup indexes, mutable collection
+exposure, and cross-project API ownership.
+
+## Synthetic storage fixtures
+
+Synthetic format 0 fixtures live under
+`storage/json/src/test/resources/fixtures/storage/current`:
+
+```text
+manifest.json
+factions.json
+players.json
+board.json
+faction_actions.json
+misc_data.json
+```
+
+They contain fixed fictional IDs, timestamps, world names, balances, claims, and records. They are
+not copied from a live server. The fixtures represent the unwrapped JSON shape that the new engine
+treats as format 0; round-trip tests verify that their next save writes the format 1 envelope.
+AtlasFactions has no deployed data yet, so there are no release-derived legacy fixtures at this
+stage.
+
+Once a public release writes server data, each supported storage format must retain a sanitized
+fixture or an equivalent generated compatibility case. A format change must add a migration test
+and a downgrade/export compatibility test before release.
+
+The runtime and fixture tests share `PersistenceGsonFactory`. This keeps adapter configuration in
+one place and prevents the test serializer from drifting away from the plugin serializer.
+
+Some `FPlayer` getters intentionally query the live Bukkit server. Storage tests verify the raw
+persisted values for those fields rather than pretending that the getters are server-free. Live
+behavior belongs in the server-backed layers below.
+
+## Test layers
+
+### Pure JUnit
+
+Use pure JUnit for domain behavior, managers, storage contracts, serialization, configuration, and
+other code that does not require a running Bukkit server. This is the fastest gate and runs on
+every build.
+
+### Mock server
+
+The `mockTest` task uses MockBukkit `4.35.0`, pinned to the same Paper `1.21.4` API as the current
+reference build. It verifies modern Bukkit-facing lifecycle, player, integration-degradation, and
+command behavior. It also verifies that optional WorldGuard absence is safe, configured
+WorldGuard protection refuses an absent dependency, and absent external permission providers keep
+Bukkit checks active. It is a development aid, not proof that Minecraft 1.8, NMS, WorldGuard,
+LuckPerms, Vault, CombatTagPlus, PlaceholderAPI, or EssentialsX behavior works on a real server.
+Legacy MockBukkit code is too old to serve as the compatibility certificate for the planned Legacy
+distribution.
+
+### Real server smoke test
+
+The `serverSmokeTest` task implements the real-server harness. It does not run as part of `check`
+and does not download or modify a server installation. It requires a local server JAR and explicit
+confirmation that the Minecraft EULA has been accepted:
+
+```text
+bash ./gradlew serverSmokeTest --console=plain \
+  -Patlas.serverJar=/absolute/path/to/server.jar \
+  -Patlas.acceptMinecraftEula=true
+```
+
+Optional settings:
+
+```text
+-Patlas.serverJava=/absolute/path/to/java
+-Patlas.serverStartupTimeout=300
+-Patlas.serverShutdownTimeout=60
+-Patlas.serverMaxMemory=1024M
+-Patlas.pluginJar=/absolute/path/to/AtlasFactions-Legacy-or-Modern.jar
+```
+
+Each invocation creates a unique directory under `build/server-smoke`; it never reuses or deletes a
+real server directory. The task builds and copies the shaded plugin, writes isolated server
+configuration, chooses an available local port, and then:
+
+1. Start the server with an isolated data directory and bounded timeout.
+2. Confirm AtlasFactions selected JSON and completed its storage checks.
+3. Run `/f version` and require its expected player-facing response.
+4. Run `/f health` as console and require the administrator report header.
+5. Run `/f save` and require save confirmation.
+6. Stop cleanly and verify the process exit.
+7. Require all five format 1 JSON envelopes and the three system factions.
+8. Restart the same generated server directory and repeat the checks.
+9. Fail on plugin enable/disable errors, missing classes, task exceptions, timeouts, or non-zero
+   exits while allowing documented optional-integration warnings.
+
+Successful runs retain both console logs, generated data, copied plugin, metadata, and a
+`SMOKE_TEST_PASSED.txt` marker in the unique run directory. Failed runs retain the same artifacts
+without the success marker.
+
+When `atlas.pluginJar` is omitted, the task uses the Modern artifact. Supplying the Legacy artifact
+allows the same two-cycle harness to certify a Legacy server anchor. Mock tests and a convenient
+interactive server launcher do not replace this process. A
+Minecraft version is supported only after its real-server row passes.
+
+## Remaining live-server gate
+
+- Add focused listener and event cases where MockBukkit implements the required platform behavior.
+- Run `serverSmokeTest` on every remaining compatibility anchor.
+- Record intentionally preserved behavior discovered during the server runs.
+
+Spigot 1.16.5 has passed the automated Legacy startup, health, save, JSON-envelope, restart, and
+shutdown smoke sequence. That closes the basic smoke row only; representative gameplay and the
+remaining Legacy and Modern anchors still require recorded successful runs. The harness can test
+either distribution through `atlas.pluginJar`.

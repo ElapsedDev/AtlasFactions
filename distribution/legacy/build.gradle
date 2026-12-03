@@ -1,0 +1,45 @@
+plugins {
+    id 'java'
+    alias(libs.plugins.shadow)
+}
+
+dependencies {
+    implementation project(':core')
+    implementation project(':platform')
+    implementation project(':storage:json')
+    implementation project(':compatibility:legacy')
+    gradle.ext.atlasBuildProjects.findAll { it.startsWith(':integrations:') }.each { adapter ->
+        implementation project(adapter)
+    }
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.named('shadowJar') {
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    filesMatching('META-INF/services/**') {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+    archiveBaseName.set('AtlasFactions-Legacy')
+    archiveVersion.set(project.version.toString())
+    archiveClassifier.set('')
+    destinationDirectory.set(rootProject.layout.buildDirectory.dir('libs'))
+
+    relocate 'com.cryptomorin.xseries', 'com.massivecraft.factions.shade'
+    relocate 'org.apache.commons.io', 'com.massivecraft.factions.shade.commons.io'
+    relocate 'org.apache.commons.lang3', 'com.massivecraft.factions.shade.commons.lang3'
+
+    from(rootProject.file('LICENSE')) { into 'META-INF/AtlasFactions' }
+    from(rootProject.file('notices')) { into 'META-INF/AtlasFactions/notices' }
+    mergeServiceFiles()
+
+    exclude 'META-INF/versions/**/module-info.class'
+    exclude 'META-INF/*.DSA'
+    exclude 'META-INF/*.RSA'
+}
+
+tasks.named('assemble') {
+    dependsOn tasks.named('shadowJar')
+}

@@ -1,0 +1,141 @@
+package com.massivecraft.factions.persist.store.factions;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.persist.store.StorageTestSupport;
+import com.massivecraft.factions.storage.json.JsonStorageException;
+import com.massivecraft.factions.structure.Role;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class JSONFactionsStoreTest {
+
+    @TempDir
+    Path temporaryDirectory;
+
+    private Gson gson;
+
+    @BeforeEach
+    void setUp() {
+        gson = StorageTestSupport.createGson();
+    }
+
+    @Test
+    void missingFileLoadsAsEmptyMap() {
+        File file = temporaryDirectory.resolve("missing-factions.json").toFile();
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+
+        assertTrue(store.load().isEmpty());
+    }
+
+    @Test
+    void factionFixtureSurvivesMigrationAndReload() throws Exception {
+        File file = StorageTestSupport.copyFixture("factions.json", temporaryDirectory);
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+
+        Map<String, Faction> factions = store.load();
+        assertFixtureFaction(factions);
+
+        store.save(factions, true);
+
+        assertTrue(StorageTestSupport.readVersionedData(file).has("10"));
+        assertFixtureFaction(store.load());
+    }
+
+    private static void assertFixtureFaction(Map<String, Faction> factions) {
+        Faction faction = factions.get("10");
+
+        assertEquals(1, factions.size());
+        assertEquals("10", faction.getId());
+        assertEquals("Atlas", faction.getTag());
+        assertEquals("Synthetic fixture faction", faction.getDescription());
+        assertEquals(2250.5, faction.getValue());
+        assertEquals(750.25, faction.getBalance());
+        assertEquals(75, faction.getPoints());
+        assertEquals(3200, faction.getTNT());
+        assertEquals(450, faction.getExp());
+        assertEquals(-1, faction.getShieldStart());
+        assertEquals(-1, faction.getShieldEnd());
+        assertEquals(Role.RECRUIT, faction.getDefaultRole());
+    }
+
+    @Test
+    void unversionedFactionMissingAddedFieldsReceivesSchemaDefaults() throws Exception {
+        File file = temporaryDirectory.resolve("minimal-factions.json").toFile();
+        Files.write(file.toPath(), "{\"20\":{\"tag\":\"Minimal\"}}".getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+
+        Faction faction = store.load().get("20");
+
+        assertEquals("20", faction.getId());
+        assertEquals(Role.RECRUIT, faction.getDefaultRole());
+        assertEquals(Conf.defaultMaxVaults, faction.getMaxVaults());
+        assertEquals(-1, faction.getShieldStart());
+        assertEquals(-1, faction.getShieldEnd());
+
+        Map<String, Faction> migrated = store.load();
+        store.save(migrated, false);
+
+        Faction reloaded = store.load().get("20");
+        assertEquals(Role.RECRUIT, reloaded.getDefaultRole());
+        assertEquals(-1, reloaded.getShieldStart());
+        assertTrue(StorageTestSupport.readVersionedData(file).has("20"));
+    }
+
+    @Test
+    void namespacedFeatureDataSurvivesLoadAndSave() throws Exception {
+        File file = temporaryDirectory.resolve("future-faction-data.json").toFile();
+        String featureData = "{\"exampleaddon:missions\":{\"level\":3,"
+                + "\"missions\":[\"capture\",\"raid\"],\"enabled\":true}}";
+        String content = "{\"formatVersion\":1,\"data\":{\"10\":{\"tag\":\"Atlas\","
+                + "\"featureData\":" + featureData + "}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+
+        Map<String, Faction> loaded = store.load();
+        store.save(loaded, true);
+
+        JsonObject savedFaction = StorageTestSupport.readVersionedData(file).getAsJsonObject("10");
+        assertEquals(new JsonParser().parse(featureData), savedFaction.get("featureData"));
+    }
+
+    @Test
+    void retiredDisguiseValueSurvivesLoadAndSaveForDowngrades() throws Exception {
+        File file = temporaryDirectory.resolve("retired-disguise-data.json").toFile();
+        String content = "{\"formatVersion\":1,\"data\":{\"10\":{\"tag\":\"Atlas\","
+                + "\"disguiseType\":\"CREEPER\"}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+
+        Map<String, Faction> loaded = store.load();
+
+        assertEquals("CREEPER", loaded.get("10").getDisguiseType());
+
+        store.save(loaded, true);
+
+        JsonObject savedFaction = StorageTestSupport.readVersionedData(file).getAsJsonObject("10");
+        assertEquals("CREEPER", savedFaction.get("disguiseType").getAsString());
+    }
+
+    @Test
+    void invalidFactionDocumentNeverLoadsAsEmptyData() throws Exception {
+        File file = temporaryDirectory.resolve("invalid-factions.json").toFile();
+        Files.write(file.toPath(), "{invalid".getBytes(StandardCharsets.UTF_8));
+
+        assertThrows(JsonStorageException.class, () -> new JSONFactionsStore(file, gson).load());
+    }
+}

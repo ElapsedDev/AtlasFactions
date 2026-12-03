@@ -1,0 +1,355 @@
+# AtlasFactions gameplay and feature settings
+# Missing defaults are restored automatically without replacing existing values.
+
+
+faction-settings:
+  ftop-value-inside-baseregion-only: true
+  prevent-self-explosion-in-land: true
+  anti-tracker-bot: true
+  anti-tracker-placeholders:
+    - "{chunks}"
+  wand-regions: false
+  max-relations:
+    enabled: true
+    ally: 0
+    truce: 0
+    neutral: -1
+    enemy: -1
+  warmups:
+    f-warp: 5
+    f-home: 5
+  world-border-buffer: 1
+  allow-overclaim: true
+  powerfreeze: 0
+  buffer-zone: 0
+  hcf-enabled: false
+  dtr: false
+  raidable: false
+  stuck:
+    delay: 30
+    radius: 10
+  base-region-radius: 32
+  default-relation: enemy
+  faction-map-cooldown: 2000
+  disable-pistons-in-territory: false
+  toggles:
+    shields_lock: false
+    spawner_lock: false
+    sotw: false
+    grace: false
+  minimal-show: false
+  broadcast:
+    open: false
+    disband: false
+    creation: true
+  show-exempt:
+    - "Wilderness"
+  default-rules:
+    - '&6&lFACTION RULES:'
+    - '&e&l#1 &fNo Insiding'
+    - '&e&l#2 &fNo Bitch Claims'
+    - '&e&l#3 &fNo Marging'
+    - '&e&l#4 &fNo Exploiting or Glitching'
+    - '&e&l#5 &fNo Account Sharing'
+    - '&7'
+    - '&fUse &e/f rules add <rule> &fto add a rule'
+  near-radius: 50
+  title-bar:
+    enabled: true
+    faction-land-change:
+      title: "<faction>"
+      subtitle: "<description>"
+  see-chunk:
+    particles: true
+    interval: 5
+
+commands:
+  alt: true
+  money-vault: true
+  exp-vault: true
+  tnt-vault: true
+  focus: true
+  inspect-mode: true
+  login-monitor: true
+  logs: true
+  near: true
+  faction-homes: true
+  self-coords: true
+  # Reserved for a future Atlas-owned disguise engine.
+  disguises: false
+  drain: true
+  fly: true
+  fly-particles: true
+  see-chunk: true
+  player-settings: true
+  faction-shields: true
+  faction-shop: true
+  stuck: true
+  rules: true
+  paypal: true
+  discord: true
+  vault: true
+  upgrades: true
+  points: true
+  tnt: true
+  tnt-fill: true
+  warp: true
+  roster: true
+  raidclaims: true
+
+#
+# Prevent players from setting home permanently in enemy claims
+# with an expiration status.
+#
+anti-sethome:
+  enabled: true
+  expiration: 90000
+
+#
+# Faction Chest Settings
+# A private vault for factions to store valuable items shared acrossed
+# trusted/permissed ranks/players
+#
+chest-settings:
+  title: "&6&l<faction>'s &fFaction Chest"
+  blacklisted-items:
+    - STONE:0
+
+#
+# Faction Top Settings
+#
+factiontop-settings:
+  entries: 10
+  chunks-per-tick: 30
+  broadcast-changes:
+    enabled: true
+    places: 3
+    entry: |
+      &7
+      &7
+      &r               &6&lFaction Top Warning
+      &r     &fPosition &6#<position>&f has been knocked!
+      &e<new-faction> &fhas taken over &e<old-faction> &fhaving &e$<value> &fmore!
+      &7
+      &7
+  update-interval: 1800000
+  message:
+    tooltip:
+      - "&a&l&nF Top Summary for&r <faction>"
+      - ""
+      - "&fTotal 24 hour change $&a<value-overview>"
+      - ""
+      - "&fSpawner Value: &6$<value>"
+      - "&fPotential Value: &6$<potential-value>"
+      - ""
+      - "&a&l&nPlaced Spawner Values"
+      - ""
+      - "&6Spider Spawner: &7$<SPIDER-value> &7(&f<SPIDER>&7)"
+      - "&6Zombie Spawner: &7$<ZOMBIE-value> &7(&f<ZOMBIE>&7)"
+      - "&6Skeleton Spawner: &7$<SKELETON-value>  &7(&f<SKELETON>&7)"
+      - "&6Creeper Spawner: &7$<CREEPER-value> &7(&f<CREEPER>&7)"
+      - "&6Blaze Spawner: &7$<BLAZE-value> &7(&f<BLAZE>&7)"
+      - "&6Enderman Spawner: &7$<ENDERMAN-value> &7(&f<ENDERMAN>&7)"
+      - "&6Iron Golem Spawner: &7$<IRON_GOLEM-value> &7(&f<IRON_GOLEM>&7)"
+      - "&6Villager Spawner: &7$<VILLAGER-value> &7(&f<VILLAGER>&7)"
+      - "&6Squid Spawner: &7$<SQUID-value> &7(&f<SQUID>&7)"
+    header: "&6_________.[ &a&lTop Factions &6]._________"
+    empty: "&cThere is currently no faction worthy of this spot."
+    entry: "&6<position>.&c <faction> &6Total: &7$<value>"
+    footer: "&7"
+  time-elapsed: 120000
+  spawner-values:
+    SPIDER: 250000
+    SKELETON: 500000
+    ZOMBIE: 500000
+    CREEPER: 6000000
+    BLAZE: 1000000
+    ENDERMAN: 1500000
+    IRON_GOLEM: 2000000
+    SQUID: 20000000
+    VILLAGER: 4000000
+  block-values:
+    BEDROCK: 100
+  item-values:
+    1:
+      id: "Bedrock"
+      title: "&6Bedrock"
+      lore: [ ]
+      material: BEDROCK
+      data: 0
+      url: ""
+      cost: 500
+
+tooltips:
+  shield:
+    - '&c&lShield'
+    - ''
+    - '&fShield Window: &e<start><start-marker> &f--->&e <end><end-marker>'
+    - ''
+    - '&fPending Shield: &cnone'
+    - ''
+    - '&fCurrent time:'
+    - '&e<time-hour>:<time-minutes>:<time-secs><time-marker>'
+  shield-invalid:
+    - '&c&lShield'
+    - ''
+    - '&fShield Window: &cnone'
+    - ''
+    - '&fPending Shield: &cnone'
+    - ''
+    - '&fCurrent time:'
+    - '&e<time-hour>:<time-minutes>:<time-secs><time-marker>'
+  shield-pending:
+    - '&c&lShield'
+    - ''
+    - '&fPending Shield: &e<start><start-marker> &f--->&e <end><end-marker>'
+    - ''
+    - '&fCurrent time:'
+    - '&e<time-hour>:<time-minutes>:<time-secs><time-marker>'
+  list:
+    - '&6Leader: &e{leader}'
+    - '&6Claims: &e{chunks}'
+    - '&6Power: &e{power}/{maxPower}'
+    - '&6Members: &e{online}/{members}'
+  show:
+    - '&6Username: &e{name}'
+    - '&6Rank: &e{group}'
+    - '&6Balance: &e${balance}'
+    - '&6Last Seen:&e {lastSeen}'
+    - '&6Power: &e{player-power}/{player-maxpower}'
+show:
+  - '&6________________.[ &2{faction} &6].________________'
+  - '&6Description: &7{description}'
+  - '&6Age: &e{create-date}'
+  - '&6Shield: &r{shield}'
+  - '&6Land /  Power / Max Power &e{chunks}/{power}/{maxPower}'
+  - '&6Bans: &e{faction-bancount}'
+  - '&6Strikes: &e{strikes}'
+  - '&6Online Members ({online}):'
+  - '&c{online-list}'
+  - '&6Offline Members ({offline}):'
+  - '&c{offline-list}'
+  - '&6Alt Members: &7{alts}'
+map:
+  - '&6Faction: &e{faction}'
+  - '&6Owner: &e{leader}'
+  - '&6Land/Power/Max Power &e{chunks}/{power}/{maxPower}'
+  - '&6Allies: &e{allies-list}'
+  - '&6Enemies: &e{enemies-list}'
+  - '&6Online Members &e{online}/{members} {online-list}'
+  - '&6Offline Members: &e{offline-list}'
+list:
+  header: '&6___________.[ &2Faction List &6].___________'
+  factionless: '&eFactionless {factionless} online'
+  entry: '&c{faction} &e{online}/{members} &e???/{power}/{maxPower}'
+
+faction-raid-status:
+  - "&7&m-----------------"
+  - "&eCurrently Being Raided By : &6<raider>"
+  - "&eCurrently Raiding : &6<raiding>"
+  - "&eGrace Status : &6<grace>"
+  - "&7&m-----------------"
+
+baseregion-notification:
+  enabled: true
+  message:
+    - "&e&lREMINDER: &fYour faction does not have a base region set."
+    - "&fPlease use &e/f setbaseregion in your claim to be protected"
+    - "&fduring shielded hours and to calculate all f top value properly!"
+
+help-settings:
+  auto: false
+  entries: 9
+  header:
+    - '           &9&lFactions Help'
+  footer:
+    - ''
+  custom:
+    '1':
+      - '&6_______.[ &2Help for command "f" &7[<] &61/9 &b[>] &6]._______'
+      - '&b/f create &3[name] &eCreate your own faction.'
+      - '&b/f who &3[name] &eShow faction information.'
+      - '&b/f tag &3[name] &eChange your faction name.'
+      - '&b/f join &3[name] &eJoin to the faction.'
+      - '&b/f list &eList all factions.'
+      - '&b/f top &eView the richest factions.'
+      - '&b/f map &eMap of the surrounding area, click chunks to claim.'
+      - '&b/f sethome &eSet your faction home.'
+      - '&b/f setbaseregion &eSet your base region.'
+    '2':
+      - '&6_______.[ &2Help for command "f" &b[<] &62/9 &b[>] &6]._______'
+      - '&b/f leave &eInvite a player to your faction.'
+      - '&b/f invite &3[name] &eShow faction information.'
+      - '&b/f claim &eClaim a land for your faction.'
+      - '&b/f unclaim &eUnclaim land from your faction.'
+      - '&b/f kick &3[name] &eKick player from your faction.'
+      - '&b/f mod &3[name] &eSet player to mod role in faction.'
+      - '&b/f coleader &3[name] &eSet player to coleader role in faction.'
+      - '&b/f admin &3[name] &eSet player role to leader in faction.'
+    '3':
+      - '&6_______.[ &2Help for command "f" &b[<] &63/9 &b[>] &6]._______'
+      - '&b/f desc &3[desc] &eChange your faction description.'
+      - '&b/f status &eView the status of your faction.'
+      - '&b/f title &3[name] [title] &eChange the in-game title of a member.'
+      - '&b/f sc &eView the surrounding chunks near you.'
+      - '&b/f disband &eDisband your faction.'
+      - '&b/f promote &3[name] &ePromote a playern in your faction.'
+      - '&b/f demote &3[name] &eDemote a player in your faction.'
+      - '&b/f perms &eChange faction perms in a GUI.'
+    '4':
+      - '&6_______.[ &2Help for command "f" &b[<] &64/9 &b[>] &6]._______'
+      - '&b/f vault &eView your faction vault.'
+      - '&b/f money &eExplore faction money commands.'
+      - '&b/f exp &eExplore exp money commands.'
+      - '&b/f tnt &eExplore tnt money commands.'
+      - '&b/f tntfill &eFill tnt into dispensers around you.'
+      - '&b/f invsee &3[name] &eView a faction members inventorys.'
+      - '&b/f mission &eOpens up Missions GUI.'
+      - '&b/f tt &eToggle territory titles.'
+    '5':
+      - '&6_______.[ &2Help for command "f" &b[<] &65/9 &b[>] &6]._______'
+      - '&b/f drain &3[player/all] &eDrain faction balances.'
+      - '&b/f spawner &eToggle spawner notifactions.'
+      - '&b/f shield &eChange faction shield time.'
+      - '&b/f logs &eView all faction logs.'
+      - '&b/f alt &eManage faction alts.'
+      - '&b/f roster &eManage faction roster.'
+      - '&b/f settings &eChange personal settings.'
+      - '&b/f chat &eChoose between faction & public chat.'
+    '6':
+      - '&6_______.[ &2Help for command "f" &b[<] &66/9 &b[>] &6]._______'
+      - '&b/f ownerlist &eView owner(s) land in that area.'
+      - '&b/f show &eShow a factions info.'
+      - '&b/f ninja &eEnable and disable stealth.'
+      - '&b/f stuck &eSafetly teleports you out of enemy land.'
+      - '&b/f ann &eCreate a faction announcement.'
+      - '&b/f showinvites &eShow all current faction invites.'
+      - '&b/f ver &eView the faction version.'
+    '7':
+      - '&6_______.[ &2Help for command "f" &b[<] &67/9 &b[>] &6]._______'
+      - '&b/f warp &3[warp] &eTeleport to a faction warp.'
+      - '&b/f setwarp &3[name] &eSet a faction warp.'
+      - '&b/f delwarp &3[warp] &eDelete a faction warp.'
+      - '&b/f login &eToggle login notifactions.'
+      - '&b/f claimline &eClaim a line of land.'
+      - '&b/f defaultrole &3[role] &eSet faction default role.'
+      - '&b/f mapheight &3[height] &eChange the /f map size.'
+    '8':
+      - '&6_______.[ &2Help for command "f" &b[<] &68/9 &b[>] &6]._______'
+      - '&b/f ban &3[name] &eBan a player from your faction.'
+      - '&b/f unban &3[name] &eunban a player from your faction.'
+      - '&b/f banlist &eView faction ban list.'
+      - '&b/f near &eView you faction members near you.'
+      - '&b/f upgrades &eView all faction upgrades.'
+      - '&b/f coords &eBroadcast your coords to your faction.'
+      - '&b/f chest &eOpen the faction chest.'
+      - '&b/f particle &eSelect the particles for yourself.'
+    '9':
+      - '&6_______.[ &2Help for command "f" &b[<] &69/9 &b[>] &6]._______'
+      - '&b/f points &eView faction points.'
+      - '&b/f shop &eOpens the faction shop.'
+      - '&b/f focus &3[name] &eFocus a player.'
+      - '&b/f inspect &eInspect blocks.'
+      - '&b/f fly &3[on/off] &eEnter faction flight mode.'
+      - '&b/f raid &eView current faction raids.'
+      - '&b/f setpaypal &3[email] &eSet your faction paypal email.'

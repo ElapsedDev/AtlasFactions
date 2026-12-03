@@ -1,0 +1,17 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation project(':core')
+
+    compileOnly libs.spigot.legacy.api
+    compileOnly libs.guava.legacy
+    compileOnly files(rootProject.file('local-apis/worldedit-bukkit-6.1.jar'))
+    compileOnly files(rootProject.file('local-apis/worldguard-6.2.jar'))
+
+    testImplementation libs.spigot.legacy.api
+    testImplementation libs.guava.legacy
+    testImplementation files(rootProject.file('local-apis/worldedit-bukkit-6.1.jar'))
+    testImplementation files(rootProject.file('local-apis/worldguard-6.2.jar'))
+}

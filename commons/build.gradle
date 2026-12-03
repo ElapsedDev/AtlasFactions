@@ -1,0 +1,87 @@
+plugins {
+    id 'java-library'
+}
+
+def commonsSourceFiles = sourceSets.main.allJava
+def commonsJarArtifact = tasks.named('jar').flatMap { it.archiveFile }
+
+tasks.register('verifyBoundaries') {
+    description = 'Verifies that Commons has no platform, gameplay, integration, or external imports.'
+    group = 'verification'
+    inputs.files commonsSourceFiles
+
+    doLast {
+        List<String> violations = []
+        List<String> forbiddenImports = [
+                'io.papermc.',
+                'net.minecraft.',
+                'org.bukkit.',
+                'lombok.'
+        ]
+
+        commonsSourceFiles.files.sort().each { sourceFile ->
+            sourceFile.eachLine('UTF-8') { line, number ->
+                String importedType = line.trim()
+                if (!importedType.startsWith('import ')) return
+
+                boolean projectImport = importedType.startsWith('import com.massivecraft.factions.')
+                boolean allowedProjectImport = importedType ==
+                        'import com.massivecraft.factions.menu.MenuPage;'
+
+                if (projectImport && !allowedProjectImport) {
+                    violations.add("${sourceFile}:${number}: ${importedType}")
+                }
+
+                forbiddenImports.each { forbiddenImport ->
+                    if (importedType.contains(forbiddenImport)) {
+                        violations.add("${sourceFile}:${number}: ${importedType}")
+                    }
+                }
+            }
+        }
+
+        if (!violations.isEmpty()) {
+            throw new GradleException("Commons boundary violations:\n${violations.unique().join('\n')}")
+        }
+    }
+}
+
+tasks.register('verifyJava8Bytecode') {
+    description = 'Verifies every Commons class uses Java 8 class-file format.'
+    group = 'verification'
+    dependsOn tasks.named('jar')
+    inputs.file commonsJarArtifact
+
+    doLast {
+        File commonsJar = commonsJarArtifact.get().asFile
+        java.util.zip.ZipFile archive = new java.util.zip.ZipFile(commonsJar)
+
+        try {
+            archive.entries().each { entry ->
+                if (entry.directory || !entry.name.endsWith('.class')) return
+
+                DataInputStream input = new DataInputStream(archive.getInputStream(entry))
+                try {
+                    int magic = input.readInt()
+                    input.readUnsignedShort()
+                    int majorVersion = input.readUnsignedShort()
+
+                    if (magic != -889275714 || majorVersion != 52) {
+                        throw new GradleException(
+                                "${entry.name} has class-file version ${majorVersion}; "
+                                        + 'expected Java 8 version 52.'
+                        )
+                    }
+                } finally {
+                    input.close()
+                }
+            }
+        } finally {
+            archive.close()
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('verifyBoundaries'), tasks.named('verifyJava8Bytecode')
+}

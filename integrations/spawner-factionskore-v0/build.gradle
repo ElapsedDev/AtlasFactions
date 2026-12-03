@@ -1,0 +1,17 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation project(':core')
+
+    compileOnly libs.spigot.legacy.api
+    compileOnly libs.vault.api
+    compileOnly files(rootProject.file('local-apis/factionskore-main.jar'))
+    compileOnly files(rootProject.file('local-apis/factionskore-stacker.jar'))
+
+    testImplementation libs.spigot.legacy.api
+    testImplementation libs.vault.api
+    testImplementation files(rootProject.file('local-apis/factionskore-main.jar'))
+    testImplementation files(rootProject.file('local-apis/factionskore-stacker.jar'))
+}

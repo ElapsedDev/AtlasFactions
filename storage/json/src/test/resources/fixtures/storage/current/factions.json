@@ -1,0 +1,46 @@
+{
+  "10": {
+    "id": "fixture-id-overwritten-from-map-key",
+    "value": 2250.5,
+    "money": 750.25,
+    "powerBoost": 3.0,
+    "permanentPower": 0,
+    "maxVaults": 2,
+    "points": 75,
+    "lastDeath": 0,
+    "foundedDate": 1700000000000,
+    "tnt": 3200,
+    "exp": 450,
+    "lastRosterKick": 0,
+    "shieldStart": -1,
+    "shieldEnd": -1,
+    "pendingShieldStart": -1,
+    "pendingShieldEnd": -1,
+    "tag": "Atlas",
+    "description": "Synthetic fixture faction",
+    "announcements": {},
+    "rules": {
+      "1": "Protect faction data"
+    },
+    "upgrades": {},
+    "relationWish": {
+      "11": "ALLY"
+    },
+    "permissions": {},
+    "warps": {},
+    "inviteLogs": {},
+    "roster": {},
+    "permanent": false,
+    "open": true,
+    "altOpen": false,
+    "shieldActive": false,
+    "raidTimerActive": false,
+    "currentlyRaiding": false,
+    "defaultRole": "RECRUIT",
+    "phase": 0,
+    "altinvites": [],
+    "invites": [],
+    "bans": [],
+    "strikes": []
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "00000000-0000-0000-0000-000000000001": {
+    "id": "fixture-id-overwritten-from-map-key",
+    "factionId": "10",
+    "name": "FixturePlayer",
+    "title": "Scout",
+    "enteringPasswordWarp": "",
+    "flyParticleEnabled": false,
+    "ignoreAllianceChat": false,
+    "isFlying": false,
+    "enteringPassword": false,
+    "isAdminBypassing": false,
+    "spyingChat": false,
+    "inspectMode": false,
+    "willAutoLeave": true,
+    "isAlt": false,
+    "isStealthEnabled": false,
+    "power": 8.5,
+    "powerBoost": 1.5,
+    "kills": 3,
+    "deaths": 2,
+    "mapHeight": 8,
+    "lastPowerUpdateTime": 1700000000000,
+    "lastLoginTime": 1700000000000,
+    "settings": {},
+    "ignored": [],
+    "role": "NORMAL",
+    "chatMode": "PUBLIC"
+  }
+}

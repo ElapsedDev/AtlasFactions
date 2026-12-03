@@ -1,0 +1,80 @@
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
+
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+
+    repositories {
+        mavenLocal()
+        mavenCentral()
+        maven { url = uri('https://jitpack.io') }
+        maven { url = uri('https://repo.extendedclip.com/content/repositories/placeholderapi/') }
+        maven { url = uri('https://repo.essentialsx.net/releases/') }
+        maven { url = uri('https://repo.papermc.io/repository/maven-public/') }
+        maven { url = uri('https://hub.spigotmc.org/nexus/content/groups/public/') }
+        maven { url = uri('https://maven.enginehub.org/repo/') }
+        maven { url = uri('https://libraries.minecraft.net/') }
+    }
+}
+
+rootProject.name = 'AtlasFactions'
+
+def atlasBuildProjects = [
+        ':commons',
+        ':core',
+        ':platform',
+        ':platform:folia',
+        ':platform:paper-v1_17',
+        ':platform:paper-v1_18',
+        ':compatibility:legacy',
+        ':compatibility:modern',
+        ':integrations:permissions-luckperms-v5',
+        ':integrations:permissions-vault',
+        ':integrations:economy-vault',
+        ':integrations:combat-tag-plus-v1',
+        ':integrations:placeholderapi-v2',
+        ':integrations:essentialsx-v2',
+        ':integrations:coreprotect-v5',
+        ':integrations:printermode-v1',
+        ':integrations:spawner-atlasstacker-v1',
+        ':integrations:spawner-advancedspawners-v3',
+        ':integrations:spawner-factionskore-v0',
+        ':integrations:worldguard-v6',
+        ':integrations:worldguard-v7',
+        ':nms:nms-v1_8_R3',
+        ':nms:nms-v1_12_R1',
+        ':nms:nms-v1_16_R3',
+        ':storage:json',
+        ':distribution:legacy',
+        ':distribution:modern'
+]
+
+// Optional adapters use server-plugin APIs supplied by the builder.
+def localAdapterProjects = [
+        ':integrations:combat-tag-plus-v1',
+        ':integrations:coreprotect-v5',
+        ':integrations:essentialsx-v2',
+        ':integrations:printermode-v1',
+        ':integrations:spawner-advancedspawners-v3',
+        ':integrations:spawner-atlasstacker-v1',
+        ':integrations:spawner-factionskore-v0',
+        ':integrations:worldguard-v6'
+] as Set
+def profile = providers.gradleProperty('atlas.localAdapters').getOrElse('false')
+if (!(profile in ['true', 'false'])) {
+    throw new GradleException('atlas.localAdapters must be true or false')
+}
+gradle.ext.atlasLocalAdapters = profile == 'true'
+if (!gradle.ext.atlasLocalAdapters) {
+    atlasBuildProjects.removeAll(localAdapterProjects)
+}
+include(atlasBuildProjects)
+gradle.ext.atlasBuildProjects = atlasBuildProjects.asImmutable()

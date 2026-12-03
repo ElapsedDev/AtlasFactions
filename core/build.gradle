@@ -1,0 +1,343 @@
+plugins {
+    id 'java-library'
+}
+
+sourceSets {
+    mockTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += output + compileClasspath
+    }
+
+    serverTest {
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += output + compileClasspath
+    }
+}
+
+configurations {
+    mockTestImplementation.extendsFrom testImplementation
+    mockTestRuntimeOnly.extendsFrom testRuntimeOnly
+    serverTestImplementation.extendsFrom testImplementation
+    serverTestRuntimeOnly.extendsFrom testRuntimeOnly
+
+    legacyApiCompileClasspath {
+        extendsFrom implementation, compileOnly
+        exclude group: 'io.papermc.paper', module: 'paper-api'
+    }
+}
+
+configurations.configureEach {
+    if (canBeResolved) {
+        attributes.attribute(
+                TargetJvmVersion.TARGET_JVM_VERSION_ATTRIBUTE,
+                21
+        )
+    }
+}
+
+dependencies {
+    implementation project(':commons')
+
+    implementation libs.xseries
+    implementation libs.commons.io
+    implementation libs.commons.lang3
+
+    compileOnly libs.paper.api
+    compileOnly libs.commodore
+    compileOnly libs.gson
+
+    compileOnly libs.lombok
+    annotationProcessor libs.lombok
+
+    testImplementation libs.gson
+    testImplementation libs.paper.api
+
+    mockTestImplementation libs.mockbukkit
+    mockTestRuntimeOnly project(':platform')
+    mockTestRuntimeOnly project(':compatibility:modern')
+    mockTestRuntimeOnly project(':storage:json')
+
+    legacyApiCompileClasspath libs.spigot.legacy.api
+}
+
+def serverJarProperty = providers.gradleProperty('atlas.serverJar')
+def pluginJarProperty = providers.gradleProperty('atlas.pluginJar')
+def eulaProperty = providers.gradleProperty('atlas.acceptMinecraftEula')
+def serverJavaProperty = providers.gradleProperty('atlas.serverJava')
+def startupTimeoutProperty = providers.gradleProperty('atlas.serverStartupTimeout')
+def shutdownTimeoutProperty = providers.gradleProperty('atlas.serverShutdownTimeout')
+def maxMemoryProperty = providers.gradleProperty('atlas.serverMaxMemory')
+String platformVersion = project.version.toString()
+def modernArtifact = rootProject.layout.buildDirectory.file(
+        "libs/AtlasFactions-Modern-${platformVersion}.jar"
+)
+def smokeRootDirectory = rootProject.layout.buildDirectory.dir('server-smoke')
+def bukkitMainSourceFiles = sourceSets.main.allJava
+def coreJarArtifact = tasks.named('jar').flatMap { it.archiveFile }
+
+tasks.register('verifyThreadOwnership') {
+    description = 'Rejects unmanaged threads, common-pool work, and scheduler bypasses in Bukkit gameplay code.'
+    group = 'verification'
+    inputs.files bukkitMainSourceFiles
+
+    doLast {
+        List<String> violations = []
+        Map<String, String> forbiddenPatterns = [
+                'common-pool CompletableFuture': 'CompletableFuture\\s*\\.\\s*(runAsync|supplyAsync)\\s*\\(',
+                'unmanaged executor'            : '(Executors\\s*\\.\\s*new|new\\s+ForkJoinPool\\s*\\()',
+                'unmanaged timer'               : 'new\\s+Timer\\s*\\(',
+                'unmanaged thread'              : 'new\\s+Thread\\s*\\(',
+                'parallel common-pool stream'   : '\\.parallelStream\\s*\\('
+        ]
+
+        bukkitMainSourceFiles.files.sort().each { sourceFile ->
+            String source = sourceFile.getText('UTF-8')
+                    .replaceAll('(?s)/\\*.*?\\*/', '')
+                    .replaceAll('(?m)//.*$', '')
+
+            forbiddenPatterns.each { description, pattern ->
+                if (description == 'unmanaged thread'
+                        && sourceFile.name == 'ManagedExecutors.java') return
+
+                if (source =~ pattern) {
+                    violations.add("${sourceFile}: ${description}")
+                }
+            }
+
+            if (source =~ '(Bukkit\\s*\\.\\s*getScheduler\\s*\\(|getServer\\s*\\(\\s*\\)\\s*\\.\\s*getScheduler\\s*\\(|\\.runTask(Asynchronously|Later|Timer)?\\s*\\()') {
+                violations.add("${sourceFile}: direct Bukkit scheduler access")
+            }
+        }
+
+        if (!violations.isEmpty()) {
+            throw new GradleException("Thread ownership violations:\n${violations.join('\n')}")
+        }
+    }
+}
+
+tasks.register('verifyCompatibilityBoundaries') {
+    description = 'Rejects direct CraftBukkit and NMS coupling in shared Bukkit gameplay code.'
+    group = 'verification'
+    inputs.files bukkitMainSourceFiles
+
+    doLast {
+        List<String> violations = []
+
+        bukkitMainSourceFiles.files.sort().each { sourceFile ->
+            String source = sourceFile.getText('UTF-8')
+
+            if (source.contains('net.minecraft.') || source.contains('org.bukkit.craftbukkit.')) {
+                violations.add(sourceFile.toString())
+            }
+        }
+
+        if (!violations.isEmpty()) {
+            throw new GradleException(
+                    "Shared Bukkit source contains direct NMS/CraftBukkit coupling:\n${violations.join('\n')}"
+            )
+        }
+    }
+}
+
+tasks.register('verifyConfigurationBoundaries') {
+    description = 'Rejects direct gameplay configuration access and configured ItemBuilder construction.'
+    group = 'verification'
+    inputs.files bukkitMainSourceFiles
+
+    doLast {
+        List<String> violations = []
+
+        bukkitMainSourceFiles.files.sort().each { sourceFile ->
+            String source = sourceFile.getText('UTF-8')
+                    .replaceAll('(?s)/\\*.*?\\*/', '')
+                    .replaceAll('(?m)//.*$', '')
+            String normalizedPath = sourceFile.path.replace('\\', '/')
+            boolean configOwner = normalizedPath.endsWith('/config/AtlasConfig.java')
+            boolean itemBuilderBridge = normalizedPath.endsWith('/util/ItemBuilder.java')
+
+            if (!configOwner && (source =~ '\\.\\s*getConfig\\s*\\(').find()) {
+                violations.add("${sourceFile}: direct Bukkit configuration access")
+            }
+
+            if (!itemBuilderBridge && (source =~ 'new\\s+ItemBuilder\\s*\\(\\s*"').find()) {
+                violations.add("${sourceFile}: path-based ItemBuilder construction")
+            }
+
+            if (!itemBuilderBridge
+                    && source.contains('new ItemBuilder')
+                    && source.contains('ConfigurationSection')) {
+                violations.add("${sourceFile}: ConfigurationSection-based ItemBuilder construction")
+            }
+        }
+
+        if (!violations.isEmpty()) {
+            throw new GradleException(
+                    "Configuration ownership violations:\n${violations.join('\n')}"
+            )
+        }
+    }
+}
+
+tasks.register('verifyBoundaries') {
+    description = 'Verifies that Core does not directly import Paper, CraftBukkit, or NMS implementations.'
+    group = 'verification'
+    inputs.files bukkitMainSourceFiles
+
+    doLast {
+        List<String> violations = []
+
+        bukkitMainSourceFiles.files.sort().each { sourceFile ->
+            sourceFile.eachLine('UTF-8') { line, number ->
+                String importedType = line.trim()
+                if (!importedType.startsWith('import ')) return
+
+                if (importedType.contains('io.papermc.')
+                        || importedType.contains('net.minecraft.')
+                        || importedType.contains('org.bukkit.craftbukkit.')) {
+                    violations.add("${sourceFile}:${number}: ${importedType}")
+                }
+            }
+        }
+
+        if (!violations.isEmpty()) {
+            throw new GradleException("Core boundary violations:\n${violations.join('\n')}")
+        }
+    }
+}
+
+tasks.register('verifyJava8Bytecode') {
+    description = 'Verifies every Core class uses Java 8 class-file format.'
+    group = 'verification'
+    dependsOn tasks.named('jar')
+    inputs.file coreJarArtifact
+
+    doLast {
+        File coreJar = coreJarArtifact.get().asFile
+        java.util.zip.ZipFile archive = new java.util.zip.ZipFile(coreJar)
+
+        try {
+            archive.entries().each { entry ->
+                if (entry.directory || !entry.name.endsWith('.class')) return
+
+                DataInputStream input = new DataInputStream(archive.getInputStream(entry))
+                try {
+                    int magic = input.readInt()
+                    input.readUnsignedShort()
+                    int majorVersion = input.readUnsignedShort()
+
+                    if (magic != -889275714 || majorVersion != 52) {
+                        throw new GradleException(
+                                "${entry.name} has class-file version ${majorVersion}; expected Java 8 version 52."
+                        )
+                    }
+                } finally {
+                    input.close()
+                }
+            }
+        } finally {
+            archive.close()
+        }
+    }
+}
+
+tasks.register('verifyLegacyApiSurface', JavaCompile) {
+    description = 'Compiles shared Bukkit gameplay against the Minecraft 1.8.8 Spigot API.'
+    group = 'verification'
+    source = sourceSets.main.java
+    classpath = configurations.legacyApiCompileClasspath
+    destinationDirectory.set(layout.buildDirectory.dir('classes/legacyApi'))
+    javaCompiler.set(javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    })
+    options.release.set(8)
+    options.encoding = 'UTF-8'
+    options.annotationProcessorPath = configurations.annotationProcessor
+}
+
+tasks.register('mockTest', Test) {
+    description = 'Runs modern Bukkit-facing tests with MockBukkit.'
+    group = 'verification'
+    testClassesDirs = sourceSets.mockTest.output.classesDirs
+    classpath = sourceSets.mockTest.runtimeClasspath
+    shouldRunAfter tasks.named('test')
+}
+
+tasks.register('serverHarnessTest', Test) {
+    description = 'Tests the real-server smoke harness without launching Minecraft.'
+    group = 'verification'
+    testClassesDirs = sourceSets.serverTest.output.classesDirs
+    classpath = sourceSets.serverTest.runtimeClasspath
+    shouldRunAfter tasks.named('mockTest')
+}
+
+tasks.register('serverSmokeTest', JavaExec) {
+    description = 'Runs AtlasFactions through two isolated real-server startup cycles.'
+    group = 'verification'
+    dependsOn ':distribution:modern:shadowJar', tasks.named('serverTestClasses')
+    classpath = sourceSets.serverTest.runtimeClasspath
+    mainClass = 'com.massivecraft.factions.testserver.ServerSmokeHarness'
+
+    doFirst {
+        if (!serverJarProperty.isPresent()) {
+            throw new GradleException(
+                    'Missing -Patlas.serverJar=/absolute/path/to/server.jar'
+            )
+        }
+
+        if (eulaProperty.getOrElse('false') != 'true') {
+            throw new GradleException(
+                    'Set -Patlas.acceptMinecraftEula=true only after accepting the Minecraft EULA.'
+            )
+        }
+
+        File serverJar = new File(serverJarProperty.get())
+        if (!serverJar.isFile()) {
+            throw new GradleException("Server JAR does not exist: ${serverJar}")
+        }
+
+        File pluginJar = pluginJarProperty.isPresent()
+                ? new File(pluginJarProperty.get())
+                : modernArtifact.get().asFile
+
+        if (!pluginJar.isFile()) {
+            throw new GradleException("Plugin JAR does not exist: ${pluginJar}")
+        }
+        File smokeRoot = smokeRootDirectory.get().asFile
+        String javaExecutable = serverJavaProperty.getOrNull()
+
+        if (javaExecutable == null || javaExecutable.isEmpty()) {
+            String javaBinary = System.getProperty('os.name').toLowerCase().contains('win')
+                    ? 'java.exe'
+                    : 'java'
+            javaExecutable = new File(System.getProperty('java.home'), "bin/${javaBinary}").absolutePath
+        }
+
+        args = [
+                '--server-jar', serverJar.absolutePath,
+                '--plugin-jar', pluginJar.absolutePath,
+                '--work-root', smokeRoot.absolutePath,
+                '--java-executable', javaExecutable,
+                '--eula-accepted', 'true',
+                '--startup-timeout-seconds', startupTimeoutProperty.getOrElse('300'),
+                '--shutdown-timeout-seconds', shutdownTimeoutProperty.getOrElse('60'),
+                '--max-memory', maxMemoryProperty.getOrElse('1024M')
+        ]
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('mockTest'), tasks.named('serverHarnessTest')
+    dependsOn tasks.named('verifyLegacyApiSurface'), tasks.named('verifyThreadOwnership')
+    dependsOn tasks.named('verifyCompatibilityBoundaries'), tasks.named('verifyConfigurationBoundaries')
+    dependsOn tasks.named('verifyBoundaries'), tasks.named('verifyJava8Bytecode')
+}
+
+tasks.named('processResources') {
+    inputs.property 'projectVersion', platformVersion
+
+    filesMatching('plugin.yml') {
+        filter { String line ->
+            line.replace('${project.version}', platformVersion)
+        }
+    }
+}

@@ -1,0 +1,40 @@
+plugins {
+    id 'java-library'
+}
+
+configurations {
+    currentApiCompileClasspath
+}
+
+dependencies {
+    implementation project(':core')
+
+    compileOnly libs.spigot.legacy.api
+    compileOnly files(rootProject.file('local-apis/EssentialsX-2.18.0.0.jar'))
+
+    testImplementation libs.spigot.legacy.api
+    testImplementation files(rootProject.file('local-apis/EssentialsX-2.18.0.0.jar'))
+
+    currentApiCompileClasspath project(':core')
+    currentApiCompileClasspath libs.spigot.legacy.api
+    currentApiCompileClasspath(libs.essentialsx.current) {
+        transitive = false
+    }
+}
+
+tasks.register('verifyCurrentApiSurface', JavaCompile) {
+    description = 'Compiles the EssentialsX adapter against the newest officially published 2.x API artifact.'
+    group = 'verification'
+    source = sourceSets.main.java
+    classpath = configurations.currentApiCompileClasspath
+    destinationDirectory.set(layout.buildDirectory.dir('classes/currentApi'))
+    javaCompiler.set(javaToolchains.compilerFor {
+        languageVersion.set(JavaLanguageVersion.of(21))
+    })
+    options.release.set(8)
+    options.encoding = 'UTF-8'
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('verifyCurrentApiSurface')
+}

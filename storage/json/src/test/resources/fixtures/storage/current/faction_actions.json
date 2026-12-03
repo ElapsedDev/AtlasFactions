@@ -1,0 +1,18 @@
+{
+  "10": {
+    "actions": {
+      "BANK": [
+        {
+          "action": "BANK",
+          "payload": {
+            "type": "MONEY",
+            "UUID": "00000000-0000-0000-0000-000000000001",
+            "status": true,
+            "amount": 125,
+            "date": 1700000000100
+          }
+        }
+      ]
+    }
+  }
+}

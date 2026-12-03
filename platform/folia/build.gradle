@@ -1,0 +1,16 @@
+plugins {
+    id 'java-library'
+}
+
+group = "${rootProject.group}.platform"
+
+dependencies {
+    implementation project(':core')
+    implementation project(':platform')
+
+    compileOnly libs.folia.minimum.api
+
+    testImplementation libs.folia.minimum.api
+    testImplementation project(':platform:paper-v1_17')
+    testImplementation project(':platform:paper-v1_18')
+}

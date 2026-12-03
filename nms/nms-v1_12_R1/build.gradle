@@ -1,0 +1,11 @@
+plugins {
+    id 'java-library'
+}
+
+group = "${rootProject.group}.nms"
+
+dependencies {
+    implementation project(':core')
+
+    compileOnly libs.spigot.nms.v12
+}

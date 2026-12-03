@@ -1,0 +1,8 @@
+# AtlasFactions main configuration
+# Plugin identity and operational startup settings.
+# Existing upgraded config.yml files keep their legacy keys as a downgrade fallback.
+
+plugin-name: "AtlasFactions"
+
+storage:
+  backend: json

@@ -1,0 +1,16 @@
+{
+  "fixtureVersion": 1,
+  "source": "synthetic",
+  "storageFormat": "current-pre-release",
+  "description": "AtlasFactions Phase 2 JSON storage fixture",
+  "expected": {
+    "factions": 1,
+    "players": 1,
+    "worlds": 1,
+    "claims": 2,
+    "factionRecordGroups": 1,
+    "bankRecords": 1,
+    "homeOwners": 1,
+    "reservedTags": 1
+  }
+}

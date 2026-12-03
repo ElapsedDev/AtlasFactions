@@ -1,0 +1,254 @@
+package com.massivecraft.factions.integration.placeholders;
+
+import com.massivecraft.factions.*;
+import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.databases.ValueData;
+import com.massivecraft.factions.structure.FactionValue;
+import com.massivecraft.factions.relation.Relation;
+import com.massivecraft.factions.structure.Role;
+import com.massivecraft.factions.util.MathUtility;
+import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.message.TL;
+import org.apache.commons.lang3.time.DurationFormatUtils;
+import org.bukkit.ChatColor;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.entity.Player;
+
+public class ClipPlaceholderAPIManager implements PlaceholderResolver {
+
+    @Override
+    public String getIdentifier() {
+        return "factionsuuid";
+    }
+
+    @Override
+    public String getAuthor() {
+        return "drtshock";
+    }
+
+    @Override
+    public String getVersion() {
+        FactionsPlugin plugin = FactionsPlugin.getInstance();
+        return plugin == null ? "unknown" : plugin.getDescription().getVersion();
+    }
+
+    public boolean persist() {
+        return true;
+    }
+
+    public boolean canRegister() {
+        return true;
+    }
+
+    @Override
+    public String resolveRelational(Player first, Player second, String placeholder) {
+        return onPlaceholderRequest(first, second, placeholder);
+    }
+
+    public String onPlaceholderRequest(Player first, Player second, String placeholder) {
+
+        if (first == null || second == null || placeholder == null) return "";
+
+        FPlayer firstFPlayer = FPlayers.getInstance().getByPlayer(first);
+        FPlayer secondFPlayer = FPlayers.getInstance().getByPlayer(second);
+
+        if (firstFPlayer == null || secondFPlayer == null) return "";
+
+        switch (placeholder) {
+            case "relation":
+                String relationName = firstFPlayer.getRelationTo(secondFPlayer).nicename;
+                return relationName == null ? "" : relationName;
+            case "relation_color":
+                ChatColor color = firstFPlayer.getColorTo(secondFPlayer);
+                return color == null ? "" : color.toString();
+            case "ftop_place":
+                if (!firstFPlayer.hasFaction()) return "0";
+
+                FactionValue factionValue = ValueData.get(firstFPlayer.getFactionId());
+                return factionValue == null ? "0" : String.valueOf(factionValue.getPosition());
+            default:
+                return null;
+        }
+    }
+
+    @Override
+    public String resolve(OfflinePlayer offlinePlayer, String placeholder) {
+        return onRequest(offlinePlayer, placeholder);
+    }
+
+    public String onRequest(OfflinePlayer offlinePlayer, String placeholder) {
+
+        if (offlinePlayer == null || placeholder == null) return "";
+
+        Player player = offlinePlayer.getPlayer();
+        if (player == null) return "";
+
+        FPlayer fPlayer = FPlayers.getInstance().getByPlayer(player);
+        if (fPlayer == null) return "";
+
+        Faction faction = fPlayer.getFaction();
+        if (faction == null) return "";
+
+        if (placeholder.startsWith("faction_value_")) {
+            return resolveFactionValue(faction, placeholder);
+        }
+
+        if (placeholder.startsWith("faction_position_")) {
+            return resolveFactionPosition(placeholder);
+        }
+
+        switch (placeholder) {
+            case "grace":
+                return AtlasConfig.getInstance().getFaction().isGrace() ? "&aEnabled" : "&cDisabled";
+            case "chat_mode":
+                return fPlayer.getChatMode().nicename.toString();
+            case "player_in_faction":
+                return fPlayer.hasFaction() ? "Yes" : "No";
+            case "player_lastseen":
+                String humanized = DurationFormatUtils.formatDurationWords(
+                        System.currentTimeMillis() - fPlayer.getLastLoginTime(),
+                        true,
+                        true
+                ) + TL.COMMAND_STATUS_AGOSUFFIX;
+                return fPlayer.isOnline()
+                        ? ChatColor.GREEN + TL.COMMAND_STATUS_ONLINE.toString()
+                        : (System.currentTimeMillis() - fPlayer.getLastLoginTime() < 432000000
+                        ? ChatColor.YELLOW + humanized
+                        : ChatColor.RED + humanized);
+            case "player_power_current":
+                return String.valueOf(fPlayer.getPowerRounded());
+            case "player_power_max":
+                return String.valueOf(fPlayer.getPowerMaxRounded());
+            case "player_kills":
+                return String.valueOf(fPlayer.getKills());
+            case "player_is_leader":
+                return fPlayer.getRole() == Role.LEADER ? "Yes" : "No";
+            case "player_deaths":
+                return String.valueOf(fPlayer.getDeaths());
+            case "player_role_prefix":
+                return String.valueOf(fPlayer.getRolePrefix());
+            case "faction_member_limit":
+                return String.valueOf(Conf.factionMemberLimit);
+            case "player_role_name":
+                return fPlayer.hasFaction() ? fPlayer.getRole().nicename : "";
+            case "player_role":
+                return fPlayer.hasFaction() ? fPlayer.getRole().getPrefix() : "";
+            case "faction_name":
+                return fPlayer.hasFaction() ? faction.getTag() : TL.NOFACTION_PREFIX.toString();
+            case "faction_power_current":
+                return String.valueOf(faction.getPowerRounded());
+            case "faction_power_max":
+                return String.valueOf(faction.getPowerMaxRounded());
+            case "faction_description":
+                return faction.getDescription();
+            case "faction_claims":
+                return String.valueOf(faction.getAllClaims().size());
+            case "faction_founded":
+                return TL.sdf.format(faction.getFoundedDate());
+            case "faction_open_status":
+                return faction.getOpen()
+                        ? TL.COMMAND_SHOW_UNINVITED.toString()
+                        : TL.COMMAND_SHOW_INVITATION.toString();
+            case "faction_power_boost":
+                double powerBoost = faction.getPowerBoost();
+                return powerBoost == 0.0
+                        ? ""
+                        : (powerBoost > 0.0
+                        ? TL.COMMAND_SHOW_BONUS.toString()
+                        : TL.COMMAND_SHOW_PENALTY.toString() + powerBoost + ")");
+            case "faction_leader":
+                FPlayer factionAdmin = faction.getFPlayerAdmin();
+                if (factionAdmin == null || factionAdmin.getName() == null) return "Server";
+
+                String adminName = factionAdmin.getName();
+                return adminName.substring(0, adminName.length() > 14 ? 13 : adminName.length());
+            case "faction_warps":
+                return String.valueOf(faction.getWarps().size());
+            case "faction_raidable":
+                boolean raid = AtlasConfig.getInstance().getFaction().isRaidable()
+                        && faction.getLandRounded() >= faction.getPowerRounded();
+                return raid ? TL.RAIDABLE_TRUE.toString() : TL.RAIDABLE_FALSE.toString();
+            case "faction_home_world":
+                return faction.hasHome() && faction.getHome().getWorld() != null
+                        ? faction.getHome().getWorld().getName()
+                        : "";
+            case "faction_home_x":
+                return faction.hasHome() ? String.valueOf(faction.getHome().getBlockX()) : "";
+            case "faction_home_y":
+                return faction.hasHome() ? String.valueOf(faction.getHome().getBlockY()) : "";
+            case "faction_home_z":
+                return faction.hasHome() ? String.valueOf(faction.getHome().getBlockZ()) : "";
+            case "faction_bank_balance_human":
+                return faction.getBalance() == 0
+                        ? TL.ECON_OFF.toString(new Refactor("<value>", "balance"))
+                        : String.valueOf(MathUtility.format((long) faction.getBalance()));
+            case "faction_bank_balance":
+                return faction.getBalance() == 0
+                        ? TL.ECON_OFF.toString(new Refactor("<value>", "balance"))
+                        : TL.ECON_FORMAT.toString().format(String.valueOf(faction.getBalance()));
+            case "faction_allies":
+                return String.valueOf(faction.getRelationCount(Relation.ALLY));
+            case "faction_enemies":
+                return String.valueOf(faction.getRelationCount(Relation.ENEMY));
+            case "faction_truces":
+                return String.valueOf(faction.getRelationCount(Relation.TRUCE));
+            case "faction_online":
+                return String.valueOf(faction.getOnlinePlayers().size());
+            case "faction_offline":
+                return String.valueOf(faction.getFPlayers().size() - faction.getOnlinePlayers().size());
+            case "faction_size":
+                return String.valueOf(faction.getFPlayers().size());
+            case "faction_kills":
+                return String.valueOf(faction.getKills());
+            case "faction_deaths":
+                return String.valueOf(faction.getDeaths());
+            case "faction_tnt_balance":
+                return String.valueOf(faction.getTNT());
+            case "faction_name_at_location":
+                Faction factionAtLocation = Board.getInstance()
+                        .getFactionAt(new FLocation(player.getLocation()));
+                return factionAtLocation == null
+                        ? Factions.getInstance().getWilderness().getTag()
+                        : factionAtLocation.getTag();
+            default:
+                return null;
+        }
+    }
+
+    private String resolveFactionValue(Faction faction, String placeholder) {
+        String[] parts = placeholder.split("_");
+        if (parts.length != 3 && parts.length != 4) return null;
+
+        FactionValue factionValue = ValueData.get(faction.getId());
+        if (factionValue == null) return "0";
+
+        String valueType = parts[parts.length - 1];
+        switch (valueType) {
+            case "spawner":
+                return String.valueOf(factionValue.getSpawnerTotal());
+            case "block":
+                return String.valueOf(factionValue.getBlockTotal());
+            case "item":
+                return String.valueOf(factionValue.getItemTotal());
+            case "total":
+                return String.valueOf(factionValue.getTotal());
+            default:
+                return null;
+        }
+    }
+
+    private String resolveFactionPosition(String placeholder) {
+        String[] parts = placeholder.split("_");
+        if (parts.length != 3) return null;
+
+        try {
+            int place = Integer.parseInt(parts[2]);
+            if (place < 1) return "N/A";
+
+            String factionTag = ValueData.getPosition(place);
+            return factionTag == null ? "N/A" : factionTag;
+        } catch (NumberFormatException ignored) {
+            return "N/A";
+        }
+    }
+}

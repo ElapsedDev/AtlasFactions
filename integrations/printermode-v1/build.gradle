@@ -1,0 +1,13 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation project(':core')
+
+    compileOnly libs.spigot.legacy.api
+    compileOnly files(rootProject.file('local-apis/PrinterMode-1.6-SNAPSHOT-stripped.jar'))
+
+    testImplementation libs.spigot.legacy.api
+    testImplementation files(rootProject.file('local-apis/PrinterMode-1.6-SNAPSHOT-stripped.jar'))
+}

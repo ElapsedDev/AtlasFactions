@@ -1,0 +1,13 @@
+plugins {
+    id 'java-library'
+}
+
+dependencies {
+    implementation project(':core')
+
+    compileOnly libs.spigot.legacy.api
+    compileOnly libs.luckperms.api
+
+    testImplementation libs.spigot.legacy.api
+    testImplementation libs.luckperms.api
+}

@@ -1,0 +1,16 @@
+plugins {
+    id 'java-library'
+}
+
+group = "${rootProject.group}.compatibility"
+
+dependencies {
+    implementation project(':core')
+    implementation project(':nms:nms-v1_8_R3')
+    implementation project(':nms:nms-v1_12_R1')
+    implementation project(':nms:nms-v1_16_R3')
+
+    compileOnly libs.spigot.legacy.api
+
+    testImplementation libs.spigot.legacy.api
+}

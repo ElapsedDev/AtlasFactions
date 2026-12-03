@@ -1,0 +1,1420 @@
+import org.gradle.api.artifacts.ProjectDependency
+import org.gradle.api.plugins.JavaPluginExtension
+import org.gradle.api.tasks.compile.JavaCompile
+import org.gradle.api.tasks.testing.Test
+
+import java.security.MessageDigest
+import java.util.zip.ZipFile
+
+plugins {
+    id 'base'
+    alias(libs.plugins.shadow) apply false
+}
+
+group = 'com.massivecraft'
+version = '1.6.9.5-U0.5.2-b198'
+
+boolean withLocalAdapters = gradle.ext.atlasLocalAdapters
+String atlasVersion = version.toString()
+def legacyArtifact = layout.buildDirectory.file("libs/AtlasFactions-Legacy-${atlasVersion}.jar")
+def modernArtifact = layout.buildDirectory.file("libs/AtlasFactions-Modern-${atlasVersion}.jar")
+def legacyChecksumArtifact = layout.buildDirectory.file(
+        "libs/AtlasFactions-Legacy-${atlasVersion}.jar.sha256"
+)
+def modernChecksumArtifact = layout.buildDirectory.file(
+        "libs/AtlasFactions-Modern-${atlasVersion}.jar.sha256"
+)
+def commonsLibraryArtifact = layout.projectDirectory.file(
+        "commons/build/libs/commons-${atlasVersion}.jar"
+)
+def coreLibraryArtifact = layout.projectDirectory.file("core/build/libs/core-${atlasVersion}.jar")
+def localDependencyLock = layout.projectDirectory.file('gradle/local-dependencies.lock')
+File localDependencyDirectory = layout.projectDirectory.dir('local-apis').asFile
+def trackedLocalDependencies = fileTree(localDependencyDirectory) {
+    include '*.jar'
+}
+
+def modernBytecodeProjects = [
+        ':platform:folia',
+        ':platform:paper-v1_17',
+        ':platform:paper-v1_18',
+        ':compatibility:modern',
+        ':distribution:modern'
+] as Set
+
+def modernCompilerProjects = modernBytecodeProjects + [
+        ':core',
+        ':integrations:worldguard-v7'
+]
+
+def nmsRevisionProjects = [
+        ':nms:nms-v1_8_R3' : 'v1_8_R3',
+        ':nms:nms-v1_12_R1': 'v1_12_R1',
+        ':nms:nms-v1_16_R3': 'v1_16_R3'
+]
+
+def nmsRevisionSources = nmsRevisionProjects.collectEntries { projectPath, revision ->
+    [(projectPath): [
+            revision: revision,
+            sources : project(projectPath).fileTree('src/main/java') {
+                include '**/*.java'
+            }
+    ]]
+}
+
+allprojects {
+    group = rootProject.group
+    version = rootProject.version
+}
+
+subprojects {
+    int compilerTarget = modernCompilerProjects.contains(path) ? 21 : 8
+    int bytecodeTarget = modernBytecodeProjects.contains(path) ? 17 : 8
+    extensions.extraProperties.set('atlasJavaTarget', bytecodeTarget)
+
+    pluginManager.withPlugin('java') {
+        JavaPluginExtension javaExtension = extensions.getByType(JavaPluginExtension)
+
+        dependencies {
+            testImplementation platform(libs.junit.bom)
+            testImplementation libs.junit.jupiter
+            testRuntimeOnly libs.junit.platform.launcher
+        }
+
+        javaExtension.toolchain.languageVersion.set(JavaLanguageVersion.of(compilerTarget))
+        javaExtension.sourceCompatibility = JavaVersion.toVersion(bytecodeTarget)
+        javaExtension.targetCompatibility = JavaVersion.toVersion(bytecodeTarget)
+        javaExtension.withSourcesJar()
+
+        tasks.withType(JavaCompile).configureEach {
+            options.encoding = 'UTF-8'
+            options.warnings = true
+        }
+
+        tasks.named('compileJava', JavaCompile) {
+            if (compilerTarget >= 9) options.release.set(bytecodeTarget)
+        }
+
+        tasks.withType(Test).configureEach {
+            useJUnitPlatform()
+            failFast = true
+            systemProperty 'atlas.project.version', rootProject.version.toString()
+
+            testLogging {
+                events 'failed', 'skipped'
+                exceptionFormat = 'full'
+            }
+
+            afterSuite { descriptor, result ->
+                if (descriptor.parent == null
+                        && result.failedTestCount == 0
+                        && result.skippedTestCount > 0) {
+                    throw new GradleException(
+                            "${path} contained ${result.skippedTestCount} skipped test(s)."
+                    )
+                }
+            }
+        }
+    }
+}
+
+def requiredProjects = gradle.ext.atlasBuildProjects as Set
+
+def coordinatorProjects = [
+        ':compatibility',
+        ':integrations',
+        ':nms',
+        ':storage',
+        ':distribution'
+] as Set
+
+def requiredProjectInstances = requiredProjects.collect { project(it) }
+Set<String> actualProjectPaths = subprojects.collect { it.path } as Set
+def actualProjectDependencies = [:]
+def actualJavaTargets = [:]
+
+gradle.projectsEvaluated {
+    requiredProjectInstances.each { candidate ->
+        Set<String> dependencies = [] as Set
+        Set<String> productionConfigurations = [
+                'api',
+                'implementation',
+                'compileOnly',
+                'runtimeOnly'
+        ] as Set
+
+        candidate.configurations.findAll {
+            productionConfigurations.contains(it.name)
+        }.each { configuration ->
+            configuration.dependencies.withType(ProjectDependency).each { dependency ->
+                dependencies.add(dependency.path)
+            }
+        }
+
+        actualProjectDependencies[candidate.path] = dependencies
+    }
+
+    subprojects.each { candidate ->
+        if (!candidate.pluginManager.hasPlugin('java')) return
+
+        actualJavaTargets[candidate.path] = Integer.parseInt(candidate.extensions
+                .getByType(JavaPluginExtension)
+                .targetCompatibility
+                .majorVersion)
+    }
+}
+
+def allowedProjectDependencies = [
+        ':commons'             : [] as Set,
+        ':core'                : [':commons'] as Set,
+        ':platform'            : [':core'] as Set,
+        ':platform:folia'      : [':core', ':platform'] as Set,
+        ':platform:paper-v1_17': [':core', ':platform'] as Set,
+        ':platform:paper-v1_18': [':core', ':platform'] as Set,
+        ':compatibility:legacy': [
+                ':core',
+                ':nms:nms-v1_8_R3',
+                ':nms:nms-v1_12_R1',
+                ':nms:nms-v1_16_R3'
+        ] as Set,
+        ':compatibility:modern': [':core'] as Set,
+        ':integrations:permissions-luckperms-v5': [':core'] as Set,
+        ':integrations:permissions-vault': [':core'] as Set,
+        ':integrations:economy-vault': [':core'] as Set,
+        ':integrations:combat-tag-plus-v1': [':core'] as Set,
+        ':integrations:placeholderapi-v2': [':core'] as Set,
+        ':integrations:essentialsx-v2': [':core'] as Set,
+        ':integrations:coreprotect-v5': [':core'] as Set,
+        ':integrations:printermode-v1': [':core'] as Set,
+        ':integrations:spawner-atlasstacker-v1': [':core'] as Set,
+        ':integrations:spawner-advancedspawners-v3': [':core'] as Set,
+        ':integrations:spawner-factionskore-v0': [':core'] as Set,
+        ':integrations:worldguard-v6': [':core'] as Set,
+        ':integrations:worldguard-v7': [':core'] as Set,
+        ':nms:nms-v1_8_R3'    : [':core'] as Set,
+        ':nms:nms-v1_12_R1'   : [':core'] as Set,
+        ':nms:nms-v1_16_R3'   : [':core'] as Set,
+        ':storage:json'        : [':core'] as Set,
+        ':distribution:legacy': [
+                ':core',
+                ':platform',
+                ':storage:json',
+                ':compatibility:legacy',
+                ':integrations:permissions-luckperms-v5',
+                ':integrations:permissions-vault',
+                ':integrations:economy-vault',
+                ':integrations:combat-tag-plus-v1',
+                ':integrations:placeholderapi-v2',
+                ':integrations:essentialsx-v2',
+                ':integrations:coreprotect-v5',
+                ':integrations:printermode-v1',
+                ':integrations:spawner-atlasstacker-v1',
+                ':integrations:spawner-advancedspawners-v3',
+                ':integrations:spawner-factionskore-v0',
+                ':integrations:worldguard-v6',
+                ':integrations:worldguard-v7'
+        ] as Set,
+        ':distribution:modern': [
+                ':core',
+                ':platform',
+                ':platform:folia',
+                ':storage:json',
+                ':compatibility:modern',
+                ':platform:paper-v1_17',
+                ':platform:paper-v1_18',
+                ':integrations:permissions-luckperms-v5',
+                ':integrations:permissions-vault',
+                ':integrations:economy-vault',
+                ':integrations:combat-tag-plus-v1',
+                ':integrations:placeholderapi-v2',
+                ':integrations:essentialsx-v2',
+                ':integrations:coreprotect-v5',
+                ':integrations:printermode-v1',
+                ':integrations:spawner-atlasstacker-v1',
+                ':integrations:spawner-advancedspawners-v3',
+                ':integrations:spawner-factionskore-v0',
+                ':integrations:worldguard-v6',
+                ':integrations:worldguard-v7'
+        ] as Set
+]
+
+tasks.register('verifyProjectGraph') {
+    description = 'Verifies the Phase 3 project set and allowed dependency direction.'
+    group = 'verification'
+
+    doLast {
+        Set<String> expectedProjects = requiredProjects + coordinatorProjects
+
+        if (actualProjectPaths != expectedProjects) {
+            Set<String> missingProjects = expectedProjects - actualProjectPaths
+            Set<String> unexpectedProjects = actualProjectPaths - expectedProjects
+
+            throw new GradleException(
+                    "Invalid project graph. Missing: ${missingProjects}; unexpected: ${unexpectedProjects}"
+            )
+        }
+
+        requiredProjects.each { projectPath ->
+            Set<String> allowedDependencies = allowedProjectDependencies[projectPath]
+            Set<String> actualDependencies = actualProjectDependencies[projectPath]
+
+            Set<String> invalidDependencies = actualDependencies - allowedDependencies
+            if (!invalidDependencies.isEmpty()) {
+                throw new GradleException(
+                        "${projectPath} has forbidden project dependencies: ${invalidDependencies}"
+                )
+            }
+        }
+    }
+}
+
+tasks.register('verifyJavaTargets') {
+    description = 'Verifies the shared Java 8 and Modern Java 17 bytecode policy.'
+    group = 'verification'
+
+    doLast {
+        actualJavaTargets.each { projectPath, actualTarget ->
+            int expectedTarget = modernBytecodeProjects.contains(projectPath) ? 17 : 8
+
+            if (actualTarget != expectedTarget) {
+                throw new GradleException(
+                        "${projectPath} targets Java ${actualTarget}; expected Java ${expectedTarget}."
+                )
+            }
+        }
+    }
+}
+
+tasks.register('verifyLocalDependencies') {
+    description = 'Verifies the checksums of opt-in adapter dependencies.'
+    onlyIf { withLocalAdapters }
+    group = 'verification'
+    inputs.file localDependencyLock
+    inputs.files trackedLocalDependencies
+
+    doLast {
+        Map<String, String> expectedChecksums = [:]
+
+        localDependencyLock.asFile.eachLine('UTF-8') { line ->
+            String entry = line.trim()
+            if (entry.isEmpty() || entry.startsWith('#')) return
+
+            String[] parts = entry.split('  ', 2)
+            if (parts.length != 2) {
+                throw new GradleException("Invalid local dependency lock entry: ${line}")
+            }
+
+            expectedChecksums[parts[1]] = parts[0]
+        }
+
+        Map<String, File> actualFiles = (localDependencyDirectory.listFiles() ?: [])
+                .findAll { file ->
+                    file.isFile()
+                            && file.name.endsWith('.jar')
+                }
+                .collectEntries { file -> [(file.name): file] }
+
+        Set<String> missingFiles = expectedChecksums.keySet() - actualFiles.keySet()
+        Set<String> unexpectedFiles = actualFiles.keySet() - expectedChecksums.keySet()
+
+        if (!missingFiles.isEmpty() || !unexpectedFiles.isEmpty()) {
+            throw new GradleException(
+                    "Local dependency inventory differs. Missing: ${missingFiles}; unexpected: ${unexpectedFiles}"
+            )
+        }
+
+        expectedChecksums.each { fileName, expectedChecksum ->
+            MessageDigest digest = MessageDigest.getInstance('SHA-256')
+            String actualChecksum = digest.digest(actualFiles[fileName].bytes).encodeHex().toString()
+
+            if (actualChecksum != expectedChecksum) {
+                throw new GradleException("Local dependency checksum differs: ${fileName}")
+            }
+        }
+    }
+}
+
+// Validate the precise service registry and omit only disabled adapter packages.
+def integrationProviders = [
+        BlockHistoryIntegrationProvider: [
+                'com.massivecraft.factions.integration.coreprotect.v5.CoreProtectV5Provider': 'coreprotect-v5'
+        ],
+        PrinterIntegrationProvider: [
+                'com.massivecraft.factions.integration.printermode.v1.PrinterModeV1Provider': 'printermode-v1'
+        ],
+        RegionIntegrationProvider: [
+                'com.massivecraft.factions.integration.worldguard.v6.WorldGuard6RegionProvider': 'worldguard-v6',
+                'com.massivecraft.factions.integration.worldguard.v7.WorldGuard7RegionProvider': 'worldguard-v7'
+        ],
+        PermissionIntegrationProvider: [
+                'com.massivecraft.factions.integration.permissions.luckperms.v5.LuckPerms5PermissionProvider': 'permissions-luckperms-v5',
+                'com.massivecraft.factions.integration.permissions.vault.VaultPermissionProvider': 'permissions-vault'
+        ],
+        EconomyIntegrationProvider: [
+                'com.massivecraft.factions.integration.economy.vault.VaultEconomyProvider': 'economy-vault'
+        ],
+        CombatIntegrationProvider: [
+                'com.massivecraft.factions.integration.combat.ctplus.v1.CombatTagPlusV1Provider': 'combat-tag-plus-v1'
+        ],
+        PlaceholderIntegrationProvider: [
+                'com.massivecraft.factions.integration.placeholderapi.v2.PlaceholderApiV2Provider': 'placeholderapi-v2'
+        ],
+        EssentialsIntegrationProvider: [
+                'com.massivecraft.factions.integration.essentialsx.v2.EssentialsXV2Provider': 'essentialsx-v2'
+        ],
+        SpawnerIntegrationProvider: [
+                'com.massivecraft.factions.integration.spawners.atlas.v1.AtlasStackerV1Provider': 'spawner-atlasstacker-v1',
+                'com.massivecraft.factions.integration.spawners.advanced.v3.AdvancedSpawnersV3Provider': 'spawner-advancedspawners-v3',
+                'com.massivecraft.factions.integration.spawners.factionskore.v0.FactionsKoreV0Provider': 'spawner-factionskore-v0'
+        ]
+]
+def enabledAdapters = requiredProjects.findAll { it.startsWith(':integrations:') }
+        .collect { it.tokenize(':').last() } as Set
+def omittedIntegrationPackages = integrationProviders.values().collectMany { implementations ->
+    implementations.findAll { provider, module -> !enabledAdapters.contains(module) }.keySet().collect {
+        it.substring(0, it.lastIndexOf('.') + 1).replace('.', '/')
+    }
+}
+def verifyIntegrationProviders = { ZipFile archive ->
+    integrationProviders.each { contract, implementations ->
+        String descriptor = 'META-INF/services/com.massivecraft.factions.integration.' + contract
+        Set expected = implementations.findAll { provider, module -> enabledAdapters.contains(module) }.keySet()
+        def entry = archive.getEntry(descriptor)
+        Set actual = entry == null ? [] as Set : archive.getInputStream(entry).withCloseable { input ->
+            input.getText('UTF-8').readLines().collect { it.trim() }.findAll { !it.isEmpty() } as Set
+        }
+        if (actual != expected || (entry != null && expected.isEmpty())) {
+            throw new GradleException("Unexpected $contract registry: $actual, expected $expected")
+        }
+    }
+}
+
+if (withLocalAdapters) {
+    def verifyInputs = tasks.named('verifyLocalDependencies')
+    gradle.ext.atlasBuildProjects.findAll { it.startsWith(':integrations:') }.each { adapter ->
+        project(adapter).tasks.withType(JavaCompile).configureEach { dependsOn verifyInputs }
+    }
+}
+
+tasks.register('verifyModernArtifact') {
+    description = 'Verifies the Modern distribution contains the stable plugin surface.'
+    group = 'verification'
+    dependsOn ':distribution:modern:shadowJar'
+    inputs.file modernArtifact
+
+    doLast {
+        File artifact = modernArtifact.get().asFile
+
+        if (!artifact.isFile()) {
+            throw new GradleException("Modern artifact was not created: ${artifact}")
+        }
+
+        Set<String> requiredEntries = [
+                'plugin.yml',
+                'config.yml',
+                'factions.yml',
+                'menus.yml',
+                'messages.yml',
+                'META-INF/AtlasFactions/LICENSE',
+                'atlas-distribution.properties',
+                'META-INF/services/com.massivecraft.factions.compatibility.CompatibilityProvider',
+                'META-INF/services/com.massivecraft.factions.platform.PlatformProvider',
+                'META-INF/services/com.massivecraft.factions.persist.store.backend.StorageProvider',
+                'com/massivecraft/factions/FactionsPlugin.class',
+                'com/massivecraft/factions/Factions.class',
+                'com/massivecraft/factions/FPlayers.class',
+                'com/massivecraft/factions/commands/admin/CmdHealth.class',
+                'com/massivecraft/factions/health/AdminHealthReport.class',
+                'com/massivecraft/factions/storage/json/JsonTreeCopier.class',
+                'com/massivecraft/factions/storage/json/JsonStorageProvider.class',
+                'com/massivecraft/factions/databases/engine/Persist.class',
+                'com/massivecraft/factions/persist/store/backend/JSONBackend.class',
+                'com/massivecraft/factions/compatibility/modern/ModernCompatibilityProvider.class',
+                'com/massivecraft/factions/platform/Platform.class',
+                'com/massivecraft/factions/platform/PlatformProvider.class',
+                'com/massivecraft/factions/platform/PlatformRuntime.class',
+                'com/massivecraft/factions/platform/bukkit/BukkitPlatformProvider.class',
+                'com/massivecraft/factions/platform/bukkit/BukkitTaskScheduler.class',
+                'com/massivecraft/factions/platform/folia/FoliaPlatformProvider.class',
+                'com/massivecraft/factions/platform/folia/FoliaTaskScheduler.class',
+                'com/massivecraft/factions/platform/paper/PaperServerLineage.class',
+                'com/massivecraft/factions/platform/paper/v1_17/Paper17PlatformProvider.class',
+                'com/massivecraft/factions/platform/paper/v1_17/PaperHeadPlatformProvider.class',
+                'com/massivecraft/factions/platform/paper/v1_18/Paper18PlatformProvider.class',
+                'com/massivecraft/factions/integration/BlockHistoryIntegrationProvider.class',
+                'com/massivecraft/factions/integration/blockhistory/BlockHistoryHook.class',
+                'com/massivecraft/factions/integration/blockhistory/SafeBlockHistoryIntegration.class',
+                'com/massivecraft/factions/integration/blockhistory/UnavailableBlockHistoryIntegration.class',
+                'com/massivecraft/factions/integration/blockhistory/BlockHistoryIntegration.class',
+                'com/massivecraft/factions/integration/blockhistory/BlockHistoryEntry.class',
+                'com/massivecraft/factions/integration/coreprotect/v5/CoreProtectV5Provider.class',
+                'com/massivecraft/factions/integration/coreprotect/v5/CoreProtectV5Integration.class',
+                'com/massivecraft/factions/integration/PrinterIntegrationProvider.class',
+                'com/massivecraft/factions/integration/printer/PrinterHook.class',
+                'com/massivecraft/factions/integration/printer/BukkitPrinterPolicy.class',
+                'com/massivecraft/factions/integration/printer/UnavailablePrinterIntegration.class',
+                'com/massivecraft/factions/integration/printer/PrinterIntegration.class',
+                'com/massivecraft/factions/integration/printer/PrinterPolicy.class',
+                'com/massivecraft/factions/integration/printermode/v1/PrinterModeV1Provider.class',
+                'com/massivecraft/factions/integration/printermode/v1/PrinterModeV1Integration.class',
+                'com/massivecraft/factions/integration/printermode/v1/PrinterModeV1Listener.class',
+                'com/massivecraft/factions/integration/permissions/luckperms/v5/LuckPerms5PermissionProvider.class',
+                'com/massivecraft/factions/integration/permissions/luckperms/v5/LuckPerms5PermissionIntegration.class',
+                'com/massivecraft/factions/integration/permissions/vault/VaultPermissionProvider.class',
+                'com/massivecraft/factions/integration/permissions/vault/VaultPermissionIntegration.class',
+                'com/massivecraft/factions/integration/economy/vault/VaultEconomyProvider.class',
+                'com/massivecraft/factions/integration/economy/vault/VaultEconomyIntegration.class',
+                'com/massivecraft/factions/integration/combat/ctplus/v1/CombatTagPlusV1Provider.class',
+                'com/massivecraft/factions/integration/combat/ctplus/v1/CombatTagPlusV1Integration.class',
+                'com/massivecraft/factions/integration/combat/CombatHook.class',
+                'com/massivecraft/factions/integration/combat/CombatIntegration.class',
+                'com/massivecraft/factions/integration/combat/BukkitCombatHook.class',
+                'com/massivecraft/factions/integration/placeholderapi/v2/PlaceholderApiV2Provider.class',
+                'com/massivecraft/factions/integration/placeholderapi/v2/PlaceholderApiV2Integration.class',
+                'com/massivecraft/factions/integration/placeholders/PlaceholderHook.class',
+                'com/massivecraft/factions/integration/placeholders/PlaceholderIntegration.class',
+                'com/massivecraft/factions/integration/placeholders/PlaceholderResolver.class',
+                'com/massivecraft/factions/integration/essentialsx/v2/EssentialsXV2Provider.class',
+                'com/massivecraft/factions/integration/essentialsx/v2/EssentialsXV2Integration.class',
+                'com/massivecraft/factions/integration/essentials/EssentialsHook.class',
+                'com/massivecraft/factions/integration/essentials/BukkitEssentialsIntegration.class',
+                'com/massivecraft/factions/integration/essentials/SafeEssentialsIntegration.class',
+                'com/massivecraft/factions/integration/essentials/EssentialsIntegration.class',
+                'com/massivecraft/factions/integration/essentials/EssentialsHome.class',
+                'com/massivecraft/factions/integration/essentials/BukkitEssentials.class',
+                'com/massivecraft/factions/integration/SpawnerIntegrationProvider.class',
+                'com/massivecraft/factions/integration/spawners/SpawnerHook.class',
+                'com/massivecraft/factions/integration/spawners/SafeSpawnerIntegration.class',
+                'com/massivecraft/factions/integration/spawners/BukkitSpawnerEventHandler.class',
+                'com/massivecraft/factions/integration/spawners/SpawnerIntegration.class',
+                'com/massivecraft/factions/integration/spawners/SpawnerEventHandler.class',
+                'com/massivecraft/factions/integration/spawners/BukkitSpawnerHook.class',
+                'com/massivecraft/factions/integration/spawners/atlas/v1/AtlasStackerV1Provider.class',
+                'com/massivecraft/factions/integration/spawners/atlas/v1/AtlasStackerV1Integration.class',
+                'com/massivecraft/factions/integration/spawners/atlas/v1/AtlasStackerV1Listener.class',
+                'com/massivecraft/factions/integration/spawners/advanced/v3/AdvancedSpawnersV3Provider.class',
+                'com/massivecraft/factions/integration/spawners/advanced/v3/AdvancedSpawnersV3Integration.class',
+                'com/massivecraft/factions/integration/spawners/factionskore/v0/FactionsKoreV0Provider.class',
+                'com/massivecraft/factions/integration/spawners/factionskore/v0/FactionsKoreV0Integration.class',
+                'com/massivecraft/factions/integration/worldguard/v6/WorldGuard6RegionProvider.class',
+                'com/massivecraft/factions/integration/worldguard/v6/WorldGuard6RegionIntegration.class',
+                'com/massivecraft/factions/integration/worldguard/v7/WorldGuard7RegionProvider.class',
+                'com/massivecraft/factions/integration/worldguard/v7/WorldGuard7RegionIntegration.class',
+                'com/massivecraft/factions/integration/regions/RegionIntegration.class',
+                'com/massivecraft/factions/util/MathUtility.class'
+        ] as Set
+
+        ZipFile archive = new ZipFile(artifact)
+        try {
+            Set<String> entries = archive.entries().collect { it.name } as Set
+            def omitted = { name -> omittedIntegrationPackages.any { name.startsWith(it) } }
+            if (entries.any(omitted)) throw new GradleException('Artifact contains a disabled adapter.')
+            Set<String> missingEntries = (requiredEntries.findAll { !omitted(it) } as Set) - entries
+
+            if (!missingEntries.isEmpty()) {
+                throw new GradleException("Modern artifact is missing: ${missingEntries}")
+            }
+
+            if (entries.contains('lang.yml')) {
+                throw new GradleException('Modern artifact contains the retired lang.yml resource.')
+            }
+
+            if (entries.contains('com/massivecraft/factions/compatibility/legacy/LegacyCompatibilityProvider.class')) {
+                throw new GradleException('Modern artifact contains the Legacy compatibility provider.')
+            }
+
+            if (entries.any { it.startsWith('com/massivecraft/factions/nms/') }) {
+                throw new GradleException('Modern artifact contains a Legacy direct-NMS adapter.')
+            }
+
+            if (entries.any {
+                it.startsWith('io/papermc/paper/') || it.startsWith('com/destroystokyo/paper/')
+            }) {
+                throw new GradleException('Modern artifact contains a compile-only Paper API.')
+            }
+
+            boolean hasXSeries = entries.contains('com/massivecraft/factions/shade/XMaterial.class')
+            boolean hasCommonsIo = entries.any {
+                it.startsWith('com/massivecraft/factions/shade/commons/io/') && it.endsWith('.class')
+            }
+            boolean hasTestCode = entries.any {
+                it.startsWith('org/junit/')
+                        || it.startsWith('org/mockbukkit/')
+                        || it.contains('/testserver/')
+            }
+            boolean hasUnrelocatedGson = entries.any { it.startsWith('com/google/gson/') }
+
+            if (!hasXSeries || !hasCommonsIo) {
+                throw new GradleException('Modern artifact is missing a required relocated runtime library.')
+            }
+
+            if (hasTestCode) {
+                throw new GradleException('Modern artifact contains test-only classes.')
+            }
+
+            if (hasUnrelocatedGson) {
+                throw new GradleException('Modern artifact contains a duplicate unrelocated Gson runtime.')
+            }
+
+            if (entries.any { it.startsWith('com/sk89q/worldguard/') || it.startsWith('com/sk89q/worldedit/') }) {
+                throw new GradleException('Modern artifact contains a compile-only WorldGuard or WorldEdit API.')
+            }
+
+            if (entries.any {
+                it.startsWith('net/luckperms/')
+                        || it.startsWith('net/milkbowl/vault/')
+                        || it.startsWith('net/minelink/ctplus/')
+                        || it.startsWith('me/clip/placeholderapi/')
+                        || it.startsWith('net/ess3/')
+                        || it.startsWith('com/earth2me/essentials/')
+                        || it.startsWith('org/stellardev/galacticessentials/')
+                        || it.startsWith('gcspawners/')
+                        || it.startsWith('me/elapsed/plugin/mobstacker/')
+                        || it.startsWith('com/golfing8/kore/')
+                        || it.startsWith('ninja/coelho/dimm/')
+                        || it.startsWith('org/jdgames/mobextras/')
+                        || it.startsWith('org/stellardev/galacticstacker/')
+                        || it.startsWith('net/coreprotect/')
+                        || it.startsWith('me/elapsed/plugin/printer/')
+                        || it.startsWith('org/jdgames/genbucket/')
+                        || it.startsWith('net/prosavage/genbucket/')
+                        || it.startsWith('life/savag3/supremehoes/')
+                        || it.startsWith('me/libraryaddict/disguise/')
+            }) {
+                throw new GradleException('Modern artifact contains a compile-only optional-provider API.')
+            }
+
+            if (entries.any {
+                it == 'com/massivecraft/factions/commands/misc/CmdDisguise.class'
+                        || it == 'com/massivecraft/factions/listeners/DisguiseListener.class'
+                        || it == 'com/massivecraft/factions/menu/menus/DisguiseMenu.class'
+                        || it == 'com/massivecraft/factions/databases/typeadapters/DisguiseTypeAdapter.class'
+            }) {
+                throw new GradleException('Modern artifact contains the retired LibsDisguises integration.')
+            }
+
+            List<String> incompatibleClasses = []
+
+            archive.entries().each { entry ->
+                if (entry.directory || !entry.name.endsWith('.class')) return
+
+                DataInputStream input = new DataInputStream(archive.getInputStream(entry))
+                try {
+                    int magic = input.readInt()
+                    input.readUnsignedShort()
+                    int majorVersion = input.readUnsignedShort()
+
+                    if (magic != -889275714 || majorVersion > 61) {
+                        incompatibleClasses.add("${entry.name} (${majorVersion})")
+                    }
+                } finally {
+                    input.close()
+                }
+            }
+
+            if (!incompatibleClasses.isEmpty()) {
+                throw new GradleException(
+                        "Modern artifact contains post-Java 17 classes: ${incompatibleClasses.take(20)}"
+                )
+            }
+
+            Set<String> compatibilityProviders = archive.getInputStream(archive.getEntry(
+                    'META-INF/services/com.massivecraft.factions.compatibility.CompatibilityProvider'
+            )).getText('UTF-8').readLines().collect { it.trim() }.findAll { !it.isEmpty() } as Set
+            Set<String> expectedCompatibilityProviders = [
+                    'com.massivecraft.factions.compatibility.modern.ModernCompatibilityProvider'
+            ] as Set
+
+            if (compatibilityProviders != expectedCompatibilityProviders) {
+                throw new GradleException(
+                        "Modern artifact has an unsafe provider registry: ${compatibilityProviders}"
+                )
+            }
+
+            Set<String> platformProviders = archive.getInputStream(archive.getEntry(
+                    'META-INF/services/com.massivecraft.factions.platform.PlatformProvider'
+            )).getText('UTF-8').readLines().collect { it.trim() }.findAll { !it.isEmpty() } as Set
+            Set<String> expectedPlatformProviders = [
+                    'com.massivecraft.factions.platform.bukkit.BukkitPlatformProvider',
+                    'com.massivecraft.factions.platform.folia.FoliaPlatformProvider',
+                    'com.massivecraft.factions.platform.paper.v1_17.Paper17PlatformProvider',
+                    'com.massivecraft.factions.platform.paper.v1_17.PaperHeadPlatformProvider',
+                    'com.massivecraft.factions.platform.paper.v1_18.Paper18PlatformProvider'
+            ] as Set
+
+            if (platformProviders != expectedPlatformProviders) {
+                throw new GradleException(
+                        "Modern artifact has an unsafe platform registry: ${platformProviders}"
+                )
+            }
+
+            verifyIntegrationProviders(archive)
+
+            String pluginDescriptor = archive.getInputStream(archive.getEntry('plugin.yml'))
+                    .getText('UTF-8')
+
+            boolean hasVersion = pluginDescriptor.contains("version: ${atlasVersion}")
+                    || pluginDescriptor.contains("version: \"${atlasVersion}\"")
+
+            if (!hasVersion) {
+                throw new GradleException('Modern plugin.yml does not contain the project version.')
+            }
+
+            if (!pluginDescriptor.contains('folia-supported: true')) {
+                throw new GradleException('Modern plugin.yml does not declare Folia support.')
+            }
+
+            if (pluginDescriptor.contains('LibsDisguises')) {
+                throw new GradleException('Modern plugin.yml declares the retired LibsDisguises dependency.')
+            }
+        } finally {
+            archive.close()
+        }
+    }
+}
+
+tasks.register('verifyLegacyArtifact') {
+    description = 'Verifies the Legacy distribution is Java 8-safe and contains only Legacy compatibility.'
+    group = 'verification'
+    dependsOn ':distribution:legacy:shadowJar'
+    inputs.file legacyArtifact
+
+    doLast {
+        File artifact = legacyArtifact.get().asFile
+
+        if (!artifact.isFile()) {
+            throw new GradleException("Legacy artifact was not created: ${artifact}")
+        }
+
+        Set<String> requiredEntries = [
+                'plugin.yml',
+                'config.yml',
+                'factions.yml',
+                'menus.yml',
+                'messages.yml',
+                'META-INF/AtlasFactions/LICENSE',
+                'atlas-distribution.properties',
+                'META-INF/services/com.massivecraft.factions.compatibility.CompatibilityProvider',
+                'META-INF/services/com.massivecraft.factions.platform.PlatformProvider',
+                'META-INF/services/com.massivecraft.factions.persist.store.backend.StorageProvider',
+                'com/massivecraft/factions/FactionsPlugin.class',
+                'com/massivecraft/factions/Factions.class',
+                'com/massivecraft/factions/FPlayers.class',
+                'com/massivecraft/factions/commands/admin/CmdHealth.class',
+                'com/massivecraft/factions/health/AdminHealthReport.class',
+                'com/massivecraft/factions/storage/json/JsonTreeCopier.class',
+                'com/massivecraft/factions/storage/json/JsonStorageProvider.class',
+                'com/massivecraft/factions/databases/engine/Persist.class',
+                'com/massivecraft/factions/persist/store/backend/JSONBackend.class',
+                'com/massivecraft/factions/compatibility/legacy/LegacyCompatibilityProvider.class',
+                'com/massivecraft/factions/platform/Platform.class',
+                'com/massivecraft/factions/platform/PlatformProvider.class',
+                'com/massivecraft/factions/platform/PlatformRuntime.class',
+                'com/massivecraft/factions/platform/bukkit/BukkitPlatformProvider.class',
+                'com/massivecraft/factions/platform/bukkit/BukkitTaskScheduler.class',
+                'com/massivecraft/factions/integration/BlockHistoryIntegrationProvider.class',
+                'com/massivecraft/factions/integration/blockhistory/BlockHistoryHook.class',
+                'com/massivecraft/factions/integration/blockhistory/SafeBlockHistoryIntegration.class',
+                'com/massivecraft/factions/integration/blockhistory/UnavailableBlockHistoryIntegration.class',
+                'com/massivecraft/factions/integration/blockhistory/BlockHistoryIntegration.class',
+                'com/massivecraft/factions/integration/blockhistory/BlockHistoryEntry.class',
+                'com/massivecraft/factions/integration/coreprotect/v5/CoreProtectV5Provider.class',
+                'com/massivecraft/factions/integration/coreprotect/v5/CoreProtectV5Integration.class',
+                'com/massivecraft/factions/integration/PrinterIntegrationProvider.class',
+                'com/massivecraft/factions/integration/printer/PrinterHook.class',
+                'com/massivecraft/factions/integration/printer/BukkitPrinterPolicy.class',
+                'com/massivecraft/factions/integration/printer/UnavailablePrinterIntegration.class',
+                'com/massivecraft/factions/integration/printer/PrinterIntegration.class',
+                'com/massivecraft/factions/integration/printer/PrinterPolicy.class',
+                'com/massivecraft/factions/integration/printermode/v1/PrinterModeV1Provider.class',
+                'com/massivecraft/factions/integration/printermode/v1/PrinterModeV1Integration.class',
+                'com/massivecraft/factions/integration/printermode/v1/PrinterModeV1Listener.class',
+                'com/massivecraft/factions/compatibility/legacy/LegacyCompatibilityAdapter.class',
+                'com/massivecraft/factions/nms/v1_8_R3/NmsAdapter1_8_R3.class',
+                'com/massivecraft/factions/nms/v1_12_R1/NmsAdapter1_12_R1.class',
+                'com/massivecraft/factions/nms/v1_16_R3/NmsAdapter1_16_R3.class',
+                'com/massivecraft/factions/integration/permissions/luckperms/v5/LuckPerms5PermissionProvider.class',
+                'com/massivecraft/factions/integration/permissions/luckperms/v5/LuckPerms5PermissionIntegration.class',
+                'com/massivecraft/factions/integration/permissions/vault/VaultPermissionProvider.class',
+                'com/massivecraft/factions/integration/permissions/vault/VaultPermissionIntegration.class',
+                'com/massivecraft/factions/integration/economy/vault/VaultEconomyProvider.class',
+                'com/massivecraft/factions/integration/economy/vault/VaultEconomyIntegration.class',
+                'com/massivecraft/factions/integration/combat/ctplus/v1/CombatTagPlusV1Provider.class',
+                'com/massivecraft/factions/integration/combat/ctplus/v1/CombatTagPlusV1Integration.class',
+                'com/massivecraft/factions/integration/combat/CombatHook.class',
+                'com/massivecraft/factions/integration/combat/CombatIntegration.class',
+                'com/massivecraft/factions/integration/combat/BukkitCombatHook.class',
+                'com/massivecraft/factions/integration/placeholderapi/v2/PlaceholderApiV2Provider.class',
+                'com/massivecraft/factions/integration/placeholderapi/v2/PlaceholderApiV2Integration.class',
+                'com/massivecraft/factions/integration/placeholders/PlaceholderHook.class',
+                'com/massivecraft/factions/integration/placeholders/PlaceholderIntegration.class',
+                'com/massivecraft/factions/integration/placeholders/PlaceholderResolver.class',
+                'com/massivecraft/factions/integration/essentialsx/v2/EssentialsXV2Provider.class',
+                'com/massivecraft/factions/integration/essentialsx/v2/EssentialsXV2Integration.class',
+                'com/massivecraft/factions/integration/essentials/EssentialsHook.class',
+                'com/massivecraft/factions/integration/essentials/BukkitEssentialsIntegration.class',
+                'com/massivecraft/factions/integration/essentials/SafeEssentialsIntegration.class',
+                'com/massivecraft/factions/integration/essentials/EssentialsIntegration.class',
+                'com/massivecraft/factions/integration/essentials/EssentialsHome.class',
+                'com/massivecraft/factions/integration/essentials/BukkitEssentials.class',
+                'com/massivecraft/factions/integration/SpawnerIntegrationProvider.class',
+                'com/massivecraft/factions/integration/spawners/SpawnerHook.class',
+                'com/massivecraft/factions/integration/spawners/SafeSpawnerIntegration.class',
+                'com/massivecraft/factions/integration/spawners/BukkitSpawnerEventHandler.class',
+                'com/massivecraft/factions/integration/spawners/SpawnerIntegration.class',
+                'com/massivecraft/factions/integration/spawners/SpawnerEventHandler.class',
+                'com/massivecraft/factions/integration/spawners/BukkitSpawnerHook.class',
+                'com/massivecraft/factions/integration/spawners/atlas/v1/AtlasStackerV1Provider.class',
+                'com/massivecraft/factions/integration/spawners/atlas/v1/AtlasStackerV1Integration.class',
+                'com/massivecraft/factions/integration/spawners/atlas/v1/AtlasStackerV1Listener.class',
+                'com/massivecraft/factions/integration/spawners/advanced/v3/AdvancedSpawnersV3Provider.class',
+                'com/massivecraft/factions/integration/spawners/advanced/v3/AdvancedSpawnersV3Integration.class',
+                'com/massivecraft/factions/integration/spawners/factionskore/v0/FactionsKoreV0Provider.class',
+                'com/massivecraft/factions/integration/spawners/factionskore/v0/FactionsKoreV0Integration.class',
+                'com/massivecraft/factions/integration/worldguard/v6/WorldGuard6RegionProvider.class',
+                'com/massivecraft/factions/integration/worldguard/v6/WorldGuard6RegionIntegration.class',
+                'com/massivecraft/factions/integration/worldguard/v7/WorldGuard7RegionProvider.class',
+                'com/massivecraft/factions/integration/worldguard/v7/WorldGuard7RegionIntegration.class',
+                'com/massivecraft/factions/integration/regions/RegionIntegration.class',
+                'com/massivecraft/factions/util/MathUtility.class'
+        ] as Set
+
+        ZipFile archive = new ZipFile(artifact)
+        try {
+            Set<String> entries = archive.entries().collect { it.name } as Set
+            def omitted = { name -> omittedIntegrationPackages.any { name.startsWith(it) } }
+            if (entries.any(omitted)) throw new GradleException('Artifact contains a disabled adapter.')
+            Set<String> missingEntries = (requiredEntries.findAll { !omitted(it) } as Set) - entries
+
+            if (!missingEntries.isEmpty()) {
+                throw new GradleException("Legacy artifact is missing: ${missingEntries}")
+            }
+
+            if (entries.contains('lang.yml')) {
+                throw new GradleException('Legacy artifact contains the retired lang.yml resource.')
+            }
+
+            if (entries.contains('com/massivecraft/factions/compatibility/modern/ModernCompatibilityProvider.class')) {
+                throw new GradleException('Legacy artifact contains the Modern compatibility provider.')
+            }
+
+            if (entries.any {
+                it.startsWith('com/massivecraft/factions/platform/paper/v1_17/')
+                        || it.startsWith('com/massivecraft/factions/platform/paper/v1_18/')
+            }) {
+                throw new GradleException('Legacy artifact contains a Modern Paper adapter.')
+            }
+
+            boolean hasBundledServerInternals = entries.any {
+                it.startsWith('net/minecraft/') || it.startsWith('org/bukkit/craftbukkit/')
+            }
+
+            if (hasBundledServerInternals) {
+                throw new GradleException('Legacy artifact contains compile-only Minecraft server internals.')
+            }
+
+            if (entries.any {
+                it.startsWith('io/papermc/paper/') || it.startsWith('com/destroystokyo/paper/')
+            }) {
+                throw new GradleException('Legacy artifact contains a compile-only Paper API.')
+            }
+
+            if (entries.any { it.startsWith('com/sk89q/worldguard/') || it.startsWith('com/sk89q/worldedit/') }) {
+                throw new GradleException('Legacy artifact contains a compile-only WorldGuard or WorldEdit API.')
+            }
+
+            if (entries.any {
+                it.startsWith('net/luckperms/')
+                        || it.startsWith('net/milkbowl/vault/')
+                        || it.startsWith('net/minelink/ctplus/')
+                        || it.startsWith('me/clip/placeholderapi/')
+                        || it.startsWith('net/ess3/')
+                        || it.startsWith('com/earth2me/essentials/')
+                        || it.startsWith('org/stellardev/galacticessentials/')
+                        || it.startsWith('gcspawners/')
+                        || it.startsWith('me/elapsed/plugin/mobstacker/')
+                        || it.startsWith('com/golfing8/kore/')
+                        || it.startsWith('ninja/coelho/dimm/')
+                        || it.startsWith('org/jdgames/mobextras/')
+                        || it.startsWith('org/stellardev/galacticstacker/')
+                        || it.startsWith('net/coreprotect/')
+                        || it.startsWith('me/elapsed/plugin/printer/')
+                        || it.startsWith('org/jdgames/genbucket/')
+                        || it.startsWith('net/prosavage/genbucket/')
+                        || it.startsWith('life/savag3/supremehoes/')
+                        || it.startsWith('me/libraryaddict/disguise/')
+            }) {
+                throw new GradleException('Legacy artifact contains a compile-only optional-provider API.')
+            }
+
+            if (entries.any {
+                it == 'com/massivecraft/factions/commands/misc/CmdDisguise.class'
+                        || it == 'com/massivecraft/factions/listeners/DisguiseListener.class'
+                        || it == 'com/massivecraft/factions/menu/menus/DisguiseMenu.class'
+                        || it == 'com/massivecraft/factions/databases/typeadapters/DisguiseTypeAdapter.class'
+            }) {
+                throw new GradleException('Legacy artifact contains the retired LibsDisguises integration.')
+            }
+
+            String pluginDescriptor = archive.getInputStream(archive.getEntry('plugin.yml'))
+                    .getText('UTF-8')
+
+            if (pluginDescriptor.contains('api-version:')) {
+                throw new GradleException('Legacy plugin.yml contains a modern api-version declaration.')
+            }
+
+            if (pluginDescriptor.contains('folia-supported:')) {
+                throw new GradleException('Legacy plugin.yml must not advertise Folia support.')
+            }
+
+            if (pluginDescriptor.contains('LibsDisguises')) {
+                throw new GradleException('Legacy plugin.yml declares the retired LibsDisguises dependency.')
+            }
+
+            List<String> incompatibleClasses = []
+
+            archive.entries().each { entry ->
+                if (entry.directory || !entry.name.endsWith('.class')) return
+
+                DataInputStream input = new DataInputStream(archive.getInputStream(entry))
+                try {
+                    int magic = input.readInt()
+                    input.readUnsignedShort()
+                    int majorVersion = input.readUnsignedShort()
+
+                    if (magic != -889275714 || majorVersion > 52) {
+                        incompatibleClasses.add("${entry.name} (${majorVersion})")
+                    }
+                } finally {
+                    input.close()
+                }
+            }
+
+            if (!incompatibleClasses.isEmpty()) {
+                throw new GradleException(
+                        "Legacy artifact contains non-Java 8 classes: ${incompatibleClasses.take(20)}"
+                )
+            }
+
+            String serviceDescriptor = archive.getInputStream(archive.getEntry(
+                    'META-INF/services/com.massivecraft.factions.compatibility.CompatibilityProvider'
+            )).getText('UTF-8').trim()
+
+            if (serviceDescriptor != 'com.massivecraft.factions.compatibility.legacy.LegacyCompatibilityProvider') {
+                throw new GradleException("Legacy artifact has an unsafe provider registry: ${serviceDescriptor}")
+            }
+
+            String platformDescriptor = archive.getInputStream(archive.getEntry(
+                    'META-INF/services/com.massivecraft.factions.platform.PlatformProvider'
+            )).getText('UTF-8').trim()
+
+            if (platformDescriptor != 'com.massivecraft.factions.platform.bukkit.BukkitPlatformProvider') {
+                throw new GradleException(
+                        "Legacy artifact has an unsafe platform registry: ${platformDescriptor}"
+                )
+            }
+
+            verifyIntegrationProviders(archive)
+        } finally {
+            archive.close()
+        }
+    }
+}
+
+tasks.register('verifyCoreOwnership') {
+    description = 'Verifies that Core owns the supported API and Bukkit gameplay implementation.'
+    group = 'verification'
+    dependsOn ':core:jar'
+    inputs.file coreLibraryArtifact
+
+    doLast {
+        File coreArtifact = coreLibraryArtifact.asFile
+        Set<String> coreOwnedEntries = [
+                'com/massivecraft/factions/FactionsPlugin.class',
+                'com/massivecraft/factions/Faction.class',
+                'com/massivecraft/factions/Factions.class',
+                'com/massivecraft/factions/FPlayer.class',
+                'com/massivecraft/factions/FPlayers.class',
+                'com/massivecraft/factions/persist/MemoryFactions.class',
+                'com/massivecraft/factions/persist/MemoryFPlayers.class',
+                'com/massivecraft/factions/integration/BlockHistoryIntegrationProvider.class',
+                'com/massivecraft/factions/integration/blockhistory/BlockHistoryIntegration.class',
+                'com/massivecraft/factions/integration/blockhistory/BlockHistoryEntry.class',
+                'com/massivecraft/factions/integration/PrinterIntegrationProvider.class',
+                'com/massivecraft/factions/integration/printer/PrinterIntegration.class',
+                'com/massivecraft/factions/integration/printer/PrinterPolicy.class',
+                'com/massivecraft/factions/integration/SpawnerIntegrationProvider.class',
+                'com/massivecraft/factions/integration/spawners/SpawnerIntegration.class',
+                'com/massivecraft/factions/integration/spawners/SpawnerEventHandler.class'
+        ] as Set
+
+        ZipFile coreArchive = new ZipFile(coreArtifact)
+
+        try {
+            Set<String> coreEntries = coreArchive.entries().collect { it.name } as Set
+            Set<String> missingCoreEntries = coreOwnedEntries - coreEntries
+
+            if (!missingCoreEntries.isEmpty()) {
+                throw new GradleException("Core is missing owned API entries: ${missingCoreEntries}")
+            }
+        } finally {
+            coreArchive.close()
+        }
+    }
+}
+
+tasks.register('verifyCommonsOwnership') {
+    description = 'Verifies that shared utility classes are owned by Commons and not duplicated by Core.'
+    group = 'verification'
+    dependsOn ':commons:jar', ':core:jar'
+    inputs.files commonsLibraryArtifact, coreLibraryArtifact
+
+    doLast {
+        File commonsArtifact = commonsLibraryArtifact.asFile
+        File coreArtifact = coreLibraryArtifact.asFile
+        Set<String> commonsOwnedEntries = [
+                'com/massivecraft/factions/menu/MenuPage.class',
+                'com/massivecraft/factions/util/Characters.class',
+                'com/massivecraft/factions/util/DefaultFontInfo.class',
+                'com/massivecraft/factions/util/MathUtility.class',
+                'com/massivecraft/factions/util/RomanNumber.class',
+                'com/massivecraft/factions/util/Times.class'
+        ] as Set
+
+        ZipFile commonsArchive = new ZipFile(commonsArtifact)
+        ZipFile coreArchive = new ZipFile(coreArtifact)
+
+        try {
+            Set<String> commonsEntries = commonsArchive.entries().collect { it.name } as Set
+            Set<String> coreEntries = coreArchive.entries().collect { it.name } as Set
+            Set<String> missingCommonsEntries = commonsOwnedEntries - commonsEntries
+            Set<String> duplicatedEntries = commonsOwnedEntries.intersect(coreEntries)
+
+            if (!missingCommonsEntries.isEmpty()) {
+                throw new GradleException("Commons is missing owned utility entries: ${missingCommonsEntries}")
+            }
+
+            if (!duplicatedEntries.isEmpty()) {
+                throw new GradleException("Core duplicates Commons-owned utility entries: ${duplicatedEntries}")
+            }
+        } finally {
+            commonsArchive.close()
+            coreArchive.close()
+        }
+    }
+}
+
+tasks.register('verifyApiBinaryCompatibility') {
+    description = 'Checks the supported public API against its locked binary-signature baseline.'
+    group = 'verification'
+    dependsOn ':core:test'
+}
+
+tasks.register('verifyNmsBoundaries') {
+    description = 'Verifies exact-revision NMS ownership and rejects reflective dispatch.'
+    group = 'verification'
+
+    inputs.files(nmsRevisionSources.values().collect { it.sources })
+
+    doLast {
+        List<String> failures = []
+        List<String> reflectiveCalls = [
+                'java.lang.reflect',
+                'Class.forName(',
+                '.getMethod(',
+                '.getDeclaredMethod(',
+                '.invoke('
+        ]
+
+        nmsRevisionSources.each { projectPath, revisionSource ->
+            String expectedRevision = revisionSource.revision
+
+            revisionSource.sources.each { source ->
+                String content = source.getText('UTF-8')
+                Set<String> referencedRevisions = [] as Set
+                def matcher = content =~ /(?:net\.minecraft\.server|org\.bukkit\.craftbukkit)\.(v\d+_\d+_R\d+)/
+
+                while (matcher.find()) {
+                    referencedRevisions.add(matcher.group(1))
+                }
+
+                Set<String> foreignRevisions = referencedRevisions.findAll {
+                    it != expectedRevision
+                } as Set
+
+                if (!foreignRevisions.isEmpty()) {
+                    failures.add("${source}: imports ${foreignRevisions}; expected ${expectedRevision}")
+                }
+
+                reflectiveCalls.each { marker ->
+                    if (content.contains(marker)) {
+                        failures.add("${source}: contains forbidden reflective dispatch '${marker}'")
+                    }
+                }
+            }
+        }
+
+        if (!failures.isEmpty()) {
+            throw new GradleException("Invalid direct NMS boundary:\n${failures.join('\n')}")
+        }
+    }
+}
+
+tasks.register('verifyForkBoundaries') {
+    description = 'Verifies direct fork API ownership and rejects reflective fork dispatch.'
+    group = 'verification'
+
+    def modernSources = project(':compatibility:modern').fileTree('src/main/java') {
+        include '**/*.java'
+    }
+    def sharedPlatformSources = project(':platform').fileTree('src/main/java') {
+        include '**/*.java'
+    }
+    def sharedApiSources = files(
+            project(':core').fileTree('src/main/java') {
+                include '**/*.java'
+            },
+            sharedPlatformSources
+    )
+    def paper17Sources = project(':platform:paper-v1_17').fileTree('src/main/java') {
+        include '**/*.java'
+    }
+    def paper18Sources = project(':platform:paper-v1_18').fileTree('src/main/java') {
+        include '**/*.java'
+    }
+    def foliaSources = project(':platform:folia').fileTree('src/main/java') {
+        include '**/*.java'
+    }
+    inputs.files modernSources, sharedApiSources, paper17Sources, paper18Sources, foliaSources
+
+    doLast {
+        List<String> failures = []
+        List<String> reflectiveCalls = [
+                'java.lang.reflect',
+                'Class.forName(',
+                '.getMethod(',
+                '.getDeclaredMethod(',
+                '.invoke('
+        ]
+
+        [modernSources, sharedPlatformSources, paper17Sources, paper18Sources, foliaSources].each { sources ->
+            sources.each { source ->
+                String content = source.getText('UTF-8')
+                reflectiveCalls.each { marker ->
+                    if (content.contains(marker)) {
+                        failures.add("${source}: contains forbidden reflective fork dispatch '${marker}'")
+                    }
+                }
+            }
+        }
+
+        [modernSources, sharedApiSources].each { sources ->
+            sources.each { source ->
+                String content = source.getText('UTF-8')
+                if (content.contains('.getChunkAtAsync(')
+                        || content.contains('.sendEquipmentChange(')
+                        || content.contains('.getPlayerProfile()')
+                        || content.contains('.setPlayerProfile(')) {
+                    failures.add("${source}: direct Paper API call escaped its versioned module")
+                }
+                if (content.contains('.getGlobalRegionScheduler()')
+                        || content.contains('.getRegionScheduler()')
+                        || content.contains('Bukkit.isOwnedByCurrentRegion(')) {
+                    failures.add("${source}: direct Folia API call escaped its versioned module")
+                }
+            }
+        }
+
+        paper17Sources.each { source ->
+            if (source.getText('UTF-8').contains('.sendEquipmentChange(')) {
+                failures.add("${source}: Paper 1.18 equipment API leaked into the Paper 1.17 module")
+            }
+        }
+
+        boolean hasDirectPaperChunkApi = paper17Sources.any {
+            it.getText('UTF-8').contains('.getChunkAtAsync(')
+        }
+        boolean hasDirectPaperEquipmentApi = paper18Sources.any {
+            it.getText('UTF-8').contains('.sendEquipmentChange(')
+        }
+        boolean hasDirectPaperHeadApi = paper17Sources.any {
+            String source = it.getText('UTF-8')
+            source.contains('.getPlayerProfile()') && source.contains('.setPlayerProfile(')
+        }
+        boolean hasDirectFoliaSchedulerApi = foliaSources.any {
+            String source = it.getText('UTF-8')
+            source.contains('.getGlobalRegionScheduler()')
+                    && source.contains('.getRegionScheduler()')
+                    && source.contains('.getScheduler()')
+        }
+
+        if (!hasDirectPaperChunkApi) {
+            failures.add('Paper 1.17 module does not contain its direct asynchronous chunk API.')
+        }
+
+        if (!hasDirectPaperEquipmentApi) {
+            failures.add('Paper 1.18 module does not contain its direct equipment packet API.')
+        }
+
+        if (!hasDirectPaperHeadApi) {
+            failures.add('Paper 1.17 module does not contain its direct player-head profile API.')
+        }
+
+        if (!hasDirectFoliaSchedulerApi) {
+            failures.add('Folia module does not contain direct global, region, and entity scheduler APIs.')
+        }
+
+        if (!failures.isEmpty()) {
+            throw new GradleException("Invalid fork adapter boundary:\n${failures.join('\n')}")
+        }
+    }
+}
+
+tasks.register('verifyIntegrationBoundaries') {
+    description = 'Verifies optional integration isolation and rejects reflective adapter dispatch.'
+    group = 'verification'
+
+    def coreSources = project(':core').fileTree('src/main/java') {
+        include '**/*.java'
+    }
+    def luckPerms5Sources = fileTree('integrations/permissions-luckperms-v5/src/main/java') {
+        include '**/*.java'
+    }
+    def vaultPermissionSources = fileTree('integrations/permissions-vault/src/main/java') {
+        include '**/*.java'
+    }
+    def vaultEconomySources = fileTree('integrations/economy-vault/src/main/java') {
+        include '**/*.java'
+    }
+    def combatTagPlusV1Sources = fileTree('integrations/combat-tag-plus-v1/src/main/java') {
+        include '**/*.java'
+    }
+    def placeholderApiV2Sources = fileTree('integrations/placeholderapi-v2/src/main/java') {
+        include '**/*.java'
+    }
+    def essentialsXV2Sources = fileTree('integrations/essentialsx-v2/src/main/java') {
+        include '**/*.java'
+    }
+    def coreProtectV5Sources = fileTree('integrations/coreprotect-v5/src/main/java') {
+        include '**/*.java'
+    }
+    def printerModeV1Sources = fileTree('integrations/printermode-v1/src/main/java') {
+        include '**/*.java'
+    }
+    def atlasStackerV1Sources = fileTree('integrations/spawner-atlasstacker-v1/src/main/java') {
+        include '**/*.java'
+    }
+    def advancedSpawnersV3Sources = fileTree('integrations/spawner-advancedspawners-v3/src/main/java') {
+        include '**/*.java'
+    }
+    def factionsKoreV0Sources = fileTree('integrations/spawner-factionskore-v0/src/main/java') {
+        include '**/*.java'
+    }
+    def worldGuard6Sources = fileTree('integrations/worldguard-v6/src/main/java') {
+        include '**/*.java'
+    }
+    def worldGuard7Sources = fileTree('integrations/worldguard-v7/src/main/java') {
+        include '**/*.java'
+    }
+    inputs.files coreSources, luckPerms5Sources, vaultPermissionSources, vaultEconomySources
+    inputs.files combatTagPlusV1Sources
+    inputs.files placeholderApiV2Sources
+    inputs.files essentialsXV2Sources
+    inputs.files coreProtectV5Sources, printerModeV1Sources
+    inputs.files atlasStackerV1Sources, advancedSpawnersV3Sources, factionsKoreV0Sources
+    inputs.files worldGuard6Sources, worldGuard7Sources
+
+    doLast {
+        List<String> failures = []
+        List<String> reflectiveCalls = [
+                'java.lang.reflect',
+                'Class.forName(',
+                '.getMethod(',
+                '.getDeclaredMethod(',
+                '.invoke('
+        ]
+
+        [coreSources].each { sources ->
+            sources.each { source ->
+                String content = source.getText('UTF-8')
+                if (content.contains('com.sk89q.worldguard.') || content.contains('com.sk89q.worldedit.')) {
+                    failures.add("${source}: shared source imports a WorldGuard or WorldEdit implementation API")
+                }
+
+                if (content.contains('net.luckperms.')
+                        || content.contains('net.milkbowl.vault.')
+                        || content.contains('net.minelink.ctplus.')
+                        || content.contains('me.clip.placeholderapi.')
+                        || content.contains('be.maximvdw.placeholderapi.')
+                        || content.contains('net.ess3.')
+                        || content.contains('com.earth2me.essentials.')
+                        || content.contains('org.stellardev.galacticessentials.')
+                        || content.contains('gcspawners.')
+                        || content.contains('me.elapsed.plugin.mobstacker.')
+                        || content.contains('com.golfing8.kore.')
+                        || content.contains('ninja.coelho.dimm.')
+                        || content.contains('org.jdgames.mobextras.')
+                        || content.contains('org.stellardev.galacticstacker.')
+                        || content.contains('net.coreprotect.')
+                        || content.contains('me.elapsed.plugin.printer.')
+                        || content.contains('org.jdgames.genbucket.')
+                        || content.contains('net.prosavage.genbucket.')
+                        || content.contains('life.savag3.supremehoes.')
+                        || content.contains('me.libraryaddict.disguise.')) {
+                    failures.add("${source}: shared source imports an optional-provider implementation API")
+                }
+            }
+        }
+
+        [luckPerms5Sources, vaultPermissionSources, vaultEconomySources, combatTagPlusV1Sources,
+         placeholderApiV2Sources,
+         essentialsXV2Sources,
+         coreProtectV5Sources, printerModeV1Sources,
+         atlasStackerV1Sources, advancedSpawnersV3Sources, factionsKoreV0Sources,
+         worldGuard6Sources, worldGuard7Sources].each { sources ->
+            sources.each { source ->
+                String content = source.getText('UTF-8')
+                reflectiveCalls.each { marker ->
+                    if (content.contains(marker)) {
+                        failures.add("${source}: contains forbidden reflective dispatch '${marker}'")
+                    }
+                }
+            }
+        }
+
+        worldGuard6Sources.each { source ->
+            String content = source.getText('UTF-8')
+            if (content.contains('BlockVector3') || content.contains('protection.flags.Flags')) {
+                failures.add("${source}: WorldGuard 6 module imports a WorldGuard 7 API")
+            }
+        }
+
+        worldGuard7Sources.each { source ->
+            String content = source.getText('UTF-8')
+            if (content.contains('com.sk89q.worldedit.Vector') || content.contains('DefaultFlag')) {
+                failures.add("${source}: WorldGuard 7 module imports a WorldGuard 6 API")
+            }
+        }
+
+        if (!failures.isEmpty()) {
+            throw new GradleException("Invalid integration boundary:\n${failures.join('\n')}")
+        }
+    }
+}
+
+tasks.register('verifyCompatibility') {
+    description = 'Runs structural and current Modern compatibility verification.'
+    group = 'verification'
+    dependsOn 'verifyProjectGraph', 'verifyJavaTargets', 'verifyLocalDependencies'
+    dependsOn 'verifyLegacyArtifact', 'verifyModernArtifact'
+    dependsOn 'verifyNmsBoundaries'
+    dependsOn 'verifyForkBoundaries'
+    dependsOn 'verifyIntegrationBoundaries'
+    dependsOn 'verifyCommonsOwnership', 'verifyCoreOwnership', 'verifyApiBinaryCompatibility'
+    dependsOn ':core:verifyLegacyApiSurface', ':core:verifyThreadOwnership'
+    dependsOn ':core:verifyCompatibilityBoundaries', ':core:verifyConfigurationBoundaries'
+    dependsOn ':commons:verifyBoundaries', ':commons:verifyJava8Bytecode'
+    dependsOn ':core:verifyBoundaries', ':core:verifyJava8Bytecode'
+    dependsOn ':storage:json:verifyBoundaries', ':storage:json:verifyJava8Bytecode'
+}
+
+tasks.register('checkModern') {
+    description = 'Builds the Modern distribution and checks all modules used by this profile.'
+    group = 'verification'
+    dependsOn 'verifyModernArtifact', 'verifyProjectGraph', 'verifyJavaTargets', 'verifyForkBoundaries',
+            'verifyIntegrationBoundaries', 'verifyLocalDependencies'
+    dependsOn ':commons:check', ':core:check', ':storage:json:check', ':platform:check', ':compatibility:modern:check'
+    dependsOn requiredProjects.findAll { it.startsWith(':platform:') || it.startsWith(':integrations:') }
+            .collect { it + ':check' }
+}
+
+tasks.register('testAll') {
+    description = 'Runs every server-free test layer across all projects.'
+    group = 'verification'
+    dependsOn requiredProjects.collect { "${it}:test" }
+    dependsOn ':core:mockTest', ':core:serverHarnessTest'
+}
+
+tasks.register('buildAll') {
+    description = 'Builds every project and verifies the current compatibility gates.'
+    group = 'build'
+    dependsOn requiredProjects.collect { "${it}:build" }
+    dependsOn 'verifyCompatibility'
+}
+
+tasks.register('writeReleaseChecksums') {
+    description = 'Writes SHA-256 checksums for the verified Legacy and Modern plugin artifacts.'
+    group = 'verification'
+    dependsOn 'verifyLegacyArtifact', 'verifyModernArtifact'
+    inputs.files legacyArtifact, modernArtifact
+    outputs.files legacyChecksumArtifact, modernChecksumArtifact
+
+    doLast {
+        [
+                [legacyArtifact.get().asFile, legacyChecksumArtifact.get().asFile],
+                [modernArtifact.get().asFile, modernChecksumArtifact.get().asFile]
+        ].each { files ->
+            File artifact = files[0]
+            File checksum = files[1]
+            MessageDigest digest = MessageDigest.getInstance('SHA-256')
+            String value = digest.digest(artifact.bytes).encodeHex().toString()
+
+            checksum.parentFile.mkdirs()
+            checksum.setText("${value}  ${artifact.name}\n", 'UTF-8')
+        }
+    }
+}
+
+tasks.register('releaseCheck') {
+    description = 'Runs the complete server-free release gate and writes artifact checksums.'
+    group = 'verification'
+    dependsOn 'buildAll', 'writeReleaseChecksums'
+}
+
+tasks.register('shadowJar') {
+    description = 'Builds the current Modern server plugin artifact.'
+    group = 'build'
+    dependsOn ':distribution:modern:shadowJar'
+}
+
+tasks.register('compileJava') {
+    description = 'Compiles the current Core gameplay implementation.'
+    group = 'build'
+    dependsOn ':core:compileJava'
+}
+
+tasks.register('test') {
+    description = 'Runs every pure JUnit test layer.'
+    group = 'verification'
+    dependsOn ':commons:test', ':core:test', ':storage:json:test'
+}
+
+tasks.register('mockTest') {
+    description = 'Runs the Modern MockBukkit test layer.'
+    group = 'verification'
+    dependsOn ':core:mockTest'
+}
+
+tasks.register('serverHarnessTest') {
+    description = 'Tests the real-server harness without launching Minecraft.'
+    group = 'verification'
+    dependsOn ':core:serverHarnessTest'
+}
+
+tasks.register('serverSmokeTest') {
+    description = 'Runs the optional two-cycle real-server smoke test.'
+    group = 'verification'
+    dependsOn ':core:serverSmokeTest'
+}
+
+tasks.named('clean') {
+    dependsOn requiredProjects.collect { "${it}:clean" }
+}
+
+tasks.named('check') {
+    dependsOn 'testAll', 'verifyCompatibility'
+}
+
+tasks.named('build') {
+    dependsOn 'buildAll'
+}

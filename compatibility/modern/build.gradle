@@ -1,0 +1,14 @@
+plugins {
+    id 'java-library'
+}
+
+group = "${rootProject.group}.compatibility"
+
+dependencies {
+    implementation project(':core')
+
+    compileOnly libs.spigot.modern.api
+    compileOnly libs.xseries
+
+    testImplementation libs.spigot.modern.api
+}

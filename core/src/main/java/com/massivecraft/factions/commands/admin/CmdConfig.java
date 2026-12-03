@@ -1,0 +1,236 @@
+package com.massivecraft.factions.commands.admin;
+
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.commands.CommandContext;
+import com.massivecraft.factions.commands.CommandRequirements;
+import com.massivecraft.factions.commands.FCommand;
+import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.message.TL;
+import org.bukkit.ChatColor;
+import org.bukkit.Material;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.Type;
+import java.util.HashMap;
+import java.util.Set;
+
+public class CmdConfig extends FCommand {
+
+    private static HashMap<String, String> properFieldNames = new HashMap<>();
+
+    public CmdConfig() {
+        super();
+        addAlias("config");
+
+        this.requiredArgs.add("setting");
+        this.requiredArgs.add("value");
+
+        this.requirements = new CommandRequirements.Builder(Permission.CONFIG)
+                .noErrorOnManyArgs()
+                .build();
+    }
+
+    @Override
+    public void perform(CommandContext context) {
+        // store a lookup map of lowercase field names paired with proper capitalization field names
+        // that way, if the person using this command messes up the capitalization, we can fix that
+        if (properFieldNames.isEmpty()) {
+            Field[] fields = Conf.class.getDeclaredFields();
+            for (Field field : fields) {
+                properFieldNames.put(field.getName().toLowerCase(), field.getName());
+            }
+        }
+
+        String field = context.argAsString(0).toLowerCase();
+        if (field.startsWith("\"") && field.endsWith("\"")) {
+            field = field.substring(1, field.length() - 1);
+        }
+        String fieldName = properFieldNames.get(field);
+
+        if (fieldName == null || fieldName.isEmpty()) {
+            TL.COMMAND_CONFIG_NOEXIST.send(context.player, new Refactor("<field>", field));
+            return;
+        }
+
+        String success;
+
+        StringBuilder value = new StringBuilder(context.args.get(1));
+        for (int i = 2; i < context.args.size(); i++) {
+            value.append(' ').append(context.args.get(i));
+        }
+
+        try {
+            Field target = Conf.class.getField(fieldName);
+
+            // boolean
+            if (target.getType() == boolean.class) {
+                boolean targetValue = context.strAsBool(value.toString());
+                target.setBoolean(null, targetValue);
+
+                if (targetValue) {
+                    success = "\"" + fieldName + TL.COMMAND_CONFIG_SET_TRUE.toString();
+                } else {
+                    success = "\"" + fieldName + TL.COMMAND_CONFIG_SET_FALSE.toString();
+                }
+            }
+
+            // int
+            else if (target.getType() == int.class) {
+                try {
+                    int intVal = Integer.parseInt(value.toString());
+                    target.setInt(null, intVal);
+                    success = "\"" + fieldName + TL.COMMAND_CONFIG_OPTIONSET.toString() + intVal + ".";
+                } catch (NumberFormatException ex) {
+                    TL.COMMAND_CONFIG_INTREQUIRED.send(context.player, new Refactor("<field>", fieldName));
+                    return;
+                }
+            }
+
+            // long
+            else if (target.getType() == long.class) {
+                try {
+                    long longVal = Long.parseLong(value.toString());
+                    target.setLong(null, longVal);
+                    success = "\"" + fieldName + TL.COMMAND_CONFIG_OPTIONSET.toString() + longVal + ".";
+                } catch (NumberFormatException ex) {
+                    TL.COMMAND_CONFIG_LONGREQUIRED.send(context.player, new Refactor("<field>", fieldName));
+                    return;
+                }
+            }
+
+            // double
+            else if (target.getType() == double.class) {
+                try {
+                    double doubleVal = Double.parseDouble(value.toString());
+                    target.setDouble(null, doubleVal);
+                    success = "\"" + fieldName + TL.COMMAND_CONFIG_OPTIONSET.toString() + doubleVal + ".";
+                } catch (NumberFormatException ex) {
+                    TL.COMMAND_CONFIG_DOUBLEREQUIRED.send(context.player, new Refactor("<field>", fieldName));
+                    return;
+                }
+            }
+
+            // float
+            else if (target.getType() == float.class) {
+                try {
+                    float floatVal = Float.parseFloat(value.toString());
+                    target.setFloat(null, floatVal);
+                    success = "\"" + fieldName + TL.COMMAND_CONFIG_OPTIONSET.toString() + floatVal + ".";
+                } catch (NumberFormatException ex) {
+                    TL.COMMAND_CONFIG_FLOATREQUIRED.send(context.player, new Refactor("<field>", fieldName));
+                    return;
+                }
+            }
+
+            // String
+            else if (target.getType() == String.class) {
+                target.set(null, value.toString());
+                success = "\"" + fieldName + TL.COMMAND_CONFIG_OPTIONSET.toString() + value + "\".";
+            }
+
+            // ChatColor
+            else if (target.getType() == ChatColor.class) {
+                ChatColor newColor = null;
+                try {
+                    newColor = ChatColor.valueOf(value.toString().toUpperCase());
+                } catch (IllegalArgumentException ex) {
+
+                }
+                if (newColor == null) {
+                    TL.COMMAND_CONFIG_INVALID_COLOUR.send(context.player, new Refactor("<field>", fieldName), new Refactor("<value>", value.toString().toUpperCase()));
+                    return;
+                }
+                target.set(null, newColor);
+                success = "\"" + fieldName + TL.COMMAND_CONFIG_COLOURSET.toString() + value.toString().toUpperCase() + "\".";
+            }
+
+            // Set<?> or other parameterized collection
+            else if (target.getGenericType() instanceof ParameterizedType) {
+                ParameterizedType targSet = (ParameterizedType) target.getGenericType();
+                Type innerType = targSet.getActualTypeArguments()[0];
+
+                // not a Set, somehow, and that should be the only collection we're using in Conf.java
+                if (targSet.getRawType() != Set.class) {
+                    TL.COMMAND_CONFIG_INVALID_COLLECTION.send(context.player, new Refactor("<field>", fieldName));
+                    return;
+                }
+
+                // Set<Material>
+                else if (innerType == Material.class) {
+                    Material newMat = null;
+                    try {
+                        newMat = Material.valueOf(value.toString().toUpperCase());
+                    } catch (IllegalArgumentException ex) {
+
+                    }
+                    if (newMat == null) {
+                        TL.COMMAND_CONFIG_INVALID_MATERIAL.send(context.player, new Refactor("<field>", fieldName), new Refactor("<value>", value.toString().toUpperCase()));
+                        return;
+                    }
+
+                    @SuppressWarnings("unchecked") Set<Material> matSet = (Set<Material>) target.get(null);
+
+                    // Material already present, so remove it
+                    if (matSet.contains(newMat)) {
+                        matSet.remove(newMat);
+                        target.set(null, matSet);
+                        TL.COMMAND_CONFIG_MATERIAL_REMOVED.send(context.player, new Refactor("<field>", fieldName), new Refactor("<value>", value.toString().toUpperCase()));
+                    }
+                    // Material not present yet, add it
+                    else {
+                        matSet.add(newMat);
+                        target.set(null, matSet);
+                        TL.COMMAND_CONFIG_MATERIAL_ADDED.send(context.player, new Refactor("<field>", fieldName), new Refactor("<value>", value.toString().toUpperCase()));
+                    }
+                }
+
+                // Set<String>
+                else if (innerType == String.class) {
+                    @SuppressWarnings("unchecked") Set<String> stringSet = (Set<String>) target.get(null);
+
+                    // String already present, so remove it
+                    if (stringSet.contains(value.toString())) {
+                        stringSet.remove(value.toString());
+                        target.set(null, stringSet);
+                        TL.COMMAND_CONFIG_SET_REMOVED.send(context.player, new Refactor("<field>", fieldName), new Refactor("<value>", value.toString()));
+                    }
+                    // String not present yet, add it
+                    else {
+                        stringSet.add(value.toString());
+                        target.set(null, stringSet);
+                        TL.COMMAND_CONFIG_SET_ADDED.send(context.player, new Refactor("<field>", fieldName), new Refactor("<value>", value.toString()));
+                    }
+                }
+
+                // Set of unknown type
+                else {
+                    TL.COMMAND_CONFIG_INVALID_TYPESET.send(context.player, new Refactor("<field>", fieldName));
+                    return;
+                }
+            }
+
+            // unknown type
+            else {
+                TL.COMMAND_CONFIG_ERROR_TYPE.send(context.player, new Refactor("<field>", fieldName), new Refactor("<value>", target.getClass().getName()));
+                return;
+            }
+        } catch (NoSuchFieldException ex) {
+            TL.COMMAND_CONFIG_ERROR_MATCHING.send(context.player, new Refactor("<field>", fieldName));
+            return;
+        } catch (IllegalAccessException ex) {
+            TL.COMMAND_CONFIG_ERROR_SETTING.send(context.player, new Refactor("<field>", fieldName), new Refactor("<value>", value.toString()));
+            return;
+        }
+
+        // save change to disk
+        Conf.save();
+    }
+
+    @Override
+    public TL getUsageTranslation() {
+        return TL.COMMAND_CONFIG_DESCRIPTION;
+    }
+
+}
