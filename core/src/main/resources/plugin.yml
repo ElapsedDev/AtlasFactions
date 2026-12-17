@@ -127,6 +127,9 @@ permissions:
       factions.strikes: true
       factions.points: true
       factions.settings: true
+      factions.menu: true
+      factions.activity: true
+      factions.contributions: true
       factions.territorytitles: true
       factions.alts: true
       factions.tntfill: true
@@ -138,6 +141,12 @@ permissions:
       factions.shop: true
       factions.status: true
       factions.stealth: true
+  factions.menu:
+    description: Open the faction dashboard
+  factions.activity:
+    description: View faction activity and playtime
+  factions.contributions:
+    description: View member contributions subject to the configured faction role
   factions.status:
     description: View faction status
   factions.shop:

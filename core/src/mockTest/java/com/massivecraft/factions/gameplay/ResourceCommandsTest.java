@@ -1,8 +1,11 @@
 package com.massivecraft.factions.gameplay;
 
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.GameplayTest;
 import com.massivecraft.factions.Records;
+import com.massivecraft.factions.modules.activity.ActivityPeriod;
+import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.records.FactionAction;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.util.EXPUtility;
@@ -28,6 +31,11 @@ class ResourceCommandsTest extends GameplayTest {
         staff = player("Staff", Permission.MANAGE_POINTS, Permission.EXP_ADMIN, Permission.BANK_ADMIN,
                 Permission.TNT_ADMIN);
         faction = create(leader, "River");
+    }
+
+    private int total(String metric) {
+        return MemberActivity.snapshot(member(leader), ActivityPeriod.SEASON, GameTime.millis())
+                .get(metric).intValueExact();
     }
 
     @Test
@@ -61,6 +69,8 @@ class ResourceCommandsTest extends GameplayTest {
         dispatch(leader, "money withdraw all");
         assertEquals(200, faction.getBalance());
         assertTrue(Records.getInstance().getRecords(faction, FactionAction.BANK).isEmpty());
+        assertEquals(0, total("money-in"));
+        assertEquals(0, total("money-out"));
     }
 
     @Test
@@ -76,6 +86,8 @@ class ResourceCommandsTest extends GameplayTest {
         dispatch(leader, "exp withdraw 12");
         assertEquals(8, faction.getExp());
         assertEquals(42, leader.getTotalExperience());
+        assertEquals(20, total("exp-in"));
+        assertEquals(12, total("exp-out"));
         assertEquals(2, Records.getInstance().getRecords(faction, FactionAction.BANK).size());
     }
 
@@ -100,6 +112,8 @@ class ResourceCommandsTest extends GameplayTest {
         assertEquals(9, faction.getTNT());
         dispatch(leader, "tnt withdraw 9");
         assertEquals(9, faction.getTNT());
+        assertEquals(12, total("tnt-in"));
+        assertEquals(3, total("tnt-out"));
         assertEquals(2, Records.getInstance().getRecords(faction, FactionAction.BANK).size());
     }
 

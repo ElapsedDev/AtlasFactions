@@ -8,6 +8,8 @@ import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.event.FactionDisbandEvent;
 import com.massivecraft.factions.listeners.FactionsExplosionListener;
 import com.massivecraft.factions.menu.menus.RaidControlMenu;
+import com.massivecraft.factions.modules.activity.ActivityPeriod;
+import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.records.FactionAction;
 import com.massivecraft.factions.modules.records.FactionRaidAction;
 import com.massivecraft.factions.structure.FactionValue;
@@ -141,10 +143,18 @@ class RaidGameplayMockTest extends GameplayTest {
         hit(player, base, true);
         hit(rival, base, false);
         assertEquals(original, defender.getRaidTimer());
+        assertEquals(0, raidHits(player));
+        assertEquals(0, raidHits(rival));
         hit(player, base, false);
+        assertEquals(1, raidHits(player));
         assertTrue(defender.getRaidTimer() > original);
         defender.endRaidTimer();
         assertEquals(500, history(defender).getOpeningValue());
+    }
+
+    private int raidHits(PlayerMock player) {
+        return MemberActivity.snapshot(member(player), ActivityPeriod.SEASON, GameTime.millis())
+                .get("raid-hits").intValueExact();
     }
 
     private void hit(PlayerMock source, Location location, boolean cancelled) {
@@ -189,7 +199,9 @@ class RaidGameplayMockTest extends GameplayTest {
         defender.getBaseRegion().addClaim(new FLocation(base));
         hit(player, base, true);
         assertFalse(defender.isRaidTimerActive());
+        assertEquals(0, raidHits(player));
         hit(player, base, false);
+        assertEquals(1, raidHits(player));
         assertTrue(defender.isRaidTimerActive());
         assertTrue(attacker.isCurrentlyRaiding());
     }

@@ -118,6 +118,13 @@ understand the owning feature. An older build can therefore load and save the sh
 while leaving newer feature state dormant. Returning to the newer build makes that retained state
 available again.
 
+Member activity and contribution totals live in each faction's
+`featureData["atlasfactions:member-stats"]`, keyed by player UUID. The optional entry holds
+the active season ID, calendar boundaries and the three sets of counters. Playtime is stored
+in milliseconds. Saving includes elapsed online time up to the snapshot. Live session start
+times stay in memory so a restart cannot credit server downtime. Existing format 1 files
+without this entry load with no recorded totals.
+
 Missing `featureData` receives an empty object. Record copy paths deep-copy it. The container is an
 internal persistence detail and does not expose Gson through the public core API. Unknown fields
 placed elsewhere are not guaranteed to survive an older build's save.

@@ -63,7 +63,21 @@ faction-settings:
     particles: true
     interval: 5
 
+member-stats:
+  enabled: true
+  include-alts: false
+  # Changing this ID starts fresh counters. Weeks start on Monday in the selected zone.
+  season: "default"
+  time-zone: "UTC"
+  default-period: "weekly"
+  activity-role: "recruit"
+  contributions-role: "moderator"
+  metrics: [playtime, kills, deaths, money-in, money-out, tnt-in, tnt-out, exp-in, exp-out, spawners, missions, raid-hits]
+
 commands:
+  menu: true
+  activity: true
+  contributions: true
   alt: true
   money-vault: true
   exp-vault: true
@@ -268,6 +282,7 @@ help-settings:
     '1':
       - '&6_______.[ &2Help for command "f" &7[<] &61/9 &b[>] &6]._______'
       - '&b/f create &3[name] &eCreate your own faction.'
+      - '&b/f menu &eOpen your faction dashboard.'
       - '&b/f who &3[name] &eShow faction information.'
       - '&b/f tag &3[name] &eChange your faction name.'
       - '&b/f join &3[name] &eJoin to the faction.'
@@ -290,6 +305,8 @@ help-settings:
       - '&6_______.[ &2Help for command "f" &b[<] &63/9 &b[>] &6]._______'
       - '&b/f desc &3[desc] &eChange your faction description.'
       - '&b/f status &eView the status of your faction.'
+      - '&b/f activity &eView member activity and playtime.'
+      - '&b/f contributions &eCompare member contributions.'
       - '&b/f title &3[name] [title] &eChange the in-game title of a member.'
       - '&b/f sc &eView the surrounding chunks near you.'
       - '&b/f disband &eDisband your faction.'

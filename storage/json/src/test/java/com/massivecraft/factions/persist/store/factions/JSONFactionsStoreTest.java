@@ -6,6 +6,11 @@ import com.google.gson.JsonParser;
 import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.GameTime;
+import com.massivecraft.factions.config.settings.ActivitySettings;
+import com.massivecraft.factions.modules.activity.ActivityMetric;
+import com.massivecraft.factions.modules.activity.ActivityPeriod;
+import com.massivecraft.factions.modules.activity.MemberStats;
 import com.massivecraft.factions.persist.store.StorageTestSupport;
 import com.massivecraft.factions.storage.json.JsonStorageException;
 import com.massivecraft.factions.structure.Role;
@@ -134,6 +139,56 @@ class JSONFactionsStoreTest {
 
         JsonObject savedFaction = StorageTestSupport.readVersionedData(file).getAsJsonObject("10");
         assertEquals(new JsonParser().parse(featureData), savedFaction.get("featureData"));
+    }
+
+    @Test
+    void memberStatisticsRoundTripBesideOpaqueFeaturesWithoutRestoringAnOnlineSession() throws Exception {
+        File file = temporaryDirectory.resolve("activity.json").toFile();
+        String content = "{\"formatVersion\":1,\"data\":{\"10\":{\"tag\":\"Atlas\","
+                + "\"featureData\":{\"exampleaddon:quest\":{\"stage\":2}}}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        Map<String, Faction> loaded = store.load();
+        JSONFaction faction = (JSONFaction) loaded.get("10");
+        ActivitySettings settings = new ActivitySettings();
+        String member = "eb64e1b6-4737-4b13-a425-3b4db45d2f49";
+        MemberStats stats = new MemberStats(settings);
+        long now = GameTime.millis();
+        stats.start(settings, now - 1000);
+        stats.record(settings, now, ActivityMetric.MONEY_IN, 1.25);
+        faction.getMemberStats().put(member, stats);
+        store.save(loaded, true);
+
+        JsonObject saved = StorageTestSupport.readVersionedData(file).getAsJsonObject("10");
+        assertFalse(saved.has("memberStats"));
+        assertFalse(saved.has("MEMBER_STATS"));
+        JsonObject features = saved.getAsJsonObject("featureData");
+        assertEquals(2, features.getAsJsonObject("exampleaddon:quest").get("stage").getAsInt());
+        JsonObject entry = features.getAsJsonObject("atlasfactions:member-stats").getAsJsonObject(member);
+        assertFalse(entry.has("session"));
+        assertFalse(entry.has("since"));
+        long elapsed = entry.getAsJsonObject("total").get("playtime").getAsLong();
+        assertTrue(elapsed >= 1000);
+
+        JSONFaction reloaded = (JSONFaction) store.load().get("10");
+        MemberStats restored = reloaded.getMemberStats().get(member);
+        assertEquals(elapsed, restored.snapshot(settings, now + 60000, ActivityPeriod.SEASON)
+                .get("playtime").longValueExact());
+        MemberStats copy = restored.copy(now + 60000);
+        restored.record(settings, now + 60000, ActivityMetric.MONEY_IN, 3);
+        assertEquals("1.25", copy.snapshot(settings, now + 60000, ActivityPeriod.SEASON).get("money-in").toPlainString());
+    }
+
+    @Test
+    void invalidMemberTotalsFailValidationWithoutRewritingTheFile() throws Exception {
+        File file = temporaryDirectory.resolve("invalid-activity.json").toFile();
+        String content = "{\"formatVersion\":1,\"data\":{\"10\":{\"featureData\":{"
+                + "\"atlasfactions:member-stats\":{\"eb64e1b6-4737-4b13-a425-3b4db45d2f49\":{"
+                + "\"season\":\"one\",\"total\":{\"kills\":-1}}}}}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        assertThrows(JsonStorageException.class, store::load);
+        assertEquals(content, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
     }
 
     @Test

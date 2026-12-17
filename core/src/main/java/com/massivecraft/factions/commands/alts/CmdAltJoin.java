@@ -74,7 +74,6 @@ public class CmdAltJoin extends FCommand {
 
         context.fPlayer.resetFactionData();
 
-        context.fPlayer.setAlt(true);
         context.fPlayer.setFaction(faction, true);
         context.fPlayer.setRole(faction.getDefaultRole());
         faction.deinvite(context.fPlayer);

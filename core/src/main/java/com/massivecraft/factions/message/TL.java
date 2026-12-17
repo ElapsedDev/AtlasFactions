@@ -206,6 +206,9 @@ public enum TL {
     /*
      * Roster Messages
      */
+    COMMAND_MENU_DESCRIPTION("&eOpen the faction dashboard"),
+    COMMAND_ACTIVITY_DESCRIPTION("&eView member activity and playtime"),
+    COMMAND_CONTRIBUTIONS_DESCRIPTION("&eView member contributions"),
     COMMAND_ROSTER_DESCRIPTION("&eFaction Roster Commands"),
     COMMAND_ROSTER_ADD_DESCRIPTION("&eAdd someone to your roster"),
     COMMAND_ROSTER_REMOVE_DESCRIPTION("&eRemove someone from your roster"),

@@ -23,6 +23,7 @@ import com.massivecraft.factions.menu.menus.SettingsMenu;
 import com.massivecraft.factions.message.AtlasMessage;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.permissions.Access;
 import com.massivecraft.factions.modules.permissions.PermissableAction;
 import com.massivecraft.factions.relation.Relation;
@@ -103,6 +104,7 @@ public abstract class MemoryFPlayer implements FPlayer {
     // Long
     protected long lastPowerUpdateTime;
     protected long lastLoginTime;
+    private transient boolean loggedIn;
 
     // Maps
     protected Map<String, Boolean> settings;
@@ -212,7 +214,12 @@ public abstract class MemoryFPlayer implements FPlayer {
     }
 
     public void setAlt(boolean alt) {
-        this.isAlt = alt;
+        if (isAlt == alt) return;
+        if (hasFaction()) {
+            setFaction(getFaction(), alt);
+        } else {
+            isAlt = alt;
+        }
     }
 
     public boolean isStealthEnabled() {
@@ -224,11 +231,17 @@ public abstract class MemoryFPlayer implements FPlayer {
     }
 
     public void login() {
+        // A configured starting faction is assigned by ID before the first successful login.
+        if (hasFaction()) registerInRoster(getFaction());
+        loggedIn = true;
+        MemberActivity.start(this, AtlasConfig.getInstance().getActivity());
         this.kills = getPlayer().getStatistic(Statistic.PLAYER_KILLS);
         this.deaths = getPlayer().getStatistic(Statistic.DEATHS);
     }
 
     public void logout() {
+        loggedIn = false;
+        MemberActivity.stop(this);
         this.kills = getPlayer().getStatistic(Statistic.PLAYER_KILLS);
         this.deaths = getPlayer().getStatistic(Statistic.DEATHS);
     }
@@ -241,6 +254,7 @@ public abstract class MemoryFPlayer implements FPlayer {
     }
 
     public void setFaction(Faction faction, boolean alt) {
+        if (loggedIn) MemberActivity.stop(this);
         Faction oldFaction = this.getFaction();
         if (oldFaction != null) {
             if (this.isAlt()) {
@@ -249,12 +263,18 @@ public abstract class MemoryFPlayer implements FPlayer {
 
             oldFaction.removeFPlayer(this);
         }
-        if (alt) {
+        this.isAlt = alt;
+        this.factionId = faction.getId();
+        registerInRoster(faction);
+        if (loggedIn) MemberActivity.start(this, AtlasConfig.getInstance().getActivity());
+    }
+
+    private void registerInRoster(Faction faction) {
+        if (isAlt) {
             faction.addAltPlayer(this);
         } else {
             faction.addFPlayer(this);
         }
-        this.factionId = faction.getId();
     }
 
     public String getFactionId() {
@@ -389,6 +409,7 @@ public abstract class MemoryFPlayer implements FPlayer {
     }
 
     public void resetFactionData(boolean doSpoutUpdate) {
+        if (loggedIn) MemberActivity.stop(this);
         // clean up any territory ownership in old faction, if there is one
         if (factionId != null && Factions.getInstance().isValidFactionId(this.getFactionId())) {
             Faction currentFaction = this.getFaction();

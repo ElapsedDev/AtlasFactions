@@ -23,6 +23,39 @@ public final class MenuAdapter {
 
     private MenuAdapter() {}
 
+    public static final class DashboardItems implements ConfigAdapter {
+
+        @Override
+        public Object read(FactionsPlugin plugin, FileConfiguration config, Field field,
+                           String path, Object defaultValue) {
+            ConfigurationSection section = config.getConfigurationSection(path);
+            if (section == null) return Collections.emptyList();
+            List<MenuEntry.Item> items = new ArrayList<>();
+            for (String id : section.getKeys(false)) {
+                String item = path + '.' + id;
+                if (config.getBoolean(item + ".enabled", true) && config.isInt(item + ".slot")) {
+                    items.add(new MenuEntry.Item(id, item, config.getInt(item + ".slot")));
+                }
+            }
+            return Collections.unmodifiableList(items);
+        }
+    }
+
+    public static final class Labels implements ConfigAdapter {
+
+        @Override
+        public Object read(FactionsPlugin plugin, FileConfiguration config, Field field,
+                           String path, Object defaultValue) {
+            ConfigurationSection section = config.getConfigurationSection(path);
+            if (section == null) return Collections.emptyMap();
+            Map<String, String> labels = new LinkedHashMap<>();
+            for (String key : section.getKeys(false)) {
+                if (section.isString(key)) labels.put(key, section.getString(key));
+            }
+            return Collections.unmodifiableMap(labels);
+        }
+    }
+
     public static final class IntegerList implements ConfigAdapter {
 
         @Override

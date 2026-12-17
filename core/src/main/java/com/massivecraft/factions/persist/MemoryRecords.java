@@ -2,7 +2,9 @@ package com.massivecraft.factions.persist;
 
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Records;
+import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.records.FactionAction;
+import com.massivecraft.factions.modules.records.FactionBankAction;
 import com.massivecraft.factions.modules.records.FactionActionRecord;
 import com.massivecraft.factions.modules.records.FactionRecords;
 import com.massivecraft.factions.persist.store.records.FactionRecordsStore;
@@ -67,6 +69,9 @@ public class MemoryRecords extends Records {
         records
                 .computeIfAbsent(faction.getId(), k -> new FactionRecords())
                 .addAction(type, record);
+        if (type == FactionAction.BANK && record instanceof FactionBankAction) {
+            MemberActivity.bank(faction, (FactionBankAction) record);
+        }
     }
 
 }

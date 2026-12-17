@@ -6,6 +6,8 @@ import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.message.AdvancedMessage;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.modules.activity.ActivityMetric;
+import com.massivecraft.factions.modules.activity.MemberActivity;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -27,16 +29,20 @@ public final class MissionProgress {
         if (member == null || !member.hasFaction()) return false;
 
         Faction faction = member.getFaction();
+        String memberId = member.getId();
+        boolean alt = member.isAlt();
         Mission mission = faction.getMissionStatus();
         if (mission == null || mission.getType() != type || !matches.test(mission)) return false;
 
         int progress;
+        int accepted;
         boolean complete;
         synchronized (mission) {
             if (mission != faction.getMissionStatus() || faction.getMissionType() != type) return false;
             int remaining = mission.getRequiredAmount() - mission.getCurrentStatus();
             if (remaining <= 0) return false;
-            mission.increment(Math.min(remaining, amount));
+            accepted = Math.min(remaining, amount);
+            mission.increment(accepted);
             progress = mission.getCurrentStatus();
             complete = progress == mission.getRequiredAmount();
             if (complete) {
@@ -46,6 +52,7 @@ public final class MissionProgress {
             }
         }
 
+        MemberActivity.record(faction, memberId, alt, ActivityMetric.MISSIONS, accepted);
         if (complete) {
             TL.COMMAND_MISSION_FINISH.send(faction);
             reward(player, faction, mission);

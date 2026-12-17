@@ -13,6 +13,36 @@ import java.util.Map;
 @Getter
 public final class MenuSettings {
 
+    @ConfigValue(value = "dashboard.title", file = "menus.yml")
+    private String dashboardTitle = "&8Faction menu";
+
+    @ConfigValue(value = "dashboard.rows", file = "menus.yml")
+    private int dashboardRows = 4;
+
+    @ConfigValue(value = "dashboard.shortcuts", file = "menus.yml",
+            adapter = MenuAdapter.DashboardItems.class, writeDefault = false)
+    private List<MenuEntry.Item> dashboardShortcuts = Collections.emptyList();
+
+    @ConfigValue(value = "dashboard.stats.activity-title", file = "menus.yml")
+    private String activityTitle = "&8Member activity";
+
+    @ConfigValue(value = "dashboard.stats.contributions-title", file = "menus.yml")
+    private String contributionsTitle = "&8Contributions";
+
+    @ConfigValue(value = "dashboard.stats.rows", file = "menus.yml")
+    private int statsRows = 6;
+
+    @ConfigValue(value = "dashboard.stats.player-heads", file = "menus.yml")
+    private boolean statsPlayerHeads = true;
+
+    @ConfigValue(value = "dashboard.stats.buttons", file = "menus.yml",
+            adapter = MenuAdapter.DashboardItems.class, writeDefault = false)
+    private List<MenuEntry.Item> statsButtons = Collections.emptyList();
+
+    @ConfigValue(value = "dashboard.stats.labels", file = "menus.yml",
+            adapter = MenuAdapter.Labels.class, writeDefault = false)
+    private Map<String, String> statsLabels = Collections.emptyMap();
+
     @ConfigValue(value = "buttons.confirm-title", file = "menus.yml")
     private String confirmTitle = "&6Confirm Menu";
 

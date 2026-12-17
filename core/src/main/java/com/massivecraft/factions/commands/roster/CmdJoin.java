@@ -150,7 +150,6 @@ public class CmdJoin extends FCommand {
 
         if (faction.altInvited(fplayer)) {
             if (!faction.isSystemFaction()) Records.getInstance().addRecord(faction, FactionAction.ROTATION, new FactionRotationAction(null, context.player, FactionRotationAction.RotationReason.INVITATION, FactionRotationAction.RotationGroup.ALT));
-            fplayer.setAlt(true);
             fplayer.setFaction(faction, true);
         } else {
             if (!faction.isSystemFaction()) Records.getInstance().addRecord(faction, FactionAction.ROTATION, new FactionRotationAction(null, context.player, FactionRotationAction.RotationReason.INVITATION, FactionRotationAction.RotationGroup.FACTION));

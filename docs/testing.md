@@ -40,6 +40,12 @@ For a shorter feedback loop, choose the task that covers your change.
 | `./gradlew testPermissions` | Bukkit grants and denials, permission kits, console access, membership, roles, faction actions and bypass |
 | `./gradlew testGameplay` | Multi-player scenarios, claims, raids, resources, rewards, protection events and scheduled tasks |
 
+Dashboard scenarios exercise each shortcut, territory and permanent faction restrictions,
+access changes during clicks, pagination, starting factions and alt visibility. Activity tests
+cover faction transfers during ranking and mission progress, changes to alt status, and delayed
+events, saves and menu refreshes across day and week boundaries. The JSON suite checks that
+saved totals survive a restart alongside unrelated feature data without restoring open sessions.
+
 The focused tasks overlap. Run `./gradlew :core:mockTest --tests '*TerritoryTest'` to replay a
 single class. Open `core/build/reports/tests/<task>/index.html` for the test names, timings and
 failures. The standard `checkModern`, `check` and `testAll` tasks already include `mockTest`.

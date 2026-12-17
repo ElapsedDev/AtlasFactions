@@ -34,6 +34,10 @@ configuration sources.
 
 ## Reload and defaults
 
+The [faction dashboard](features/faction-dashboard.md) uses `commands` and `member-stats` in
+`factions.yml` for access and tracking. Its layouts, icons, ranking labels and button slots
+live under `dashboard` in `menus.yml`.
+
 - A successful reload publishes complete in-memory settings generations and then reconfigures
   affected scheduled work.
 - A missing bundled setting is written to its owning category file without replacing neighboring

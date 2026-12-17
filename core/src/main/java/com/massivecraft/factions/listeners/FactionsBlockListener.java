@@ -4,6 +4,8 @@ import com.massivecraft.factions.*;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.integration.regions.RegionHook;
+import com.massivecraft.factions.modules.activity.ActivityMetric;
+import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.records.FactionAction;
 import com.massivecraft.factions.objects.BlockCoordinates;
 import com.massivecraft.factions.structure.FactionValue;
@@ -32,6 +34,17 @@ import org.bukkit.event.block.*;
 import org.bukkit.event.entity.EntityChangeBlockEvent;
 
 public class FactionsBlockListener implements Listener {
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSpawnerPlaced(BlockPlaceEvent event) {
+        if (event.isCancelled() || !event.canBuild() || event.getBlock().getType() != XMaterial.SPAWNER.parseMaterial()) return;
+        FPlayer member = FPlayers.getInstance().getByPlayer(event.getPlayer());
+        if (!member.hasFaction() || member.isAdminBypassing()) return;
+        Faction faction = member.getFaction();
+        if (Board.getInstance().getFactionAt(new FLocation(event.getBlock().getLocation())) == faction) {
+            MemberActivity.record(faction, member.getId(), member.isAlt(), ActivityMetric.SPAWNERS, 1);
+        }
+    }
 
     public static boolean playerCanBuildDestroyBlock(Player player, Location location, String action, boolean justCheck) {
 

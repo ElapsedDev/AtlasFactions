@@ -27,5 +27,8 @@ public enum MenuType {
     RAID_CONTROL,
     RAID_CLAIMS,
     RAID_CLAIMS_GRID,
-    CORNER
+    CORNER,
+    DASHBOARD,
+    ACTIVITY,
+    CONTRIBUTIONS
 }

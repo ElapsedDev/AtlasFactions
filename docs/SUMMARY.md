@@ -4,6 +4,7 @@
 
 ## Faction life
 
+* [Faction dashboard](features/faction-dashboard.md)
 * [Faction profiles](features/faction-profiles.md)
 * [Faction roster](features/faction-roster.md)
 * [Invitations and bans](features/invitations-and-bans.md)

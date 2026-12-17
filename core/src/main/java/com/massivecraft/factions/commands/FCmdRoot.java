@@ -36,7 +36,9 @@ import com.massivecraft.factions.commands.warps.CmdDelFWarp;
 import com.massivecraft.factions.commands.warps.CmdFWarp;
 import com.massivecraft.factions.commands.warps.CmdSetFWarp;
 import com.massivecraft.factions.integration.blockhistory.BlockHistoryHook;
+import com.massivecraft.factions.menu.MenuType;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.structure.Permission;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -46,6 +48,13 @@ import java.util.Arrays;
 import java.util.logging.Level;
 
 public class FCmdRoot extends FCommand implements CommandExecutor {
+
+    public final CmdDashboard cmdMenu = new CmdDashboard(Permission.MENU, MenuType.DASHBOARD,
+            TL.COMMAND_MENU_DESCRIPTION, "menu");
+    public final CmdDashboard cmdActivity = new CmdDashboard(Permission.ACTIVITY, MenuType.ACTIVITY,
+            TL.COMMAND_ACTIVITY_DESCRIPTION, "activity", "playtime");
+    public final CmdDashboard cmdContributions = new CmdDashboard(Permission.CONTRIBUTIONS, MenuType.CONTRIBUTIONS,
+            TL.COMMAND_CONTRIBUTIONS_DESCRIPTION, "contributions");
 
     public CmdWild cmdWild = new CmdWild();
     public CmdShield cmdShield = new CmdShield();
@@ -200,6 +209,9 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
         this.addSubCommand(this.cmdFtop);
         this.addSubCommand(this.cmdPTop);
         this.addSubCommand(this.cmdMission);
+        this.addSubCommand(this.cmdMenu);
+        this.addSubCommand(this.cmdActivity);
+        this.addSubCommand(this.cmdContributions);
         this.addSubCommand(this.cmdInventorySee);
         this.addSubCommand(this.cmdSettings);
         this.addSubCommand(this.cmdLogs);

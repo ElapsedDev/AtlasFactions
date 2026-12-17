@@ -1,6 +1,148 @@
 # AtlasFactions menu-backed feature settings and configured items
 # Complete feature sections stay together so each setting has one source of truth.
 
+# Slots start at zero. Set enabled to false on any shortcut or footer button to hide it.
+# Shortcut names select built-in commands. A shortcut never grants access to its destination.
+dashboard:
+  title: "&8Faction menu"
+  rows: 4
+  fill:
+    material: STAINED_GLASS_PANE
+    data: 15
+    title: " "
+  shortcuts:
+    overview:
+      slot: 4
+      material: NETHER_STAR
+      title: "&6&l<faction>"
+      lore:
+        - "&7Members &f<online>&7/&f<members> online"
+        - "&7Faction points &f<points>"
+    activity:
+      slot: 10
+      material: WATCH
+      title: "&eMember activity"
+      lore: ["&7Playtime, last seen and combat stats"]
+    contributions:
+      slot: 11
+      material: BOOK
+      title: "&eContributions"
+      lore: ["&7Member deposits, withdrawals and progress"]
+    mission:
+      slot: 12
+      material: BOOK_AND_QUILL
+      title: "&eMissions"
+      lore: ["&7Review faction goals"]
+    upgrades:
+      slot: 14
+      material: DIAMOND
+      title: "&eUpgrades"
+      lore: ["&7Improve faction perks"]
+    shop:
+      slot: 15
+      material: EMERALD
+      title: "&eShop"
+      lore: ["&7Spend faction points"]
+    vault:
+      slot: 16
+      material: CHEST
+      title: "&eVault"
+      lore: ["&7Manage money, TNT and experience"]
+    warp:
+      slot: 20
+      material: ENDER_PEARL
+      title: "&eWarps"
+      lore: ["&7Travel to a faction warp"]
+    shield:
+      slot: 21
+      material: IRON_CHESTPLATE
+      title: "&eShield"
+      lore: ["&7Review protection hours"]
+    logs:
+      slot: 23
+      material: PAPER
+      title: "&eAudit log"
+      lore: ["&7Review faction events"]
+    settings:
+      slot: 24
+      material: REDSTONE
+      title: "&eSettings"
+      lore: ["&7Change personal preferences"]
+  stats:
+    rows: 6
+    activity-title: "&8Member activity"
+    contributions-title: "&8Contributions"
+    # Set to false to use the configured materials for member entries.
+    player-heads: true
+    labels:
+      daily: "Today"
+      weekly: "This week"
+      season: "Season"
+      online: "&aOnline"
+      offline: "&7Last seen <elapsed> ago"
+      disabled: "&8-"
+      name: "Name"
+      playtime: "Playtime"
+      kills: "Kills"
+      deaths: "Deaths"
+      money-in: "Money deposited"
+      money-out: "Money withdrawn"
+      tnt-in: "TNT deposited"
+      tnt-out: "TNT withdrawn"
+      exp-in: "XP deposited"
+      exp-out: "XP withdrawn"
+      spawners: "Spawners placed"
+      missions: "Mission progress"
+      raid-hits: "Raid hits"
+    activity:
+      material: PAPER
+      title: "&e<player> &7· <role>"
+      lore:
+        - "<status>"
+        - ""
+        - "&6<period>"
+        - "&7Playtime &f<playtime>"
+        - "&7Kills &f<kills> &8/ &7Deaths &f<deaths>"
+    contributions:
+      material: BOOK
+      title: "&e<player> &7· <role>"
+      lore:
+        - "&6<period> &8· &aIn &7/ &cOut"
+        - "&7Money &a<money-in> &7/ &c<money-out>"
+        - "&7TNT &a<tnt-in> &7/ &c<tnt-out>"
+        - "&7XP &a<exp-in> &7/ &c<exp-out>"
+        - ""
+        - "&7Spawners placed &f<spawners>"
+        - "&7Mission progress &f<missions>"
+        - "&7Raid hits &f<raid-hits>"
+    empty:
+      material: PAPER
+      title: "&7No members to display"
+    # Footer slots are relative to the last row (0-8).
+    buttons:
+      previous:
+        slot: 0
+        material: ARROW
+        title: "&ePrevious page"
+      period:
+        slot: 2
+        material: WATCH
+        title: "&e<period>"
+        lore: ["&7Click to change the time period"]
+      back:
+        slot: 4
+        material: NETHER_STAR
+        title: "&eFaction menu"
+        lore: ["&7Page <page> of <pages>"]
+      sort:
+        slot: 6
+        material: HOPPER
+        title: "&eSort by <sort>"
+        lore: ["&7Click to change the ranking"]
+      next:
+        slot: 8
+        material: ARROW
+        title: "&eNext page"
 
 #
 # Buttons

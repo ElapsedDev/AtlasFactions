@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.storage.json.JsonDataMigration;
 import com.massivecraft.factions.storage.json.JsonStorageException;
 import com.massivecraft.factions.storage.json.OrderedJsonWriter;
@@ -21,9 +22,11 @@ import java.util.Map;
 
 public class JSONFactionsStore implements FactionsStore {
 
+    static final String MEMBER_STATS = "atlasfactions:member-stats";
     private static final Type TYPE = new TypeToken<Map<String, JSONFaction>>() {}.getType();
 
     private final String fileKey;
+    private final Gson gson;
     private final OrderedJsonWriter writer;
     private final VersionedJsonFile<Map<String, JSONFaction>> storage;
 
@@ -38,13 +41,14 @@ public class JSONFactionsStore implements FactionsStore {
         );
 
         this.fileKey = file.getAbsolutePath();
+        this.gson = gson;
         this.writer = writer;
         this.storage = new VersionedJsonFile<>(
                 file,
                 gson,
                 TYPE,
                 HashMap::new,
-                JSONFactionsStore::normalizeAndValidate,
+                this::normalizeAndValidate,
                 VersionedJsonFile.CURRENT_FORMAT_VERSION,
                 migrations
         );
@@ -63,8 +67,11 @@ public class JSONFactionsStore implements FactionsStore {
     @Override
     public void save(Map<String, Faction> data, boolean sync) {
         Map<String, JSONFaction> out = new HashMap<>();
+        long now = GameTime.millis();
         for (Map.Entry<String, Faction> e : data.entrySet()) {
-            out.put(e.getKey(), (JSONFaction) e.getValue());
+            JSONFaction faction = (JSONFaction) e.getValue();
+            if (faction != null) faction.snapshotMemberStats(gson, now);
+            out.put(e.getKey(), faction);
         }
 
         savePrepared(storage.prepareSave(out), sync);
@@ -75,7 +82,7 @@ public class JSONFactionsStore implements FactionsStore {
         return "factions.json";
     }
 
-    private static void normalizeAndValidate(Map<String, JSONFaction> data) {
+    private void normalizeAndValidate(Map<String, JSONFaction> data) {
         for (Map.Entry<String, JSONFaction> entry : data.entrySet()) {
             String id = entry.getKey();
             JSONFaction faction = entry.getValue();
@@ -89,7 +96,7 @@ public class JSONFactionsStore implements FactionsStore {
             }
 
             faction.setId(id);
-            faction.normalizeAfterLoad();
+            faction.normalizeAfterLoad(gson);
         }
     }
 

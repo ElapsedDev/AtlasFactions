@@ -3,6 +3,7 @@ package com.massivecraft.factions.config;
 import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.config.adapter.ConfigAdapter;
 import com.massivecraft.factions.config.annotation.ConfigValue;
+import com.massivecraft.factions.config.settings.ActivitySettings;
 import com.massivecraft.factions.config.settings.FactionSettings;
 import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.config.settings.FlySettings;
@@ -47,6 +48,7 @@ public final class AtlasConfig {
 
     private static final String[] FACTION_SECTIONS = {
             "faction-settings",
+            "member-stats",
             "commands",
             "anti-sethome",
             "chest-settings",
@@ -62,6 +64,7 @@ public final class AtlasConfig {
 
     private static final String[] MENU_SECTIONS = {
             "buttons",
+            "dashboard",
             "confirm-items",
             "shop-settings",
             "warp-settings",
@@ -96,6 +99,9 @@ public final class AtlasConfig {
 
     @Getter
     private volatile FactionSettings faction = new FactionSettings();
+
+    @Getter
+    private volatile ActivitySettings activity = new ActivitySettings();
 
     @Getter
     private volatile FlySettings fly = new FlySettings();
@@ -162,6 +168,12 @@ public final class AtlasConfig {
             updateBundledLabels();
             PluginSettings loadedPlugin = load(new PluginSettings());
             FactionSettings loadedFaction = load(new FactionSettings());
+            ActivitySettings loadedActivity = load(new ActivitySettings());
+            try {
+                loadedActivity.validate();
+            } catch (RuntimeException invalid) {
+                throw new ConfigLoadException(FACTIONS_CONFIG, "member-stats", invalid);
+            }
             FlySettings loadedFly = load(new FlySettings());
             RaidSettings loadedRaid = load(new RaidSettings());
             FactionTopSettings loadedFactionTop = load(new FactionTopSettings());
@@ -190,6 +202,8 @@ public final class AtlasConfig {
             if (instance == this) ValueData.invalidateMeasurements();
             this.upgrade = loadedUpgrade;
             this.menu = loadedMenu;
+            this.activity = loadedActivity;
+            if (instance == this) owner.refreshActivity(loadedActivity);
         } catch (RuntimeException failure) {
             changedConfigurations.clear();
             restoreConfigurations(previousConfigurations);

@@ -11,7 +11,7 @@ MODULES = ("commons", "core", "platform", "compatibility", "nms", "storage", "in
 DOCS = ("README", "STYLE", "SUMMARY", "architecture", "build-system", "compatibility", "configuration", "core-api",
         "dependencies", "failure-policy", "features", "integrations", "release", "roadmap", "storage", "tags", "testing", "threading")
 FEATURE_PAGES = (
-    "faction-profiles", "faction-roster", "invitations-and-bans", "alternate-accounts",
+    "faction-dashboard", "faction-profiles", "faction-roster", "invitations-and-bans", "alternate-accounts",
     "ranks-and-permissions", "diplomacy", "faction-chat-and-rules", "land-claims-and-power",
     "territory-map-and-corners", "homes-and-warps", "flight-and-player-settings",
     "base-regions-and-shields", "raid-claims", "raid-timers-and-grace", "tnt-vault", "tnt-fill",

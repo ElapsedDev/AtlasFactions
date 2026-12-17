@@ -33,6 +33,10 @@ class CommandFeedbackTest extends GameplayTest {
 
     @ParameterizedTest(name = "/f {0} opens {1}")
     @CsvSource({
+            "menu, DASHBOARD",
+            "activity, ACTIVITY",
+            "playtime, ACTIVITY",
+            "contributions, CONTRIBUTIONS",
             "settings, FACTION_SETTINGS",
             "perm, PERMISSION",
             "roster list, FACTION_ROSTER",

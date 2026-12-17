@@ -2,6 +2,15 @@
 
 ## Community source release candidate
 
+- Add `/f menu` with configurable shortcuts that recheck permissions, territory rules and permanent
+  faction restrictions when opened. Apply wilderness and ally command restrictions even when
+  all other deny lists are empty.
+- Add `/f activity` (also `/f playtime`) and `/f contributions` with daily, weekly and seasonal
+  rankings. Track member sessions, combat, vault transfers, spawner placements, mission progress
+  and player-attributed raid hits in the existing faction JSON.
+- Show new members of a configured starting faction on first login. Keep alt membership and
+  playtime in sync, credit contributions to the accepting faction and preserve current totals
+  when events or saves arrive out of order.
 - Skip invalid invitation IDs when displaying pending invitations so player saves still succeed.
 - Leave claim ownership unchanged when a supplied player name cannot be found.
 - Free alt slots when members are removed through `/f kick` or `/f ban`.

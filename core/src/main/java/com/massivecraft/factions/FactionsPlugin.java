@@ -7,6 +7,7 @@ import com.massivecraft.factions.compatibility.CompatibilityBootstrap;
 import com.massivecraft.factions.commands.FCmdRoot;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.BukkitDomainSettings;
+import com.massivecraft.factions.config.settings.ActivitySettings;
 import com.massivecraft.factions.config.settings.FactionSettings;
 import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.config.settings.FlySettings;
@@ -27,6 +28,7 @@ import com.massivecraft.factions.listeners.*;
 import com.massivecraft.factions.message.BukkitMessageDispatcher;
 import com.massivecraft.factions.menu.Menu;
 import com.massivecraft.factions.menu.MenuListener;
+import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.missions.listeners.MissionBukkitListener;
 import com.massivecraft.factions.modules.permissions.BukkitPermissionPresentation;
 import com.massivecraft.factions.modules.upgrades.listeners.UpgradeBukkitListener;
@@ -258,6 +260,14 @@ public class FactionsPlugin extends JavaPlugin {
         taskScheduler.runGlobalRepeating("auto-save", 20L * 5L, 20L * 60L * 5L, new AutoSave());
 
         reconfigureTasks();
+    }
+
+    public void refreshActivity(ActivitySettings settings) {
+        if (baseCommand == null) return;
+        baseCommand.cmdActivity.updateRole(settings);
+        baseCommand.cmdContributions.updateRole(settings);
+        getServer().getOnlinePlayers().forEach(player ->
+                MemberActivity.start(FPlayers.getInstance().getByPlayer(player), settings));
     }
 
     public synchronized void reconfigureTasks() {

@@ -22,6 +22,7 @@ import com.massivecraft.factions.integration.economy.EconomyParticipator;
 import com.massivecraft.factions.message.AdvancedMessage;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.modules.activity.MemberStats;
 import com.massivecraft.factions.modules.missions.Mission;
 import com.massivecraft.factions.modules.missions.MissionType;
 import com.massivecraft.factions.modules.permissions.Access;
@@ -69,6 +70,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 
 public abstract class MemoryFaction implements Faction, EconomyParticipator {
+
+    @Getter
+    private final transient Map<String, MemberStats> memberStats = new ConcurrentHashMap<>();
 
     // Integer
     @Getter @Setter

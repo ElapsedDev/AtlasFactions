@@ -16,7 +16,12 @@ class SourcePackageTest(unittest.TestCase):
             path = "core/src/mockTest/resources/commands.txt"
             self.assertEqual(archive.read("AtlasFactions/" + path), (ROOT / path).read_bytes())
 
-    def test_printable_guide_describes_the_list_commands(self):
+    def test_dashboard_documentation_is_included(self):
+        with ZipFile(SOURCE_ZIP) as archive:
+            path = "docs/features/faction-dashboard.md"
+            self.assertEqual(archive.read("AtlasFactions/" + path), (ROOT / path).read_bytes())
+
+    def test_printable_guide_describes_the_dashboard_and_list_commands(self):
         with ZipFile(SOURCE_ZIP) as archive:
             path = "docs/AtlasFactions-Feature-Guide.pdf"
             handbook = archive.read("AtlasFactions/" + path)
@@ -24,7 +29,8 @@ class SourcePackageTest(unittest.TestCase):
 
         output = subprocess.check_output(["pdftotext", "-enc", "UTF-8", "-", "-"], input=handbook)
         text = " ".join(output.decode("utf-8").split())
-        for phrase in ("/f invite list", "factions.showinvites", "/f alt list", "ALT_LIST", "ALT_KICK"):
+        for phrase in ("/f menu", "/f activity", "/f playtime", "/f contributions",
+                       "/f invite list", "factions.showinvites", "/f alt list", "ALT_LIST", "ALT_KICK"):
             self.assertTrue(phrase in text, f"Missing from the printable guide: {phrase}")
         for phrase in ("has no list output", "handler has no output"):
             self.assertFalse(phrase in text, f"Outdated list instructions: {phrase}")

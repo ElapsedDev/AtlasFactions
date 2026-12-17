@@ -1,5 +1,6 @@
 # Primary path,aliases | factions.* node | sender | minimum role | faction action | argument count | lock policy
 # Includes inspect when a block history provider is available.
+activity,playtime | activity | member | RECRUIT | - | 0..0 | locked
 admin,setadmin,leader,setleader | admin | any | LEADER | - | 1..1 | locked
 ahome | ahome | member | - | - | 1..1 | always
 ally | relation | member | MODERATOR | - | 1..1 | locked
@@ -24,6 +25,7 @@ claimat | claimat | member | - | CLAIM | 3..4 | locked
 claimline,cl | claim.line | member | - | CLAIM | 0..3 | locked
 co,setcoleader,coleader,setco | coleader | member | LEADER | - | 1..1 | locked
 config | config | any | - | - | 2..* | locked
+contributions | contributions | member | MODERATOR | - | 0..0 | locked
 coords,coord | coords | member | - | - | 0..0 | locked
 corners,corner | corner | player | - | - | 0..0 | locked
 create | create | player | - | - | 1..1 | locked
@@ -64,6 +66,7 @@ logs,log | audit | member | - | AUDIT | 0..1 | locked
 lowpower | power.any | member | - | - | 0..0 | locked
 map | map | player | - | - | 0..1 | locked
 mapheight,mh | mapheight | player | - | - | 0..1 | locked
+menu | menu | member | - | - | 0..0 | locked
 mission | permissions | member | - | MISSION_CONTROL | 0..0 | locked
 mod,setmod,officer,setofficer | mod | member | - | - | 1..1 | locked
 money add,a | bank.admin | any | - | - | 2..2 | locked

@@ -7,6 +7,9 @@ import org.bukkit.command.CommandSender;
 public enum Permission {
 
     // NEW
+    MENU("menu"),
+    ACTIVITY("activity"),
+    CONTRIBUTIONS("contributions"),
     WILD_TELEPORT("wildteleport"),
     TERRITORY_TITLES("territorytitles"),
     MISSION("mission"),

@@ -17,6 +17,11 @@ public enum ItemIcons implements ItemKey {
     NO_PAGE("buttons.no-page"),
     GO_BACK("buttons.go-back"),
 
+    DASHBOARD_FILL("dashboard.fill"),
+    ACTIVITY_ENTRY("dashboard.stats.activity"),
+    CONTRIBUTIONS_ENTRY("dashboard.stats.contributions"),
+    STATS_EMPTY("dashboard.stats.empty"),
+
     CONFIRM_DISBAND("confirm-items.disband"),
     CONFIRM_UNCLAIM_ALL("confirm-items.unclaimall"),
 

@@ -4,9 +4,12 @@ import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.ConfigurationTestFiles;
 import com.massivecraft.factions.menu.menus.FactionShop;
+import com.massivecraft.factions.modules.activity.ActivityPeriod;
+import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.missions.Mission;
 import com.massivecraft.factions.modules.missions.MissionType;
 import com.massivecraft.factions.modules.missions.listeners.MissionBukkitListener;
@@ -159,6 +162,8 @@ class RewardsMockTest {
         new BukkitSpawnerEventHandler().onStackedEntityDeath(player, player, 1, 10);
         listener.onExpGain(new PlayerExpChangeEvent(player, 10));
         assertEquals(10, mission.getCurrentStatus());
+        assertEquals(10, MemberActivity.snapshot(FPlayers.getInstance().getByPlayer(player),
+                ActivityPeriod.SEASON, GameTime.millis()).get("missions").intValueExact());
         assertEquals(1, deliveries.get());
         assertNull(faction.getMissionType());
     }

@@ -14,6 +14,8 @@ import com.massivecraft.factions.config.settings.FactionSettings;
 import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.modules.activity.ActivityMetric;
+import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.structure.FactionPhase;
 import com.massivecraft.factions.structure.RaidTimer;
 import org.bukkit.Location;
@@ -139,6 +141,7 @@ public class FactionsExplosionListener implements Listener {
             if (raidee.isRaidTimerActive()) {
                 if (RaidTimer.forPair(raidSettings, raider, raidee, GameTime.millis()).isPresent()) {
                     raidee.resetRaidTimerStart();
+                    recordRaidHit(raider, (TNTPrimed) event.getEntity());
                 }
                 return;
             }
@@ -147,6 +150,7 @@ public class FactionsExplosionListener implements Listener {
         if (defaultPhase <= 0 || raider.isCurrentlyRaiding()) return;
         raidee.startRaidTimer(raider);
         if (raider.getRaiding() != raidee) return;
+        recordRaidHit(raider, (TNTPrimed) event.getEntity());
         FactionPhase configuredPhase = raidSettings.getPhases().get(defaultPhase);
         String phaseName = configuredPhase == null ? Integer.toString(defaultPhase) : configuredPhase.getName();
         Refactor faction = new Refactor("<faction>", raider.getTag());
@@ -190,6 +194,15 @@ public class FactionsExplosionListener implements Listener {
         breakNaturallyIfWeak(center.getRelative(0, -1, 0));
         breakNaturallyIfWeak(center.getRelative(1, 0, 0));
         breakNaturallyIfWeak(center.getRelative(-1, 0, 0));
+    }
+
+    private void recordRaidHit(Faction raider, TNTPrimed tnt) {
+        Entity source = tnt.getSource();
+        if (!(source instanceof Player)) return;
+        FPlayer member = FPlayers.getInstance().getByPlayer((Player) source);
+        if (member != null && member.getFaction() == raider) {
+            MemberActivity.record(raider, member.getId(), member.isAlt(), ActivityMetric.RAID_HITS, 1);
+        }
     }
 
     private Faction getSourceFaction(TNTPrimed tnt, Location spawnLocation) {

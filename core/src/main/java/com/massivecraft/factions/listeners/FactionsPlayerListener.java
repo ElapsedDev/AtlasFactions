@@ -4,6 +4,7 @@ import com.massivecraft.factions.message.AdvancedMessage;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.*;
+import com.massivecraft.factions.commands.CommandRestrictions;
 import com.massivecraft.factions.compatibility.Compatibility;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.databases.Cache;
@@ -19,7 +20,6 @@ import com.massivecraft.factions.modules.permissions.Access;
 import com.massivecraft.factions.modules.permissions.PermissableAction;
 import com.massivecraft.factions.tasks.FlyParticles;
 import com.massivecraft.factions.structure.Permission;
-import com.massivecraft.factions.relation.Relation;
 import com.massivecraft.factions.structure.Role;
 import com.massivecraft.factions.persist.MemoryFPlayer;
 import com.massivecraft.factions.integration.blockhistory.BlockHistoryHook;
@@ -124,71 +124,13 @@ public class FactionsPlayerListener implements Listener {
     }
 
     public static boolean preventCommand(String fullCmd, Player player) {
+        FPlayer member = FPlayers.getInstance().getByPlayer(player);
+        TL denial = CommandRestrictions.forPlayer(player, member).denial(fullCmd);
+        if (denial == null) return false;
 
-        if ((Conf.territoryNeutralDenyCommands.isEmpty() && Conf.territoryEnemyDenyCommands.isEmpty() && Conf.permanentFactionMemberDenyCommands.isEmpty() && Conf.warzoneDenyCommands.isEmpty())) return false;
-
-        fullCmd = fullCmd.toLowerCase();
-
-        FPlayer me = FPlayers.getInstance().getByPlayer(player);
-
-        String shortCmd;  // command without the slash at the beginning
-        if (fullCmd.startsWith("/")) {
-            shortCmd = fullCmd.substring(1);
-        } else {
-            shortCmd = fullCmd;
-            fullCmd = "/" + fullCmd;
-        }
-
-        if (me.hasFaction() && !me.isAdminBypassing() && !Conf.permanentFactionMemberDenyCommands.isEmpty() && me.getFaction().isPermanent() && isCommandInList(fullCmd, shortCmd, Conf.permanentFactionMemberDenyCommands.iterator())) {
-            TL.PLAYER_COMMAND_PERMANENT.send(me, new Refactor("<command>", fullCmd));
-            return true;
-        }
-
-        Faction at = Board.getInstance().getFactionAt(new FLocation(player.getLocation()));
-        if (at.isWilderness() && !Conf.wildernessDenyCommands.isEmpty() && !me.isAdminBypassing() && isCommandInList(fullCmd, shortCmd, Conf.wildernessDenyCommands.iterator())) {
-            TL.PLAYER_COMMAND_WILDERNESS.send(me, new Refactor("<command>", fullCmd));
-            return true;
-        }
-
-        Relation rel = at.getRelationTo(me);
-        if (at.isNormal() && rel.isAlly() && !Conf.territoryAllyDenyCommands.isEmpty() && !me.isAdminBypassing() && isCommandInList(fullCmd, shortCmd, Conf.territoryAllyDenyCommands.iterator())) {
-            TL.PLAYER_COMMAND_ALLY.send(me, new Refactor("<command>", fullCmd));
-            return true;
-        }
-
-        if (at.isNormal() && rel.isNeutral() && !Conf.territoryNeutralDenyCommands.isEmpty() && !me.isAdminBypassing() && isCommandInList(fullCmd, shortCmd, Conf.territoryNeutralDenyCommands.iterator())) {
-            TL.PLAYER_COMMAND_NEUTRAL.send(me, new Refactor("<command>", fullCmd));
-            return true;
-        }
-
-        if (at.isNormal() && rel.isEnemy() && !Conf.territoryEnemyDenyCommands.isEmpty() && !me.isAdminBypassing() && isCommandInList(fullCmd, shortCmd, Conf.territoryEnemyDenyCommands.iterator())) {
-            TL.PLAYER_COMMAND_ENEMY.send(me, new Refactor("<command>", fullCmd));
-            return true;
-        }
-
-        if (at.isWarZone() && !Conf.warzoneDenyCommands.isEmpty() && !me.isAdminBypassing() && isCommandInList(fullCmd, shortCmd, Conf.warzoneDenyCommands.iterator())) {
-            TL.PLAYER_COMMAND_WARZONE.send(me, new Refactor("<command>", fullCmd));
-            return true;
-        }
-
-        return false;
-    }
-
-    private static boolean isCommandInList(String fullCmd, String shortCmd, Iterator<String> iter) {
-        String cmdCheck;
-        while (iter.hasNext()) {
-
-            cmdCheck = iter.next();
-
-            if (cmdCheck == null) {
-                iter.remove();
-                continue;
-            }
-
-            cmdCheck = cmdCheck.toLowerCase();
-            if (fullCmd.startsWith(cmdCheck) || shortCmd.startsWith(cmdCheck)) return true;
-        }
-        return false;
+        String command = fullCmd.startsWith("/") ? fullCmd : "/" + fullCmd;
+        denial.send(member, new Refactor("<command>", command.toLowerCase(Locale.ROOT)));
+        return true;
     }
 
     private static boolean checkPlayerAccess(Player player, FPlayer me, FLocation loc, Faction factionToCheck, Access access, PermissableAction action, boolean pain) {
