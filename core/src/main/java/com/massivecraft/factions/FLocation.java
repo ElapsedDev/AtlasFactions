@@ -207,11 +207,8 @@ public class FLocation implements Serializable {
 	}
 
 	public boolean isInChunk(Location loc) {
-		if (loc == null) {
-			return false;
-		}
-		Chunk chunk = loc.getChunk();
-		return loc.getWorld().getName().equalsIgnoreCase(getWorldName()) && chunk.getX() == this.x && chunk.getZ() == this.z;
+		return loc != null && loc.getWorld() != null && loc.getWorld().getName().equalsIgnoreCase(getWorldName())
+				&& blockToChunk(loc.getBlockX()) == x && blockToChunk(loc.getBlockZ()) == z;
 	}
 
 	/**
@@ -224,11 +221,11 @@ public class FLocation implements Serializable {
 		if (!worldBorderSupport) return false;
 
 		WorldBorder border = getWorld().getWorldBorder();
-		Chunk chunk = border.getCenter().getChunk();
+		Location center = border.getCenter();
 
 		int lim = chunkToRegion((int) border.getSize()) - buffer;
-		int diffX = chunk.getX() - this.x;
-		int diffZ = chunk.getZ() - this.z;
+		int diffX = blockToChunk(center.getBlockX()) - this.x;
+		int diffZ = blockToChunk(center.getBlockZ()) - this.z;
 		return diffX > lim || diffZ > lim || -diffX > lim - 1 || -diffZ > lim - 1;
 	}
 

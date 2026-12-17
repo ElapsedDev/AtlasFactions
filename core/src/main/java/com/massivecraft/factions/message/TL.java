@@ -102,6 +102,9 @@ public enum TL {
      */
     COMMAND_FTOP_DESCRIPTION("&eView the value of top factions"),
     COMMAND_FTOP_UPDATE("&eFaction Top has been updated"),
+    COMMAND_FTOP_STARTED("&eFaction Top scan requested."),
+    COMMAND_FTOP_UNRANKED("&7Your faction is unranked until its first complete scan."),
+    COMMAND_FTOP_PARTIAL("&eFaction Top finished with incomplete scans. Previous scores are marked."),
     COMMAND_FTOP_UPDATING("&eFaction Top is currently updating"),
 
     /*
@@ -355,7 +358,7 @@ public enum TL {
     CLAIM_WARZONE("&eYou can not claim a War Zone."),
     CLAIM_POWER("&eYou can't claim more land!You need more power!"),
     CLAIM_LIMIT("&eLimit reached. You can't claim more land!"),
-    CLAIM_ALLY("&eYou can't claim the land of your allies."),
+    CLAIM_ALLY("&eYou can't claim land belonging to an ally or truce partner."),
     CLAIM_CONTIGIOUS(
             "&eYou can only claim additional land which is connected to your first claim or "
                     + "controlled by another faction!"
@@ -952,8 +955,10 @@ public enum TL {
      * Shop Messages
      */
     COMMAND_SHOP_DESCRIPTION("&eOpens up the faction point shop"),
-    COMMAND_SHOP_PURCHASE("&eYou have successfully made a purchase"),
+    COMMAND_SHOP_PURCHASE("&eFaction points spent. Reward commands submitted."),
     COMMAND_SHOP_NOTENOUGH("&cYou do not have enough points"),
+    COMMAND_SHOP_UNAVAILABLE("&cThis offer is unavailable. No points were spent."),
+    COMMAND_SHOP_REVIEW("&cReward delivery could not be confirmed. Contact staff before buying again."),
     COMMAND_SHOP_VAULT_NOTENOUGH("&cYou do not have enough money"),
 
     /*

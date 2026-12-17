@@ -10,6 +10,7 @@ import com.massivecraft.factions.config.settings.MenuSettings;
 import com.massivecraft.factions.config.settings.PluginSettings;
 import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.config.settings.UpgradeSettings;
+import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.item.ItemLibrary;
 import lombok.Getter;
 import org.bukkit.configuration.ConfigurationSection;
@@ -158,6 +159,7 @@ public final class AtlasConfig {
                     bundledConfiguration(MENUS_CONFIG)
             );
 
+            updateBundledLabels();
             PluginSettings loadedPlugin = load(new PluginSettings());
             FactionSettings loadedFaction = load(new FactionSettings());
             FlySettings loadedFly = load(new FlySettings());
@@ -185,6 +187,7 @@ public final class AtlasConfig {
             this.fly = loadedFly;
             this.raid = loadedRaid;
             this.factionTop = loadedFactionTop;
+            if (instance == this) ValueData.invalidateMeasurements();
             this.upgrade = loadedUpgrade;
             this.menu = loadedMenu;
         } catch (RuntimeException failure) {
@@ -271,6 +274,39 @@ public final class AtlasConfig {
         }
     }
 
+    private void updateBundledLabels() {
+        String info = "raidclaims-settings.information-item.lore";
+        String claim = "raidclaims-settings.claim-item";
+        replaceLine(MENUS_CONFIG, info, "&7if you wish to &cno-longer&7 pay for the raid claim",
+                "&7Temporary claims expire after &c<seconds> seconds&7.");
+        replaceLine(MENUS_CONFIG, info, "&7they cost &c<cost> &7and are a radius of &c<radius> &7by &c<radius>",
+                "&7Your faction can claim &c<remaining> &7more raid chunks.");
+        if ("&c&lPurchase a Claim".equals(configuration(MENUS_CONFIG).getString(claim + ".title"))) {
+            setValue(MENUS_CONFIG, claim + ".title", "&c&lCreate Raid Claims");
+        }
+        replaceLine(MENUS_CONFIG, claim + ".lore", "&7Covert the area you are standing currently into a",
+                "&7Start at &c<x>, <z> &7in &c<world>&7.");
+        replaceLine(MENUS_CONFIG, claim + ".lore", "&cRaid Claim &7by clicking this button to purchase",
+                "&7Claiming stops at the first blocked chunk.");
+        replaceLine(MENUS_CONFIG, claim + ".lore", "&7Cost: &c<cost> &7for 1 hour",
+                "&7Duration: &c<seconds> seconds");
+        replaceLine(MENUS_CONFIG, claim + ".lore", "&7Size: &c<radius> &7by &c<radius> &7chunks",
+                "&7Remaining allowance: &c<remaining> chunks");
+        replaceLine(MENUS_CONFIG, "log-settings.RAID.panel.lore", "&e&l* &fValue lost during a raid",
+                "&e&l* &fDefender value at raid start");
+        replaceLine(MENUS_CONFIG, "log-settings.RAID.log-item.lore", "&6&l* &eValue: &c-&2$&a<amount>",
+                "&6&l* &eOpening value: &a<opening-value>");
+        replaceLine(FACTIONS_CONFIG, "factiontop-settings.message.tooltip", "&fTotal 24 hour change $&a<value-overview>",
+                "&fChange since last scan $&a<value-overview>");
+        replaceLine(FACTIONS_CONFIG, "factiontop-settings.message.tooltip", "&fSpawner Value: &6$<value>",
+                "&fCurrent Value: &6$<value>");
+    }
+
+    private void replaceLine(String file, String path, String previous, String replacement) {
+        List<String> lines = configuration(file).getStringList(path);
+        if (Collections.replaceAll(lines, previous, replacement)) setValue(file, path, lines);
+    }
+
     private void normalizePluginSettings(PluginSettings settings) {
         String pluginName = settings.getPluginName().trim();
 
@@ -286,8 +322,9 @@ public final class AtlasConfig {
     }
 
     private void normalizeFactionTopSettings(FactionTopSettings settings) {
-        if (settings.getChunksPerTick() > 0) return;
-        setField(settings, "chunksPerTick", 1);
+        if (settings.getChunksPerTick() <= 0) setField(settings, "chunksPerTick", 1);
+        if (settings.getTimeElapsedMillis() <= 0) setField(settings, "timeElapsedMillis", 1L);
+        if (settings.getEntries() <= 0) setField(settings, "entries", 1);
     }
 
     private void updateFactionSetting(String fieldName, boolean value) {
@@ -426,8 +463,14 @@ public final class AtlasConfig {
             changed = true;
         }
 
+        // Configured phase thresholds and offers are complete lists. Merging individual
+        // defaults could extend a custom timer or supply a missing price or command.
+        boolean customPhases = !overwrite && path.equals("raidtimer-settings") && target.isSet(path + ".phases");
+        boolean customOffers = !overwrite && path.equals("shop-settings") && target.isSet(path + ".items");
         for (Map.Entry<String, Object> entry : section.getValues(true).entrySet()) {
             if (entry.getValue() instanceof ConfigurationSection) continue;
+            if (customPhases && entry.getKey().startsWith("phases.")) continue;
+            if (customOffers && entry.getKey().startsWith("items.")) continue;
 
             String childPath = path + '.' + entry.getKey();
             if (!overwrite && target.get(childPath, null) != null) continue;

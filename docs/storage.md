@@ -51,6 +51,10 @@ JSON store, record, and type adapter is owned by that project and uses the same 
 The live file is never truncated before a complete replacement is available. A failed save must
 not destroy the previous valid state.
 
+`conf.json`, `value.json`, and `misc.json` contain fields held in static runtime state. Save and
+backup validation check the individual field values on a detached JSON tree. Only an explicit
+load applies the selected document to the running server, after validation and any recovery.
+
 The writer preserves the existing `sync` parameter while giving it real behavior. Both modes first
 serialize, normalize, and validate a detached byte snapshot on the calling owner thread. A
 `sync = false` save queues the disk replacement and returns; a `sync = true` save waits for the
@@ -85,12 +89,9 @@ Future persisted-field changes follow this sequence:
 Once deployed data exists, sanitized fixtures from supported previous releases are retained as
 compatibility inputs.
 
-The Board store contract carries both maps, but JSON keeps the established world/coordinate shape
-of `board.json` so older AtlasFactions builds can still load normal claims. New raid metadata is
-written to `board-raid-claims.json`; an older build ignores that sidecar and can still start, while
-returning to the newer build restores the dormant expiration metadata. Raid expiration does not use
-`FLocation.timestamp`; that timestamp belongs to the reconstructed location object and is not
-durable feature state.
+Faction audit records keep their existing `action` and `payload` fields. `ROLE` retains the
+actor, target and role. `ROTATION` retains the roster reason and group. A record with the
+wrong action for its history still fails validation.
 
 ```text
 prior-schema fixture
@@ -125,11 +126,48 @@ Core persisted field names and types remain stable within format 1. A breaking s
 requires a new format version, an upgrade migration, a downgrade/export path, and bidirectional
 compatibility tests. Plugin releases do not increase the storage format automatically.
 
+### Board downgrades and recovery
+
+`board.json` keeps its existing world and coordinate layout. Temporary claim expiry lives in
+`board-raid-claims.json`. The reconstructed location's `FLocation.timestamp` cannot restore it.
+
+**Before downgrading**, stop the server and back up both files together. Allow temporary claims
+to expire first if possible. Older builds that ignore raid metadata can read the board but do
+not enforce those expiry times. On return, Atlas accepts the metadata when each temporary
+chunk still belongs to the recorded faction. Unrelated changes to permanent land are allowed.
+
+If an older build released or transferred a temporary chunk, startup stops at the conflicting
+world and coordinates. Preserve the files for inspection. Restore a matching pair from the
+same backup with the server stopped. Deleting the metadata can make temporary land permanent.
+
+The ordered writer queues the two board files as one revision. It stages and syncs both
+`.tmp` files, then writes a temporary `board.json.pending` marker containing a SHA-256 checksum
+of the pair. It replaces both live files before removing the marker. On the next board load or
+save, a remaining marker triggers validation of both documents and their combined checksum.
+Recovery finishes any outstanding replacements only if the pair matches. If verification fails,
+preserve the live files, backups, temporary files, and marker together for inspection. Restore
+a known matching board and raid metadata pair before resuming. Without a marker, a legacy board
+with no raid metadata still loads normally.
+
+If the first legacy save fails before publishing the marker, the next save can reuse the
+completed backups only when they contain the exact live board and the empty metadata generated
+for that board. A different board or nonempty metadata requires recovery.
+
+Backups rotate together using `board.json.bak.pending` and the same replacement procedure.
+When a live document is damaged, Atlas validates and restores **both** backups together.
+If a required backup is missing or unreadable, or raid ownership disagrees with the board,
+startup stops. Keep all related files and restore both
+documents from the same server backup while the server is stopped. Never delete a pending
+marker to force a startup. A missing expiry record could turn a temporary claim into permanent land.
+
 ### Recovery and backups
 
 - Maintain one previous valid document at `<name>.json.bak`.
+- Abort a save if writing the backup fails. Keep the valid live file in place.
 - Validate a candidate backup before restoring it.
 - Retain the last corrupt live input at `<name>.json.corrupt`.
+- If only the quarantine file remains, stop loading and saving until the data has been inspected
+  and restored or deliberately moved aside.
 - Never overwrite corrupt input with an empty default automatically.
 - Report the chosen recovery source.
 - If both live and backup documents are invalid, stop loading with both failures retained.

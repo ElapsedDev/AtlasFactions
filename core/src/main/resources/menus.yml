@@ -104,7 +104,7 @@ shop-settings:
         - "&fsugar cane!"
         - "&r"
         - "&6&lINFORMATION:"
-        - "&6&l* &ePrice: &f500 Points"
+        - "&6&l* &ePrice: &f<cost> Points"
         - "&6&l* &eAmount: &f1x"
         - "&r"
         - "&e&lClick Me &fto purchase"
@@ -124,7 +124,7 @@ shop-settings:
         - "&fitem if you chose to!"
         - "&r"
         - "&6&lINFORMATION:"
-        - "&6&l* &ePrice: &f5 Points"
+        - "&6&l* &ePrice: &f<cost> Points"
         - "&6&l* &eAmount: &f3x"
         - "&r"
         - "&e&lClick Me &fto purchase"
@@ -132,8 +132,8 @@ shop-settings:
       data: 14
       url: ""
     3:
-      commands:
-        - "your command here!<player> is the placeholder for the player"
+      # Supply working console commands to enable this example.
+      commands: []
       slot: 16
       cost: 2
       title: "&e&l*&6&l* &e&lMOB COLLECTOR &6&l*&e&l*"
@@ -143,7 +143,7 @@ shop-settings:
         - "&fCollects all the mob drops in a chunk"
         - "&r"
         - "&6&lINFORMATION:"
-        - "&6&l* &ePrice: &f350 Points"
+        - "&6&l* &ePrice: &f<cost> Points"
         - "&6&l* &eAmount: &f1x"
         - "&r"
         - "&e&lClick Me &fto purchase"
@@ -646,7 +646,7 @@ log-settings:
         - "&6&lLOGGED INFO:"
         - "&e&l* &fWho raided"
         - "&e&l* &fWho got raided"
-        - "&e&l* &fValue lost during a raid"
+        - "&e&l* &fDefender value at raid start"
         - ""
         - "&eClick On Me&f to view the logs"
       material: DISPENSER
@@ -657,7 +657,7 @@ log-settings:
       lore:
         - "&6&l* &eRaider: &f<raider>"
         - "&6&l* &eVictim: &f<raidee>"
-        - "&6&l* &eValue: &c-&2$&a<amount>"
+        - "&6&l* &eOpening value: &a<opening-value>"
         - "&6&l* &eDate: &f<date> &fago"
       material: TNT
       data: 0
@@ -1490,24 +1490,20 @@ raidclaims-settings:
     title: "&c&lInformation"
     lore:
       - ""
-      - "&7Raid claims must be set if you are wanting to use &c/f tnt"
-      - "&7the chunks will automatically be &cunclaimed&7 when the timer &cexpires"
-      - "&7if you wish to &cno-longer&7 pay for the raid claim"
-      - ""
-      - "&7they cost &c<cost> &7and are a radius of &c<radius> &7by &c<radius>"
+      - "&7Temporary claims expire after &c<seconds> seconds&7."
+      - "&7Your faction can claim &c<remaining> &7more raid chunks."
+      - "&7Claiming stops at your power or the first blocked chunk."
     material: PAPER
     data: 0
     url: ""
     slot: 0
   claim-item:
-    title: "&c&lPurchase a Claim"
+    title: "&c&lCreate Raid Claims"
     lore:
       - ""
-      - "&7Covert the area you are standing currently into a"
-      - "&cRaid Claim &7by clicking this button to purchase"
-      - ""
-      - "&7Cost: &c<cost> &7for 1 hour"
-      - "&7Size: &c<radius> &7by &c<radius> &7chunks"
+      - "&7Start at &c<x>, <z> &7in &c<world>&7."
+      - "&7Remaining allowance: &c<remaining> chunks"
+      - "&7Duration: &c<seconds> seconds"
     material: TNT
     data: 0
     url: ""

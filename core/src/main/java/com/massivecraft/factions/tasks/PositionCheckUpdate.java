@@ -191,7 +191,12 @@ public class PositionCheckUpdate implements Runnable {
             Faction autoClaim = fPlayer.getAutoClaimFor();
 
             if (autoClaim != null) {
-                fPlayer.attemptClaim(autoClaim, newLocation, true);
+                if (fPlayer.canClaimForFaction(autoClaim)) {
+                    fPlayer.attemptClaim(autoClaim, newLocation, true);
+                } else {
+                    fPlayer.setAutoClaimFor(null);
+                    TL.COMMAND_CLAIM_AUTO_DISABLED.send(player);
+                }
             } else if (fPlayer.isAutoSafeClaimEnabled()) {
                 if (!Permission.MANAGE_SAFE_ZONE.has(player)) {
                     fPlayer.setIsAutoSafeClaimEnabled(false);

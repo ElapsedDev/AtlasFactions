@@ -7,6 +7,10 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.databases.MiscData;
+import com.massivecraft.factions.databases.ValueData;
+import com.massivecraft.factions.databases.engine.Persist;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -18,7 +22,11 @@ import java.nio.file.Path;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.UUID;
+import java.util.logging.Logger;
 
+import static com.massivecraft.factions.persist.store.StorageTestSupport.readVersionedData;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -88,6 +96,56 @@ class VersionedJsonFileTest {
         assertEquals(VersionedJsonFile.CURRENT_FORMAT_VERSION,
                 document.get("formatVersion").getAsInt());
         assertEquals("Atlas", document.getAsJsonObject("data").get("name").getAsString());
+    }
+
+    @Test
+    void blockedWriterCannotRollBackAnyLiveStaticStore() throws Exception {
+        File folder = temporaryDirectory.toFile();
+        double originalPower = Conf.powerPlayerMax;
+        String originalTag = ValueData.getPosition(1);
+        UUID player = UUID.randomUUID();
+        try {
+            try (Persist persist = new Persist(folder, Logger.getAnonymousLogger(), "Faction Chest")) {
+                Conf.powerPlayerMax = 80;
+                ValueData.setPosition(1, "First");
+                MiscData.markHome(player, "mine", 100L);
+                persist.save(new Conf());
+                persist.save(new ValueData(), "value");
+                persist.save(new MiscData(), "misc");
+
+                // Hold the first destination lock so all three writes must validate their
+                // previous bytes after the live state advances again.
+                VersionedJsonFile<?> first = stringMapStorage(persist.getFile("conf"));
+                first.fileLock.lock();
+                try {
+                    Conf.powerPlayerMax = 120;
+                    ValueData.setPosition(1, "Second");
+                    MiscData.markHome(player, "mine", 200L);
+                    persist.save(new Conf(), "conf", false);
+                    persist.save(new ValueData(), "value", false);
+                    persist.save(new MiscData(), "misc", false);
+                    assertEquals(3, persist.getPendingWriteCount());
+                    Conf.powerPlayerMax = 150;
+                    ValueData.setPosition(1, "Third");
+                    MiscData.markHome(player, "mine", 300L);
+                } finally {
+                    first.fileLock.unlock();
+                }
+            }
+
+            assertEquals(150, Conf.powerPlayerMax);
+            assertEquals("Third", ValueData.getPosition(1));
+            assertEquals(300L, MiscData.getHomeDetectedAt(player, "mine"));
+            assertEquals(120, readVersionedData(new File(folder, "conf.json")).get("powerPlayerMax").getAsDouble());
+            assertEquals("Second", readVersionedData(new File(folder, "value.json"))
+                    .getAsJsonObject("positions").get("1").getAsString());
+            assertEquals(200L, readVersionedData(new File(folder, "misc.json"))
+                    .getAsJsonObject("TEMP_HOMES").getAsJsonObject(player.toString()).get("mine").getAsLong());
+        } finally {
+            Conf.powerPlayerMax = originalPower;
+            ValueData.setPosition(1, originalTag);
+            MiscData.removeHome(player, "mine");
+        }
     }
 
     @Test
@@ -222,6 +280,39 @@ class VersionedJsonFileTest {
         write(new File(file.getPath() + ".tmp"), "{\"revision\":\"partial\"");
 
         assertEquals("live", storage.load().get("revision"));
+    }
+
+    @Test
+    void failedBackupWriteLeavesValidLiveAndPreviousBackupIntact() throws Exception {
+        File file = temporaryDirectory.resolve("failed-backup.json").toFile();
+        Path backup = temporaryDirectory.resolve("failed-backup.json.bak");
+        VersionedJsonFile<Map<String, String>> storage = stringMapStorage(file);
+        storage.save(Collections.singletonMap("revision", "first"));
+        storage.save(Collections.singletonMap("revision", "second"));
+        byte[] liveBytes = Files.readAllBytes(file.toPath());
+        byte[] backupBytes = Files.readAllBytes(backup);
+
+        Files.createDirectory(temporaryDirectory.resolve("failed-backup.json.bak.tmp"));
+        assertThrows(JsonStorageException.class,
+                () -> storage.save(Collections.singletonMap("revision", "third")));
+
+        assertArrayEquals(liveBytes, Files.readAllBytes(file.toPath()));
+        assertArrayEquals(backupBytes, Files.readAllBytes(backup));
+        assertFalse(temporaryDirectory.resolve("failed-backup.json.corrupt").toFile().exists());
+    }
+
+    @Test
+    void quarantineAloneMustNotBeReplacedWithDefaults() throws Exception {
+        File file = temporaryDirectory.resolve("lost.json").toFile();
+        File quarantine = temporaryDirectory.resolve("lost.json.corrupt").toFile();
+        write(quarantine, "{\"revision\":\"recoverable\"}");
+        VersionedJsonFile<Map<String, String>> storage = stringMapStorage(file);
+
+        assertTrue(storage.hasStoredData());
+        assertThrows(JsonStorageException.class, storage::load);
+        assertThrows(JsonStorageException.class, () -> storage.save(Collections.emptyMap()));
+        assertFalse(file.exists());
+        assertEquals("recoverable", parse(quarantine).getAsJsonObject().get("revision").getAsString());
     }
 
     @Test

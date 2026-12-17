@@ -2,6 +2,7 @@ package com.massivecraft.factions.persist.store.board;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
+import com.massivecraft.factions.storage.json.JsonFilePair;
 import com.massivecraft.factions.storage.json.JsonStorageException;
 import com.massivecraft.factions.storage.json.OrderedJsonWriter;
 import com.massivecraft.factions.storage.json.VersionedJsonFile;
@@ -9,6 +10,7 @@ import com.massivecraft.factions.structure.RaidClaim;
 
 import java.io.File;
 import java.lang.reflect.Type;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -19,10 +21,8 @@ public class JSONBoardStore implements BoardStore {
             new TypeToken<Map<String, Map<String, RaidClaim>>>(){}.getType();
 
     private final String claimsFileKey;
-    private final String raidClaimsFileKey;
     private final OrderedJsonWriter writer;
-    private final VersionedJsonFile<Map<String, Map<String, String>>> claimsStorage;
-    private final VersionedJsonFile<Map<String, Map<String, RaidClaim>>> raidClaimsStorage;
+    private final JsonFilePair<Map<String, Map<String, String>>, Map<String, Map<String, RaidClaim>>> files;
 
     public JSONBoardStore(File file, Gson gson) {
         this(file, raidClaimsFile(file), gson, null);
@@ -34,38 +34,39 @@ public class JSONBoardStore implements BoardStore {
 
     JSONBoardStore(File claimsFile, File raidClaimsFile, Gson gson, OrderedJsonWriter writer) {
         this.claimsFileKey = claimsFile.getAbsolutePath();
-        this.raidClaimsFileKey = raidClaimsFile.getAbsolutePath();
         this.writer = writer;
-        this.claimsStorage = new VersionedJsonFile<>(
+        VersionedJsonFile<Map<String, Map<String, String>>> claimsStorage = new VersionedJsonFile<>(
                 claimsFile,
                 gson,
                 CLAIMS_TYPE,
                 HashMap::new,
                 JSONBoardStore::validateClaims
         );
-        this.raidClaimsStorage = new VersionedJsonFile<>(
+        VersionedJsonFile<Map<String, Map<String, RaidClaim>>> raidClaimsStorage = new VersionedJsonFile<>(
                 raidClaimsFile,
                 gson,
                 RAID_CLAIMS_TYPE,
                 HashMap::new,
                 JSONBoardStore::validateRaidClaims
         );
+        this.files = new JsonFilePair<>(claimsStorage, raidClaimsStorage, JSONBoardStore::validateOwnership);
     }
 
     @Override
     public BoardState load() {
-        return new BoardState(claimsStorage.load(), raidClaimsStorage.load());
+        return files.load(BoardState::new);
     }
 
     @Override
     public void save(BoardState data, boolean sync) {
         if (data == null) throw new JsonStorageException("Cannot save null board state");
 
-        byte[] preparedClaims = claimsStorage.prepareSave(data.getClaims());
-        byte[] preparedRaidClaims = raidClaimsStorage.prepareSave(data.getRaidClaims());
-
-        write(claimsFileKey, claimsStorage, preparedClaims, sync);
-        write(raidClaimsFileKey, raidClaimsStorage, preparedRaidClaims, sync);
+        Runnable save = files.prepareSave(data.getClaims(), data.getRaidClaims());
+        if (writer == null) {
+            save.run();
+        } else {
+            writer.write(claimsFileKey, save, sync);
+        }
     }
 
     @Override
@@ -73,19 +74,26 @@ public class JSONBoardStore implements BoardStore {
         return "JSON";
     }
 
-    private <T> void write(String fileKey, VersionedJsonFile<T> storage, byte[] prepared, boolean sync) {
-        if (writer == null) {
-            storage.savePrepared(prepared);
-            return;
-        }
-
-        writer.write(fileKey, () -> storage.savePrepared(prepared), sync);
-    }
-
     private static File raidClaimsFile(File claimsFile) {
         String name = claimsFile.getName();
         String baseName = name.endsWith(".json") ? name.substring(0, name.length() - 5) : name;
         return new File(claimsFile.getAbsoluteFile().getParentFile(), baseName + "-raid-claims.json");
+    }
+
+    private static void validateOwnership(Map<String, Map<String, String>> claims,
+                                          Map<String, Map<String, RaidClaim>> raids) {
+        for (Map.Entry<String, Map<String, RaidClaim>> world : raids.entrySet()) {
+            Map<String, String> owners = claims.getOrDefault(world.getKey(), Collections.emptyMap());
+            if (world.getValue() == null || owners == null) throw new JsonStorageException("Missing board claims");
+            for (Map.Entry<String, RaidClaim> entry : world.getValue().entrySet()) {
+                RaidClaim raid = entry.getValue();
+                if (raid == null || raid.getFactionId() == null || !raid.getFactionId().equals(owners.get(entry.getKey()))) {
+                    throw new JsonStorageException("Raid owner does not match board at "
+                            + world.getKey() + ":" + entry.getKey()
+                            + ". An older build may have changed the claim. Restore a matching board and raid metadata pair.");
+                }
+            }
+        }
     }
 
     private static void validateClaims(Map<String, Map<String, String>> data) {

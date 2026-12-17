@@ -582,8 +582,13 @@ public class FactionsPlayerListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onFactionDisband(FactionDisbandEvent event) {
-
-        // We wanna remove them from the logs
-        Records.getInstance().clearRecords(event.getFaction());
+        Faction faction = event.getFaction();
+        // Finish each active raid while both sides still exist, then discard the departing side's log.
+        synchronized (Factions.getInstance()) {
+            Faction target = faction.getRaiding();
+            if (target != null && target.getRaider() == faction) target.endRaidTimer();
+            faction.endRaidTimer();
+        }
+        Records.getInstance().clearRecords(faction);
     }
 }

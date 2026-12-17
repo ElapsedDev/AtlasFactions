@@ -4,55 +4,49 @@ import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.RaidSettings;
-import com.massivecraft.factions.structure.FactionPhase;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.structure.RaidTimer;
 
-import java.util.List;
-import java.util.Map;
-import java.util.concurrent.TimeUnit;
+import java.util.Optional;
 
 public class RaidTimerControl implements Runnable {
 
     @Override
     public void run() {
-
         RaidSettings settings = AtlasConfig.getInstance().getRaid();
-        Map<Integer, FactionPhase> phases = settings.getPhases();
-        List<String> endMessages = settings.getEndMessages();
-        int defaultPhase = settings.getDefaultPhase();
+        long now = System.currentTimeMillis();
 
-        for (Faction faction : Factions.getInstance().getAllFactions()) {
-
-            if (faction == null) continue;
-
-            if (faction.getRaider() == null) {
-                faction.endRaidTimer();
-                continue;
-            }
-
-            if (!faction.isRaidTimerActive() || faction.getRaidTimer() == 0) continue;
-
-            int minutes = (int) TimeUnit.MILLISECONDS.toMinutes(System.currentTimeMillis() - faction.getRaidTimer());
-
-            if (minutes >= defaultPhase) {
-                TL.message(faction, endMessages, new Refactor("<victim>", faction.getTag()));
-                TL.message(faction.getRaider(), endMessages, new Refactor("<victim>", faction.getTag()));
-
-                faction.endRaidTimer();
-                continue;
-            }
-
-            int timeLeft = (int) TimeUnit.MILLISECONDS.toMinutes(((long) (defaultPhase + 1) * 60 * 1000) - (System.currentTimeMillis() - faction.getRaidTimer()));
-            int phaseCache = 0;
-
-            for (Integer integer : phases.keySet()) {
-                if (timeLeft >= integer) {
-                    phaseCache = integer;
+        Factions factions = Factions.getInstance();
+        for (Faction defender : factions.getAllFactions()) {
+            if (defender == null || defender.isSystemFaction()) continue;
+            Faction attacker;
+            synchronized (factions) {
+                if (defender.isCurrentlyRaiding()) {
+                    Faction target = defender.getRaiding();
+                    if (target == null || !target.isRaidTimerActive() || !defender.getId().equals(target.getRaiderID())) {
+                        defender.setCurrentlyRaiding(false);
+                    }
                 }
+                if (!defender.isRaidTimerActive()) continue;
+
+                attacker = defender.getRaider();
+                if (attacker == null || attacker.isSystemFaction()) {
+                    defender.endRaidTimer();
+                    continue;
+                }
+
+                Optional<RaidTimer> timer = RaidTimer.at(settings, defender.getRaidTimer(), now);
+                if (timer.isPresent()) {
+                    defender.setPhase(timer.get().getPhaseKey());
+                    continue;
+                }
+                defender.endRaidTimer();
             }
 
-            faction.setPhase(phaseCache);
+            Refactor victim = new Refactor("<victim>", defender.getTag());
+            TL.message(defender, settings.getEndMessages(), victim);
+            TL.message(attacker, settings.getEndMessages(), victim);
         }
     }
 }

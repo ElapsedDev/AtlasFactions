@@ -28,6 +28,46 @@ stop after the first failure, and reject an otherwise successful run that contai
 Tests use temporary directories and synthetic data. They must not read or overwrite a developer's
 server data directory.
 
+## Storage and gameplay regression checks
+
+Run the storage regressions and the focused MockBukkit cases from the repository root.
+
+```sh
+./gradlew :storage:json:test --tests '*PersistTest' --tests '*VersionedJsonFileTest' \
+  --tests '*JSONFactionRecordsStoreTest' --tests '*JSONBoardStoreTest'
+./gradlew :core:mockTest --tests '*Competitive*' --tests '*RaidGameplayMockTest' \
+  --tests '*RewardsMockTest' --tests '*FactionsPluginMockLifecycleTest'
+./gradlew :core:test --tests '*SpawnerIntegrationSafetyTest'
+```
+
+| Test class | What it protects |
+| --- | --- |
+| `PersistTest`, `FactionsPluginMockLifecycleTest` | Detached validation, repeated autosaves, queued snapshots and intentional reloads |
+| `JSONFactionRecordsStoreTest` | Distinct role and rotation payloads, strict action validation and subsequent saves |
+| `VersionedJsonFileTest` | Valid live bytes on I/O failure, quarantine-only state and recovery from corruption |
+| `JSONBoardStoreTest` | Interrupted replacements, legacy first-save retries, invalid markers and conflicting owners after a downgrade |
+| `CompetitiveClaimsMockTest` | Shared raid limits, permanent land, competing overclaims, revoked access and region cleanup |
+| `RaidGameplayMockTest` | Concurrent starts, phase boundaries, refresh, configuration reload, two-sided history and legacy lore |
+| `CompetitiveScansMockTest`, `SpawnerIntegrationSafetyTest` | Missing worlds, failed stack and chunk reads, lease release, pending limits, retries and disbanding |
+| `CompetitiveRankingMockTest` | Stable ties, scoring calls, tag changes, reloads and single current-value announcements |
+| `RewardsMockTest` | Cancelled events, reward re-entry, stacked events, pricing and Bukkit command-map rejection versus executor failure |
+
+### Live gameplay checklist
+
+Use disposable worlds with the target plugins and scheduler. Repeat the cross-region cases on Folia.
+
+1. Have two officers start raid claims in separate regions at the same time. Check the combined
+   allowance, restart before expiry and confirm only temporary chunks disappear at the deadline.
+2. Cancel an unclaim and deny a build with the server's protection plugin. Check base membership
+   and mission progress. Complete a mission with the spawner provider and check for a single reward.
+3. Start raids against two bases at once with one attacker. Confirm one timer, refresh it
+   in its final phase, let it expire and compare both histories after restart.
+4. Test every shop command as console. Check delivered items, point balances and review logs for
+   missing commands, rejected first commands and failures partway through a purchase.
+5. Compare known block, item and stacked spawner counts with `/f top` and `/f ptop`. Take a test
+   world offline, verify the prior score and warning, restore the world and require a complete
+   update and verified placeholders before awarding prizes.
+
 ## Current automated coverage
 
 - Missing-file behavior and load/save round trips for factions, players, board claims, faction

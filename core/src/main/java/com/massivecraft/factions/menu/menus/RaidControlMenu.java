@@ -1,31 +1,34 @@
 package com.massivecraft.factions.menu.menus;
 
-import com.massivecraft.factions.message.Refactor;
-import com.massivecraft.factions.message.TL;
+import com.cryptomorin.xseries.XMaterial;
+import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.item.ItemIcons;
 import com.massivecraft.factions.item.ItemLibrary;
-import com.cryptomorin.xseries.XMaterial;
-import com.massivecraft.factions.util.*;
 import com.massivecraft.factions.menu.Menu;
 import com.massivecraft.factions.menu.MenuType;
+import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.structure.RaidTimer;
+import com.massivecraft.factions.util.Times;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.List;
+import java.util.Optional;
 
 public class RaidControlMenu extends Menu {
 
-    private Player player;
+    private final Player player;
 
     public RaidControlMenu(Player player) {
         super(player, "Raid Control", 6, MenuType.RAID_CONTROL);
 
         this.player = player;
-
+        init();
         menuUpdate(this::init);
     }
 
@@ -33,29 +36,44 @@ public class RaidControlMenu extends Menu {
 
         int counter = 0;
         RaidSettings settings = AtlasConfig.getInstance().getRaid();
-        List<String> endMessages = settings.getEndMessages();
-        int defaultPhase = settings.getDefaultPhase();
-
+        long now = System.currentTimeMillis();
+        clearExecutors();
+        getInventory().clear();
         for (Faction faction : Factions.getInstance().getAllFactions()) {
-
-            if (!faction.isCurrentlyRaiding()) continue;
+            if (counter >= getInventory().getSize()) break;
+            Optional<RaidTimer> timer;
+            Faction defender;
+            long startedAt;
+            synchronized (Factions.getInstance()) {
+                defender = faction.getRaiding();
+                timer = RaidTimer.forPair(settings, faction, defender, now);
+                if (!timer.isPresent()) continue;
+                startedAt = defender.getRaidTimer();
+            }
 
             ItemStack itemBuilder = ItemLibrary.getInstance().create(
                     ItemIcons.RAID_CONTROL,
-                            new Refactor("<raider>", faction.getTag()),
-                            new Refactor("<victim>", faction.getRaiding().getTag()),
-                            new Refactor("<time-left>", Times.getDurationBreakdown((defaultPhase * 60 * 1000) - (System.currentTimeMillis() - faction.getRaiding().getRaidTimer()))),
-                            new Refactor("<phase>", faction.getRaiding().getPhase().getName())
+                    new Refactor("<raider>", faction.getTag()),
+                    new Refactor("<victim>", defender.getTag()),
+                    new Refactor("<time-left>", Times.getDurationBreakdown(timer.get().getRemainingMillis())),
+                    new Refactor("<phase>", timer.get().getPhase().getName())
             );
 
             setItem(counter, itemBuilder, event -> {
+                if (!player.isOnline() || (!player.isOp() && !Permission.BYPASS.has(player)
+                        && !FPlayers.getInstance().getByPlayer(player).isAdminBypassing())) return;
+                RaidSettings current = AtlasConfig.getInstance().getRaid();
+                synchronized (Factions.getInstance()) {
+                    if (defender.getRaidTimer() != startedAt
+                            || !RaidTimer.forPair(current, faction, defender, System.currentTimeMillis()).isPresent()) return;
+                    defender.endRaidTimer();
+                }
 
-                TL.message(faction, endMessages, new Refactor("<victim>", faction.getTag()));
-                TL.message(faction.getRaiding(), endMessages, new Refactor("<victim>", faction.getTag()));
-
-                faction.getRaiding().endRaidTimer();
+                Refactor victim = new Refactor("<victim>", defender.getTag());
+                TL.message(faction, current.getEndMessages(), victim);
+                TL.message(defender, current.getEndMessages(), victim);
                 TL.COMMAND_RAIDCONTROL_DISABLED.send(player,
-                        new Refactor("<faction>", faction.getRaiding().getTag()),
+                        new Refactor("<faction>", defender.getTag()),
                         new Refactor("<raider>", faction.getTag()));
             });
 

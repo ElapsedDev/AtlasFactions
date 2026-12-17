@@ -18,6 +18,8 @@ import com.massivecraft.factions.config.ConfigurationTestFiles;
 import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.config.settings.FlySettings;
 import com.massivecraft.factions.config.settings.RaidSettings;
+import com.massivecraft.factions.databases.MiscData;
+import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.integration.economy.EconomyDisabled;
 import com.massivecraft.factions.item.ItemIcons;
 import com.massivecraft.factions.item.ItemLibrary;
@@ -28,6 +30,7 @@ import com.massivecraft.factions.spi.AsyncExecutor;
 import com.massivecraft.factions.util.ItemBuilder;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.spi.TaskScheduler;
+import com.massivecraft.factions.tasks.AutoSave;
 import org.bukkit.Material;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -47,6 +50,7 @@ import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -165,6 +169,49 @@ class FactionsPluginMockLifecycleTest {
                 () -> AsyncExecutor.runWorker("after-disable", () -> {
                 })
         );
+    }
+
+    @Test
+    void repeatedAutosavesKeepLiveSettingsRankingsAndHomeTimes() {
+        plugin = MockBukkit.load(FactionsPlugin.class);
+        UUID player = UUID.randomUUID();
+        double previousMax = Conf.powerPlayerMax;
+        String previousTag = ValueData.getPosition(1);
+        try {
+            Conf.powerPlayerMax = 80;
+            ValueData.setPosition(1, "Old");
+            MiscData.markHome(player, "mine", 100L);
+            Conf.save();
+            ValueData.save();
+            MiscData.save();
+
+            Conf.powerPlayerMax = 120;
+            ValueData.setPosition(1, "New");
+            MiscData.markHome(player, "mine", 200L);
+            AutoSave autoSave = new AutoSave();
+            for (int i = 0; i < 2; i++) {
+                autoSave.run();
+                // A synchronous write behind the autosave waits for all earlier jobs.
+                Factions.getInstance().save(true);
+                assertEquals(120, Conf.powerPlayerMax);
+                assertEquals("New", ValueData.getPosition(1));
+                assertEquals(200L, MiscData.getHomeDetectedAt(player, "mine"));
+            }
+
+            Conf.powerPlayerMax = 10;
+            ValueData.setPosition(1, null);
+            MiscData.removeHome(player, "mine");
+            Conf.load();
+            ValueData.load();
+            MiscData.load();
+            assertEquals(120, Conf.powerPlayerMax);
+            assertEquals("New", ValueData.getPosition(1));
+            assertEquals(200L, MiscData.getHomeDetectedAt(player, "mine"));
+        } finally {
+            Conf.powerPlayerMax = previousMax;
+            ValueData.setPosition(1, previousTag);
+            MiscData.removeHome(player, "mine");
+        }
     }
 
     @Test

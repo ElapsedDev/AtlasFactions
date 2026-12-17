@@ -24,11 +24,7 @@ public class ValueData {
     }
 
     public static synchronized void save(boolean sync) {
-        try {
-            FactionsPlugin.getInstance().getPersist().save(i, "value", sync);
-        } finally {
-            normalize();
-        }
+        FactionsPlugin.getInstance().getPersist().save(i, "value", sync);
     }
 
     public static FactionValue get(String factionId) {
@@ -61,11 +57,19 @@ public class ValueData {
         return new HashMap<>(values);
     }
 
-    public static String getPosition(int position) {
+    public static void invalidateMeasurements() {
+        for (FactionValue value : values.values()) value.setScanIncomplete(true);
+    }
+
+    public static synchronized void replacePositions(Map<Integer, String> current) {
+        positions = new ConcurrentHashMap<>(current);
+    }
+
+    public static synchronized String getPosition(int position) {
         return positions.get(position);
     }
 
-    public static void setPosition(int position, String factionTag) {
+    public static synchronized void setPosition(int position, String factionTag) {
         if (factionTag == null) {
             positions.remove(position);
         } else {
@@ -78,7 +82,10 @@ public class ValueData {
         positions = positions == null ? new ConcurrentHashMap<>() : new ConcurrentHashMap<>(positions);
 
         for (FactionValue value : values.values()) {
-            if (value != null) value.normalize();
+            if (value == null) continue;
+            value.normalize();
+            // The previous process may have stopped during a scan. Reverify before awarding a standing.
+            value.setScanIncomplete(true);
         }
     }
 

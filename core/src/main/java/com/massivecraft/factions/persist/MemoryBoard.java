@@ -69,7 +69,7 @@ public class MemoryBoard extends Board {
     }
 
     // Convert runtime map -> portable map
-    protected BoardState toStoreFormat() {
+    protected synchronized BoardState toStoreFormat() {
         Map<String, Map<String, String>> claims = new HashMap<>();
         Map<String, Map<String, RaidClaim>> storedRaidClaims = new HashMap<>();
 
@@ -98,7 +98,7 @@ public class MemoryBoard extends Board {
     }
 
     // Convert portable map -> runtime map
-    protected void fromStoreFormat(BoardState data) {
+    protected synchronized void fromStoreFormat(BoardState data) {
         MemoryBoardMap loadedClaims = new MemoryBoardMap();
         Map<FLocation, RaidClaim> loadedRaidClaims = new HashMap<>();
 
@@ -159,7 +159,7 @@ public class MemoryBoard extends Board {
     //----------------------------------------------//
     // Get and Set
     //----------------------------------------------//
-    public String getIdAt(FLocation flocation) {
+    public synchronized String getIdAt(FLocation flocation) {
         String factionId = flocationIds.get(flocation);
         return factionId == null ? "0" : factionId;
     }
@@ -168,16 +168,18 @@ public class MemoryBoard extends Board {
         return Factions.getInstance().getFactionById(getIdAt(flocation));
     }
 
-    public void setIdAt(String id, FLocation flocation) {
-        clearOwnershipAt(flocation);
-
+    public synchronized void setIdAt(String id, FLocation flocation) {
         if (id.equals("0")) {
             removeAt(flocation);
             return;
         }
 
-        RaidClaim raidClaim = raidClaims.get(flocation);
-        if (raidClaim != null && !id.equals(raidClaim.getFactionId())) raidClaims.remove(flocation);
+        String previous = getIdAt(flocation);
+        if (id.equals(previous)) {
+            clearOwnershipAt(flocation);
+        } else if (!"0".equals(previous)) {
+            removeAt(flocation);
+        }
 
         flocationIds.put(flocation, id);
     }
@@ -187,8 +189,11 @@ public class MemoryBoard extends Board {
     }
 
     @Override
-    public void removeAt(FLocation flocation) {
+    public synchronized void removeAt(FLocation flocation) {
         Faction faction = getFactionAt(flocation);
+        if (faction != null && faction.getBaseRegion() != null) {
+            faction.getBaseRegion().removeClaim(flocation);
+        }
         Iterator<FactionWarp> it = faction == null
                 ? Collections.<FactionWarp>emptyList().iterator()
                 : faction.getWarps().values().iterator();
@@ -204,7 +209,7 @@ public class MemoryBoard extends Board {
         flocationIds.remove(flocation);
     }
 
-    public Set<FLocation> getAllClaims(String factionId) {
+    public synchronized Set<FLocation> getAllClaims(String factionId) {
         return flocationIds.getOwnedLand(factionId);
     }
 
@@ -213,17 +218,17 @@ public class MemoryBoard extends Board {
     }
 
     @Override
-    public RaidClaim getRaidClaim(FLocation flocation) {
+    public synchronized RaidClaim getRaidClaim(FLocation flocation) {
         return raidClaims.get(flocation);
     }
 
     @Override
-    public boolean isRaidClaim(FLocation flocation) {
+    public synchronized boolean isRaidClaim(FLocation flocation) {
         return raidClaims.containsKey(flocation);
     }
 
     @Override
-    public void setRaidClaim(FLocation flocation, RaidClaim raidClaim) {
+    public synchronized void setRaidClaim(FLocation flocation, RaidClaim raidClaim) {
         Objects.requireNonNull(flocation, "flocation");
         Objects.requireNonNull(raidClaim, "raidClaim");
 
@@ -235,12 +240,12 @@ public class MemoryBoard extends Board {
     }
 
     @Override
-    public void removeRaidClaim(FLocation flocation) {
+    public synchronized void removeRaidClaim(FLocation flocation) {
         raidClaims.remove(flocation);
     }
 
     @Override
-    public Set<FLocation> getRaidClaims(String factionId) {
+    public synchronized Set<FLocation> getRaidClaims(String factionId) {
         Set<FLocation> locations = new HashSet<>();
 
         for (Map.Entry<FLocation, RaidClaim> entry : raidClaims.entrySet()) {
@@ -256,7 +261,7 @@ public class MemoryBoard extends Board {
     }
 
     @Override
-    public int removeExpiredRaidClaims(long currentTime) {
+    public synchronized int removeExpiredRaidClaims(long currentTime) {
         List<FLocation> expired = new ArrayList<>();
 
         for (Map.Entry<FLocation, RaidClaim> entry : raidClaims.entrySet()) {
@@ -284,7 +289,7 @@ public class MemoryBoard extends Board {
         }
     }
 
-    public void unclaimAll(String factionId) {
+    public synchronized void unclaimAll(String factionId) {
         Faction faction = Factions.getInstance().getFactionById(factionId);
         if (faction != null && faction.isNormal()) {
             faction.clearAllClaimOwnership();
@@ -293,7 +298,7 @@ public class MemoryBoard extends Board {
         clean(factionId);
     }
 
-    public void unclaimAllInWorld(String factionId, World world) {
+    public synchronized void unclaimAllInWorld(String factionId, World world) {
         for (FLocation loc : getAllClaims(factionId)) {
             if (loc.getWorldName().equals(world.getName())) {
                 removeAt(loc);
@@ -301,7 +306,9 @@ public class MemoryBoard extends Board {
         }
     }
 
-    public void clean(String factionId) {
+    public synchronized void clean(String factionId) {
+        Faction faction = Factions.getInstance().getFactionById(factionId);
+        if (faction != null && faction.isNormal()) faction.clearBaseRegion();
         flocationIds.removeFaction(factionId);
         raidClaims.entrySet().removeIf(entry -> entry.getValue().getFactionId().equals(factionId));
     }
@@ -368,7 +375,7 @@ public class MemoryBoard extends Board {
     // Cleaner. Remove orphaned foreign keys
     //----------------------------------------------//
 
-    public void clean() {
+    public synchronized void clean() {
         List<FLocation> orphanedClaims = new ArrayList<>();
 
         for (Map.Entry<FLocation, String> entry : flocationIds.entrySet()) {
@@ -389,7 +396,7 @@ public class MemoryBoard extends Board {
     // Coord count
     //----------------------------------------------//
 
-    public int getFactionCoordCount(String factionId) {
+    public synchronized int getFactionCoordCount(String factionId) {
         return flocationIds.getOwnedLandCount(factionId);
     }
 
@@ -397,7 +404,7 @@ public class MemoryBoard extends Board {
         return getFactionCoordCount(faction.getId());
     }
 
-    public int getFactionCoordCountInWorld(Faction faction, String worldName) {
+    public synchronized int getFactionCoordCountInWorld(Faction faction, String worldName) {
         return flocationIds.getOwnedLandCount(faction.getId(), worldName);
     }
 

@@ -7,6 +7,9 @@ import org.bukkit.inventory.ItemStack;
 
 public class FactionRaidAction implements FactionActionRecord {
 
+    // The legacy amount field holds a nonnegative opening valuation. Preserve its numeric shape.
+    public static final transient double UNAVAILABLE = -1.0D;
+
     private final String raider, raidee;
     private final double amount;
     private final long date;
@@ -18,14 +21,19 @@ public class FactionRaidAction implements FactionActionRecord {
         this.date = System.currentTimeMillis();
     }
 
+    public double getOpeningValue() {
+        return amount;
+    }
+
     @Override
     public ItemStack getItemLog() {
-
+        String value = amount == UNAVAILABLE ? "Unavailable" : Double.toString(amount);
         return FactionAction.RAID.createLog(
                         new Refactor("<raider>", raider),
                         new Refactor("<raidee>", raidee),
                         new Refactor("<date>", Times.getDurationBreakdown(System.currentTimeMillis() - this.date)),
-                        new Refactor("<amount>", amount)
+                        new Refactor("<amount>", value),
+                        new Refactor("<opening-value>", amount == UNAVAILABLE ? value : "$" + value)
         );
     }
 

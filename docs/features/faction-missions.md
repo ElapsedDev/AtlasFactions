@@ -9,3 +9,7 @@ Open `/f mission` and choose a team objective. Members contribute to the faction
 | Experience | Earning XP while the corresponding mission is active. |
 
 The panel requires the MISSION_CONTROL faction action. In `menus.yml`, `mission-settings` supplies the mission entries, quantities, and rewards. Reward commands can use `<faction>` and `<player>`. For a points reward, a console command such as `f points give <faction> 10` credits the completing faction.
+
+Cancelled breaks, placements, fishing, damage and pearl teleports earn no progress. A placement denied by the build check also earns nothing. Only positive experience counts. Accepted contributions stop at the target, even when one event awards more XP than the mission needs.
+
+Normal events and the spawner integration use the same completion check. Atlas clears the active mission before running its commands so a reward-triggered event cannot complete that mission again. If the console reports a rejected or uncertain reward, check the receiving plugin's records before issuing a manual replacement.

@@ -1,14 +1,11 @@
 package com.massivecraft.factions.listeners;
 
-import com.massivecraft.factions.Faction;
-import com.massivecraft.factions.compatibility.Compatibility;
-import com.massivecraft.factions.objects.ChunkCoordinates;
-import com.massivecraft.factions.elapsed.objects.RegionSelection;
-import com.massivecraft.factions.event.LandUnclaimAllEvent;
-import com.massivecraft.factions.event.LandUnclaimEvent;
 import com.cryptomorin.xseries.XMaterial;
+import com.massivecraft.factions.compatibility.Compatibility;
+import com.massivecraft.factions.elapsed.objects.RegionSelection;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.objects.ChunkCoordinates;
 import org.bukkit.Chunk;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -46,24 +43,6 @@ public class FactionRegionListener implements Listener {
 
     static int getSelectionCount() {
         return CACHED_REGIONS.size();
-    }
-
-    @EventHandler
-    public void onUnClaim(LandUnclaimAllEvent event) {
-
-        Faction faction = event.getFaction();
-
-        faction.clearBaseRegion();
-    }
-
-    @EventHandler
-    public void onUnClaim(LandUnclaimEvent event) {
-
-        Faction faction = event.getFaction();
-
-        if (faction.isInsideBaseRegion(event.getLocation())) {
-            faction.getBaseRegion().removeClaim(event.getLocation());
-        }
     }
 
     @EventHandler

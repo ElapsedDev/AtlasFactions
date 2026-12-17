@@ -1,0 +1,325 @@
+package com.massivecraft.factions.integration.spawners;
+
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.config.ConfigurationTestFiles;
+import com.massivecraft.factions.menu.menus.FactionShop;
+import com.massivecraft.factions.modules.missions.Mission;
+import com.massivecraft.factions.modules.missions.MissionType;
+import com.massivecraft.factions.modules.missions.listeners.MissionBukkitListener;
+import org.bukkit.Material;
+import org.bukkit.block.Block;
+import org.bukkit.command.CommandSender;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
+import org.bukkit.event.entity.EntityDamageByEntityEvent;
+import org.bukkit.event.entity.EntityDamageEvent;
+import org.bukkit.event.player.PlayerExpChangeEvent;
+import org.bukkit.event.player.PlayerFishEvent;
+import org.bukkit.event.player.PlayerTeleportEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ItemStack;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.MockBukkit;
+import org.mockbukkit.mockbukkit.ServerMock;
+import org.mockbukkit.mockbukkit.entity.FishHookMock;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class RewardsMockTest {
+
+    private final MissionBukkitListener listener = new MissionBukkitListener();
+    private ServerMock server;
+    private FactionsPlugin plugin;
+    private Faction faction;
+    private PlayerMock player;
+    private boolean rejectNextDispatch;
+
+    @BeforeEach
+    void setUp() {
+        server = MockBukkit.mock(new ServerMock() {
+            @Override
+            public boolean dispatchCommand(CommandSender sender, String command) {
+                if (rejectNextDispatch) {
+                    rejectNextDispatch = false;
+                    return false;
+                }
+                // ServerMock forwards Command.execute's boolean. Real servers use SimpleCommandMap.
+                return getCommandMap().dispatch(sender, command);
+            }
+        });
+        plugin = MockBukkit.load(FactionsPlugin.class);
+        player = server.addPlayer("River");
+        faction = Factions.getInstance().createFaction();
+        faction.setTag("Sky");
+        FPlayers.getInstance().getByPlayer(player).setFaction(faction, false);
+        faction.addPoints(20);
+    }
+
+    @AfterEach
+    void tearDown() {
+        MockBukkit.unmock();
+    }
+
+    @Test
+    void cancelledAndDeniedActionsDoNotCount() {
+        Block block = player.getWorld().getBlockAt(1, 65, 1);
+        block.setType(Material.STONE);
+        Mission breaking = start(MissionType.BLOCK_BREAK);
+        BlockBreakEvent breakingEvent = new BlockBreakEvent(block, player);
+        breakingEvent.setCancelled(true);
+        listener.onBlockBreak(breakingEvent);
+        assertEquals(0, breaking.getCurrentStatus());
+        breakingEvent.setCancelled(false);
+        listener.onBlockBreak(breakingEvent);
+        assertEquals(1, breaking.getCurrentStatus());
+
+        Mission placing = start(MissionType.BLOCK_PLACE);
+        BlockPlaceEvent placement = new BlockPlaceEvent(block, block.getState(), block,
+                new ItemStack(Material.STONE), player, true, EquipmentSlot.HAND);
+        placement.setCancelled(true);
+        listener.onBlockPlacement(placement);
+        placement.setCancelled(false);
+        placement.setBuild(false);
+        listener.onBlockPlacement(placement);
+        assertEquals(0, placing.getCurrentStatus());
+        placement.setBuild(true);
+        listener.onBlockPlacement(placement);
+        assertEquals(1, placing.getCurrentStatus());
+
+        Mission pearl = start(MissionType.PEARL_USE);
+        PlayerTeleportEvent teleport = new PlayerTeleportEvent(player, player.getLocation(), player.getLocation(),
+                PlayerTeleportEvent.TeleportCause.ENDER_PEARL);
+        teleport.setCancelled(true);
+        listener.onTeleport(teleport);
+        assertEquals(0, pearl.getCurrentStatus());
+        teleport.setCancelled(false);
+        listener.onTeleport(teleport);
+        assertEquals(1, pearl.getCurrentStatus());
+    }
+
+    @Test
+    void cancelledFishingAndDamageAndNonPositiveExperienceCannotAdvanceMissions() {
+        PlayerMock target = server.addPlayer("Target");
+        Mission fishing = start(MissionType.FISH);
+        PlayerFishEvent fish = new PlayerFishEvent(player, target, new FishHookMock(server, UUID.randomUUID()),
+                PlayerFishEvent.State.CAUGHT_ENTITY);
+        fish.setCancelled(true);
+        listener.onFishEvent(fish);
+        assertEquals(0, fishing.getCurrentStatus());
+        fish.setCancelled(false);
+        listener.onFishEvent(fish);
+        assertEquals(1, fishing.getCurrentStatus());
+
+        Mission damage = start(MissionType.DAMAGE_DEALT);
+        EntityDamageByEntityEvent hit = new EntityDamageByEntityEvent(player, target,
+                EntityDamageEvent.DamageCause.ENTITY_ATTACK, 3D);
+        hit.setCancelled(true);
+        listener.onDamageDealt(hit);
+        assertEquals(0, damage.getCurrentStatus());
+        hit.setCancelled(false);
+        listener.onDamageDealt(hit);
+        assertEquals(3, damage.getCurrentStatus());
+
+        Mission xp = start(MissionType.EXP_GAINED);
+        listener.onExpGain(new PlayerExpChangeEvent(player, -1));
+        listener.onExpGain(new PlayerExpChangeEvent(player, 0));
+        BukkitSpawnerEventHandler spawners = new BukkitSpawnerEventHandler();
+        spawners.onStackedEntityDeath(player, player, 1, 0);
+        spawners.onStackedEntityDeath(player, player, 1, -1);
+        assertEquals(0, xp.getCurrentStatus());
+    }
+
+    @Test
+    void stackedAndNormalEventsCompleteOnceEvenWhenTheRewardTriggersAnotherEvent() {
+        Mission mission = start(MissionType.EXP_GAINED);
+        AtomicInteger deliveries = new AtomicInteger();
+        plugin.getCommand("factions").setExecutor((sender, command, label, args) -> {
+            deliveries.incrementAndGet();
+            assertNull(faction.getMissionStatus());
+            listener.onExpGain(new PlayerExpChangeEvent(player, 10));
+            return true;
+        });
+
+        listener.onExpGain(new PlayerExpChangeEvent(player, 1));
+        new BukkitSpawnerEventHandler().onStackedEntityDeath(player, player, 1, 10);
+        listener.onExpGain(new PlayerExpChangeEvent(player, 10));
+        assertEquals(10, mission.getCurrentStatus());
+        assertEquals(1, deliveries.get());
+        assertNull(faction.getMissionType());
+    }
+
+    @Test
+    void placeholderInvalidCostAndUnavailableCommandsNeverDebit() {
+        assertFalse(new FactionShop(player).execute(16, null));
+        configure("your command here!<player> is the placeholder for the player");
+        assertFalse(new FactionShop(player).execute(16, null));
+        configure("factions reward", "missingreward <player>");
+        AtomicInteger deliveries = new AtomicInteger();
+        plugin.getCommand("factions").setExecutor((sender, command, label, args) -> {
+            deliveries.incrementAndGet();
+            return true;
+        });
+        assertTrue(new FactionShop(player).execute(16, null));
+        assertEquals(0, deliveries.get());
+        ConfigurationTestFiles.set(plugin, "menus.yml", "shop-settings.items.3.cost", -5);
+        AtlasConfig.getInstance().reload();
+        assertFalse(new FactionShop(player).execute(16, null));
+        assertEquals(20, faction.getPoints());
+    }
+
+    @Test
+    void currentOfferDisplaysAndDebitsExactCostAndOldMenuCannotSpend() {
+        configure("factions reward <player>");
+        FactionShop old = new FactionShop(player);
+        ConfigurationTestFiles.set(plugin, "menus.yml", "shop-settings.items.3.cost", 13);
+        AtlasConfig.getInstance().reload();
+        old.execute(16, null);
+        assertEquals(20, faction.getPoints());
+        AtomicInteger deliveries = new AtomicInteger();
+        plugin.getCommand("factions").setExecutor((sender, command, label, args) -> {
+            assertEquals("River", args[1]);
+            deliveries.incrementAndGet();
+            return true;
+        });
+        FactionShop shop = new FactionShop(player);
+        assertTrue(shop.getInventory().getItem(16).getItemMeta().getLore().toString().contains("13 Points"));
+        shop.execute(16, null);
+        shop.execute(16, null);
+        assertEquals(7, faction.getPoints());
+        assertEquals(1, deliveries.get());
+    }
+
+    @Test
+    void oldPriceLineUsesTheCurrentDebitWithoutChangingCustomLore() {
+        ConfigurationTestFiles.set(plugin, "menus.yml", "shop-settings.items.3.lore",
+                Arrays.asList("Keep this line", "&6&l* &ePrice: &f500 Points"));
+        configure("factions reward");
+        FactionShop shop = new FactionShop(player);
+        String lore = shop.getInventory().getItem(16).getItemMeta().getLore().toString();
+        assertTrue(lore.contains("Keep this line"));
+        assertTrue(lore.contains("2 Points"));
+        assertFalse(lore.contains("500 Points"));
+    }
+
+    @Test
+    void missingPriceOrCommandsCannotBeFilledFromAnotherOffer() {
+        configure("factions reward");
+        ConfigurationTestFiles.set(plugin, "menus.yml", "shop-settings.items.3.cost", null);
+        AtlasConfig.getInstance().reload();
+        assertFalse(new FactionShop(player).execute(16, null));
+        ConfigurationTestFiles.set(plugin, "menus.yml", "shop-settings.items.1.commands", null);
+        AtlasConfig.getInstance().reload();
+        assertFalse(new FactionShop(player).execute(10, null));
+        assertEquals(20, faction.getPoints());
+    }
+
+    @Test
+    void invalidCostsAndMixedCommandListsDisableAnOffer() {
+        configure("factions reward");
+        for (Object cost : Arrays.asList("free", 1.25, 2147483648L)) {
+            ConfigurationTestFiles.set(plugin, "menus.yml", "shop-settings.items.3.cost", cost);
+            AtlasConfig.getInstance().reload();
+            assertFalse(new FactionShop(player).execute(16, null));
+        }
+        ConfigurationTestFiles.set(plugin, "menus.yml", "shop-settings.items.3.cost", 2);
+        ConfigurationTestFiles.set(plugin, "menus.yml", "shop-settings.items.3.commands",
+                Arrays.asList("factions reward", Collections.singletonMap("invalid", 1)));
+        AtlasConfig.getInstance().reload();
+        assertFalse(new FactionShop(player).execute(16, null));
+        assertEquals(20, faction.getPoints());
+    }
+
+    @Test
+    void commandMapRejectionBeforeExecutionRefundsButAnExceptionRequiresReview() {
+        configure("factions reward", "factions unexpected");
+        AtomicInteger attempts = new AtomicInteger();
+        plugin.getCommand("factions").setExecutor((sender, command, label, args) -> {
+            attempts.incrementAndGet();
+            throw new IllegalStateException("provider failed after dispatch");
+        });
+        FactionShop shop = new FactionShop(player);
+        rejectNextDispatch = true;
+        shop.execute(16, null);
+        assertEquals(0, attempts.get());
+        assertEquals(20, faction.getPoints());
+        shop.execute(16, null);
+        assertEquals(1, attempts.get());
+        assertEquals(18, faction.getPoints());
+    }
+
+    @Test
+    void laterDispatchRejectionKeepsDebitAndStopsBeforeThirdCommand() {
+        configure("factions first", "factions missing", "factions third");
+        AtomicInteger attempts = new AtomicInteger();
+        plugin.getCommand("factions").setExecutor((sender, command, label, args) -> {
+            attempts.incrementAndGet();
+            rejectNextDispatch = true;
+            return true;
+        });
+        new FactionShop(player).execute(16, null);
+        assertFalse(rejectNextDispatch);
+        assertEquals(1, attempts.get());
+        assertEquals(18, faction.getPoints());
+    }
+
+    @Test
+    void registeredCommandReturningFalseIsStillDispatchedByBukkit() {
+        configure("factions reward", "factions second");
+        AtomicInteger attempts = new AtomicInteger();
+        plugin.getCommand("factions").setExecutor((sender, command, label, args) ->
+                attempts.incrementAndGet() != 1);
+        new FactionShop(player).execute(16, null);
+        assertEquals(2, attempts.get());
+        assertEquals(18, faction.getPoints());
+    }
+
+    @Test
+    void leavingTheFactionInvalidatesAnOpenShop() {
+        configure("factions reward");
+        FactionShop shop = new FactionShop(player);
+        FPlayers.getInstance().getByPlayer(player).setFaction(Factions.getInstance().createFaction(), false);
+        shop.execute(16, null);
+        assertEquals(20, faction.getPoints());
+    }
+
+    @Test
+    void partialDeliveryStopsWithoutPayingOrRefundingTwice() {
+        configure("factions reward", "factions fail", "factions unexpected");
+        AtomicInteger attempts = new AtomicInteger();
+        plugin.getCommand("factions").setExecutor((sender, command, label, args) -> {
+            if (attempts.incrementAndGet() == 2) throw new IllegalStateException("uncertain delivery");
+            return true;
+        });
+        new FactionShop(player).execute(16, null);
+        assertEquals(2, attempts.get());
+        assertEquals(18, faction.getPoints());
+    }
+
+    private Mission start(MissionType type) {
+        Mission mission = new Mission(type, 10, new ItemStack(Material.STONE),
+                Collections.singletonList("factions reward"), "test");
+        faction.setMissionType(type);
+        faction.setMissionStatus(mission);
+        return mission;
+    }
+
+    private void configure(String... commands) {
+        ConfigurationTestFiles.set(plugin, "menus.yml", "shop-settings.items.3.commands", Arrays.asList(commands));
+        AtlasConfig.getInstance().reload();
+    }
+}

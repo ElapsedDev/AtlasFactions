@@ -9,3 +9,5 @@ Mark the part of your own territory that counts as your base, then choose its sh
 | `/f lockshield`, `/f resetshield <faction>` | Staff controls for locking shield changes or clearing a faction's shield. |
 
 An active shield is checked for explosions in the base region. Owners can set the delay before a shield change takes effect with `shield-settings.pending-time` in `menus.yml`.
+
+Unclaiming a chunk, losing it to an overclaim or letting its raid claim expire removes it from the previous owner's base region. Cancelling an unclaim leaves the region intact. The new owner must select the chunk for their own base. Faction Top scans check current board ownership even when an older saved region contains extra chunks.

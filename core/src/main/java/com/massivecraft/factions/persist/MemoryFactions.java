@@ -2,8 +2,9 @@ package com.massivecraft.factions.persist;
 
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
-import com.massivecraft.factions.persist.store.factions.FactionsStore;
+import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.persist.store.factions.FactionsStore;
 import org.bukkit.ChatColor;
 
 import java.util.ArrayList;
@@ -183,9 +184,11 @@ public class MemoryFactions extends Factions {
     }
 
     @Override
-    public void removeFaction(String id) {
+    public synchronized void removeFaction(String id) {
         Faction removed = factions.remove(id);
-        if (removed != null) factionIdsByTag.remove(normalizeTag(removed.getTag()), id);
+        if (removed == null) return;
+        factionIdsByTag.remove(normalizeTag(removed.getTag()), id);
+        ValueData.remove(id);
     }
 
     @Override

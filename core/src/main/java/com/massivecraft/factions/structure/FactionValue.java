@@ -2,6 +2,7 @@ package com.massivecraft.factions.structure;
 
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.elapsed.objects.ItemValue;
 import com.massivecraft.factions.objects.BlockCoordinates;
 import lombok.Getter;
 import lombok.Setter;
@@ -15,11 +16,8 @@ import java.util.Map;
 @Getter @Setter
 public class FactionValue implements Comparable<FactionValue> {
 
-    // TODO
-    // Add a way to calculate the percentage from the last 24 hour check up.
-    // Save the data in a database in-case the server has daily restarts less than 24 hours...
-
     private long lastCheckTimeStamp, lastCheckValue;
+    private transient volatile boolean scanIncomplete;
 
     private transient volatile long total, spawnerTotal, itemTotal, blockTotal = 0;
 
@@ -40,6 +38,10 @@ public class FactionValue implements Comparable<FactionValue> {
 
         this.tag = faction.getTag();
         this.id = faction.getId();
+    }
+
+    public boolean isVerified() {
+        return lastCheckTimeStamp > 0 && !scanIncomplete;
     }
 
     public synchronized void normalize() {
@@ -129,16 +131,11 @@ public class FactionValue implements Comparable<FactionValue> {
     }
 
     public synchronized long getDifferenceValue() {
-        return spawnerTotal - lastCheckValue;
+        return isVerified() ? total - lastCheckValue : 0L;
     }
 
     public synchronized double getDifferencePercent() {
-
-        double a = spawnerTotal - lastCheckValue;
-        double b = (spawnerTotal + lastCheckValue) / 2;
-        double c = (a / b) * 100;
-
-        return c;
+        return lastCheckValue > 0 ? getDifferenceValue() * 100.0D / lastCheckValue : 0.0D;
     }
 
     /**
@@ -195,12 +192,17 @@ public class FactionValue implements Comparable<FactionValue> {
         long value = 0;
 
         for (Map.Entry<String, Integer> data : itemValue.entrySet()) {
-            double count = AtlasConfig.getInstance().getFactionTop().getItemValues().get(data.getKey()).getPrice() * data.getValue();
+            ItemValue item = AtlasConfig.getInstance().getFactionTop().getItemValues().get(data.getKey());
+            if (item == null) continue;
+            double count = item.getPrice() * data.getValue();
             value += count;
         }
 
         for (Map.Entry<String, Integer> data : blockValue.entrySet()) {
-            double count = AtlasConfig.getInstance().getFactionTop().getBlockValues().get(Material.valueOf(data.getKey())) * data.getValue();
+            Material material = Material.getMaterial(data.getKey());
+            if (material == null) continue;
+            double count = AtlasConfig.getInstance().getFactionTop().getBlockValues()
+                    .getOrDefault(material, 0D) * data.getValue();
             value += count;
         }
 
@@ -228,7 +230,9 @@ public class FactionValue implements Comparable<FactionValue> {
 
         for (Map.Entry<String, Integer> data : itemValue.entrySet()) {
 
-            double count = AtlasConfig.getInstance().getFactionTop().getItemValues().get(data.getKey()).getPrice() * data.getValue();
+            ItemValue item = AtlasConfig.getInstance().getFactionTop().getItemValues().get(data.getKey());
+            if (item == null) continue;
+            double count = item.getPrice() * data.getValue();
 
             value += count;
             itemTotal += count;
@@ -236,7 +240,10 @@ public class FactionValue implements Comparable<FactionValue> {
 
         for (Map.Entry<String, Integer> data : blockValue.entrySet()) {
 
-            double count = AtlasConfig.getInstance().getFactionTop().getBlockValues().get(Material.valueOf(data.getKey())) * data.getValue();
+            Material material = Material.getMaterial(data.getKey());
+            if (material == null) continue;
+            double count = AtlasConfig.getInstance().getFactionTop().getBlockValues()
+                    .getOrDefault(material, 0D) * data.getValue();
 
             value += count;
             blockTotal += count;
@@ -287,7 +294,8 @@ public class FactionValue implements Comparable<FactionValue> {
     }
 
     @Override
-    public int compareTo(FactionValue o) {
-        return (int) (this.calculate() - o.calculate());
+    public int compareTo(FactionValue other) {
+        int comparison = Long.compare(calculate(), other.calculate());
+        return comparison != 0 ? comparison : id.compareTo(other.id);
     }
 }

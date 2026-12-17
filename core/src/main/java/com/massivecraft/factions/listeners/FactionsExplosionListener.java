@@ -14,6 +14,7 @@ import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.structure.FactionPhase;
+import com.massivecraft.factions.structure.RaidTimer;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
@@ -61,13 +62,11 @@ public class FactionsExplosionListener implements Listener {
         event.setCancelled(true);
     }
 
-    @EventHandler
+    @EventHandler(ignoreCancelled = true)
     public void onRaidTimerExplode(EntityExplodeEvent event) {
 
         Entity entity = event.getEntity();
-        String sourceFactionId = entity instanceof TNTPrimed
-                ? tntOrigins.remove(entity.getUniqueId())
-                : null;
+        if (event.isCancelled()) return;
         AtlasConfig config = AtlasConfig.getInstance();
         FactionSettings factionSettings = config.getFaction();
 
@@ -85,6 +84,7 @@ public class FactionsExplosionListener implements Listener {
             return;
         }
 
+        String sourceFactionId = tntOrigins.get(entity.getUniqueId());
         Faction raidee = Board.getInstance().getFactionAt(explosionLocation);
         Faction raider = sourceFactionId == null
                 ? raidee
@@ -103,30 +103,49 @@ public class FactionsExplosionListener implements Listener {
             return;
         }
 
-        if (raidee.isRaidTimerActive()
-                && insideBaseRegion
-                && !raider.getId().equals(raidee.getRaiderID())) {
-            event.setCancelled(true);
-            return;
-        }
-
-        if (raidee.isRaidTimerActive() || raider.isCurrentlyRaiding()) {
-            raidee.resetRaidTimerStart();
-            return;
-        }
-
-        if (raidee.isSystemFaction() || raider.isSystemFaction() || !insideBaseRegion) return;
+        if (!insideBaseRegion) return;
 
         RaidSettings raidSettings = config.getRaid();
+        if (raidee.isRaidTimerActive()) {
+            if (!RaidTimer.forPair(raidSettings, raider, raidee, System.currentTimeMillis()).isPresent()) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+        if (raidee.isSystemFaction() || raider.isSystemFaction() || raider.isCurrentlyRaiding()) return;
+        if (raidSettings.getDefaultPhase() <= 0) return;
 
         if (System.currentTimeMillis() - raidee.getPreviousRaid() <= raidSettings.getCooldown()) {
             event.setCancelled(true);
-            return;
         }
+    }
 
-        raidee.startRaidTimer(raider);
+    // Other protection listeners can still deny an explosion after the raid checks.
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onRaidTimerHit(EntityExplodeEvent event) {
+        if (!(event.getEntity() instanceof TNTPrimed)) return;
+        String origin = tntOrigins.remove(event.getEntity().getUniqueId());
+        if (origin == null || event.isCancelled()) return;
+        FLocation location = toFactionLocation(event.getLocation());
+        if (location == null) return;
+        Faction raidee = Board.getInstance().getFactionAt(location);
+        Faction raider = Factions.getInstance().getFactionById(origin);
+        if (raidee.isSystemFaction() || raider.isSystemFaction() || raider == raidee
+                || !raidee.isInsideBaseRegion(location)) return;
 
+        RaidSettings raidSettings = AtlasConfig.getInstance().getRaid();
+        synchronized (Factions.getInstance()) {
+            if (raidee.isRaidTimerActive()) {
+                if (RaidTimer.forPair(raidSettings, raider, raidee, System.currentTimeMillis()).isPresent()) {
+                    raidee.resetRaidTimerStart();
+                }
+                return;
+            }
+        }
         int defaultPhase = raidSettings.getDefaultPhase();
+        if (defaultPhase <= 0 || raider.isCurrentlyRaiding()) return;
+        raidee.startRaidTimer(raider);
+        if (raider.getRaiding() != raidee) return;
         FactionPhase configuredPhase = raidSettings.getPhases().get(defaultPhase);
         String phaseName = configuredPhase == null ? Integer.toString(defaultPhase) : configuredPhase.getName();
         Refactor faction = new Refactor("<faction>", raider.getTag());

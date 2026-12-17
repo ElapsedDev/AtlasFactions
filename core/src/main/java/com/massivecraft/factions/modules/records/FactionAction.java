@@ -14,7 +14,7 @@ public enum FactionAction {
     CLAIM(FactionClaimAction.class),
     PERMISSION(FactionPermissionAction.class),
     CHEST(FactionChestAction.class),
-    ROLE(FactionRotationAction.class),
+    ROLE(FactionRoleAction.class),
     SPAWNER(FactionSpawnerAction.class),
     TNT(FactionTNTAction.class),
     DRAIN(FactionDrainAction.class),

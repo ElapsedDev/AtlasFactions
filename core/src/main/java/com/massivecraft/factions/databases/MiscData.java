@@ -7,13 +7,12 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 public class MiscData {
 
     private static final transient MiscData i = new MiscData();
 
-    private static ConcurrentMap<UUID, Map<String, Long>> TEMP_HOMES = new ConcurrentHashMap<>();
+    private static ConcurrentHashMap<UUID, Map<String, Long>> TEMP_HOMES = new ConcurrentHashMap<>();
     private static Set<FactionTagReserve> factions = ConcurrentHashMap.newKeySet();
 
     public static synchronized Long getHomeDetectedAt(UUID playerId, String homeName) {
@@ -50,15 +49,11 @@ public class MiscData {
     }
 
     public static synchronized void save(boolean sync) {
-        try {
-            FactionsPlugin.getInstance().getPersist().save(i, "misc", sync);
-        } finally {
-            normalize();
-        }
+        FactionsPlugin.getInstance().getPersist().save(i, "misc", sync);
     }
 
     private static void normalize() {
-        ConcurrentMap<UUID, Map<String, Long>> homes = new ConcurrentHashMap<>();
+        ConcurrentHashMap<UUID, Map<String, Long>> homes = new ConcurrentHashMap<>();
 
         if (TEMP_HOMES != null) {
             for (Map.Entry<UUID, Map<String, Long>> entry : TEMP_HOMES.entrySet()) {

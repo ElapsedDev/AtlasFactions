@@ -137,9 +137,9 @@ factiontop-settings:
     tooltip:
       - "&a&l&nF Top Summary for&r <faction>"
       - ""
-      - "&fTotal 24 hour change $&a<value-overview>"
+      - "&fChange since last scan $&a<value-overview>"
       - ""
-      - "&fSpawner Value: &6$<value>"
+      - "&fCurrent Value: &6$<value>"
       - "&fPotential Value: &6$<potential-value>"
       - ""
       - "&a&l&nPlaced Spawner Values"

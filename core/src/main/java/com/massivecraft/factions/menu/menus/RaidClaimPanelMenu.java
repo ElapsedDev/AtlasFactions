@@ -1,18 +1,26 @@
 package com.massivecraft.factions.menu.menus;
 
-import com.massivecraft.factions.*;
 import com.cryptomorin.xseries.XMaterial;
+import com.massivecraft.factions.Board;
+import com.massivecraft.factions.FLocation;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.MenuSettings;
 import com.massivecraft.factions.item.ItemIcons;
 import com.massivecraft.factions.item.ItemLibrary;
-import com.massivecraft.factions.structure.RaidClaim;
 import com.massivecraft.factions.menu.Menu;
 import com.massivecraft.factions.menu.MenuType;
-import com.massivecraft.factions.modules.upgrades.UpgradeType;
 import com.massivecraft.factions.message.Refactor;
-import com.massivecraft.factions.util.SpiralTask;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.modules.permissions.Access;
+import com.massivecraft.factions.modules.permissions.PermissableAction;
+import com.massivecraft.factions.modules.upgrades.UpgradeType;
+import com.massivecraft.factions.structure.ClaimAttempt;
+import com.massivecraft.factions.structure.RaidClaim;
+import com.massivecraft.factions.util.SpiralTask;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
@@ -23,15 +31,9 @@ import java.util.concurrent.TimeUnit;
  */
 public class RaidClaimPanelMenu extends Menu {
 
-    private Player player;
-    private FPlayer fPlayer;
-    private Faction faction;
-
-    private int raidClaimAmount = 0;
-    private int radius;
-    private int cost;
-
-    private transient FLocation coordinates;
+    private final Player player;
+    private final FPlayer fPlayer;
+    private final Faction faction;
 
     public RaidClaimPanelMenu(Player player) {
         super(
@@ -43,12 +45,6 @@ public class RaidClaimPanelMenu extends Menu {
         this.player = player;
         this.fPlayer = FPlayers.getInstance().getByPlayer(player);
         this.faction = this.fPlayer.getFaction();
-        this.radius = AtlasConfig.getInstance().getMenu().getRaidClaimRadius();
-        this.cost = AtlasConfig.getInstance().getMenu().getRaidClaimCost();
-        this.faction = fPlayer.getFaction();
-
-        this.coordinates = new FLocation(this.player);
-        this.raidClaimAmount = Board.getInstance().getRaidClaims(this.faction).size();
 
         fillEmpty(XMaterial.GRAY_STAINED_GLASS_PANE.parseItem());
 
@@ -57,67 +53,52 @@ public class RaidClaimPanelMenu extends Menu {
     }
 
     public void init() {
+        clearExecutors();
         MenuSettings settings = AtlasConfig.getInstance().getMenu();
-        this.radius = settings.getRaidClaimRadius();
-        this.cost = settings.getRaidClaimCost();
+        FLocation coordinates = new FLocation(player);
+        int amount = Board.getInstance().getRaidClaims(faction).size();
+        int radius = settings.getRaidClaimRadius();
+        long seconds = Math.max(1L, settings.getRaidClaimDurationSeconds());
+        Refactor[] placeholders = {
+                new Refactor("<cost>", 0),
+                new Refactor("<remaining>", Math.max(0, limit() - amount)),
+                new Refactor("<seconds>", seconds),
+                new Refactor("<radius>", radius),
+                new Refactor("<x>", coordinates.getX()),
+                new Refactor("<z>", coordinates.getZ()),
+                new Refactor("<world>", coordinates.getWorldName())
+        };
 
-        ItemStack information = ItemLibrary.getInstance().create(
-                ItemIcons.RAID_INFORMATION,
-                        new Refactor("<cost>", this.cost),
-                        new Refactor("<radius>", this.radius),
-                        new Refactor("<x>", this.coordinates.getX()),
-                        new Refactor("<z>", this.coordinates.getZ()),
-                        new Refactor("<world>", this.coordinates.getWorldName())
-        );
-
-        setItem(settings.getRaidClaimInformationSlot(), information, event -> {
-        });
-
-        ItemStack raidClaim = ItemLibrary.getInstance().create(
-                ItemIcons.RAID_CLAIM,
-                        new Refactor("<cost>", this.cost),
-                        new Refactor("<radius>", this.radius),
-                        new Refactor("<x>", this.coordinates.getX()),
-                        new Refactor("<z>", this.coordinates.getZ()),
-                        new Refactor("<world>", this.coordinates.getWorldName())
-        );
-
-        setItem(settings.getRaidClaimPurchaseSlot(), raidClaim, event -> {
-
-            if (raidClaimAmount >= faction.getUpgrade(UpgradeType.RAID_CLAIMS).getExpansion()) {
-                TL.COMMAND_RAID_CLAIM_LIMIT.send(fPlayer);
+        ItemLibrary items = ItemLibrary.getInstance();
+        setItem(settings.getRaidClaimInformationSlot(), items.create(ItemIcons.RAID_INFORMATION, placeholders));
+        setItem(settings.getRaidClaimPurchaseSlot(), items.create(ItemIcons.RAID_CLAIM, placeholders), event -> {
+            if (!canContinue() || settings != AtlasConfig.getInstance().getMenu()
+                    || !coordinates.equals(new FLocation(player))) return;
+            if (atLimit()) {
+                TL.COMMAND_RAID_CLAIM_LIMIT.send(fPlayer, new Refactor("<max>", limit()));
                 return;
             }
 
             long createdAt = System.currentTimeMillis();
-            long duration = TimeUnit.SECONDS.toMillis(Math.max(
-                    1L,
-                    settings.getRaidClaimDurationSeconds()
-            ));
-            long expiresAt = createdAt + duration;
+            long duration = TimeUnit.SECONDS.toMillis(seconds);
+            long expiresAt = createdAt + Math.min(duration, Long.MAX_VALUE - createdAt);
 
-            new SpiralTask(new FLocation(player), radius) {
+            new SpiralTask(coordinates, radius) {
 
-                int amountClaimed = 0;
+                private int amountClaimed;
 
                 @Override
                 public boolean work() {
-                    boolean success = fPlayer.attemptClaim(faction, new FLocation(this.currentLocation()), true, true);
+                    if (!canContinue() || settings != AtlasConfig.getInstance().getMenu()
+                            || System.currentTimeMillis() >= expiresAt) return false;
 
-                    if (success) {
-                        FLocation claimedLocation = this.currentFLocation();
-                        Board.getInstance().setRaidClaim(
-                                claimedLocation,
-                                new RaidClaim(fPlayer.getFactionId(), createdAt, expiresAt)
-                        );
-                        amountClaimed++;
-                        raidClaimAmount++;
-                        return true;
-                    } else {
-
-                        this.stop();
-                        return false;
-                    }
+                    if (atLimit()) return false;
+                    ClaimAttempt attempt = new ClaimAttempt(fPlayer, faction, currentFLocation());
+                    RaidClaim raid = new RaidClaim(faction.getId(), createdAt, expiresAt);
+                    if (!attempt.claimRaid(raid, () -> settings == AtlasConfig.getInstance().getMenu()
+                            && canContinue() && !atLimit())) return false;
+                    amountClaimed++;
+                    return true;
                 }
 
                 @Override
@@ -132,19 +113,25 @@ public class RaidClaimPanelMenu extends Menu {
                     }
                 }
             };
-
         });
 
+        ItemStack list = items.create(ItemIcons.RAID_LIST, new Refactor("<amount>", amount));
+        setItem(settings.getRaidClaimListSlot(), list, event -> new RaidClaimGridMenu(player).displayMenu());
+    }
 
-        ItemStack listofclaims = ItemLibrary.getInstance().create(
-                ItemIcons.RAID_LIST,
-                new Refactor("<amount>", this.raidClaimAmount)
-        );
+    private boolean canContinue() {
+        if (!FactionsPlugin.getInstance().getTaskScheduler().isOwnedByCurrentThread(player)) return false;
+        return player.isOnline() && faction.isNormal() && fPlayer.getFaction() == faction
+                && AtlasConfig.getInstance().getFaction().isRaidClaimsCommand()
+                && (player.isOp() || fPlayer.isAdminBypassing()
+                || faction.getAccess(fPlayer, PermissableAction.RAID_CLAIM) != Access.DENY);
+    }
 
-        setItem(settings.getRaidClaimListSlot(), listofclaims, event -> {
-            // Make a new menu with pages
-            // Code....
-            new RaidClaimGridMenu(player).displayMenu();
-        });
+    private boolean atLimit() {
+        return Board.getInstance().getRaidClaims(faction).size() >= limit();
+    }
+
+    private int limit() {
+        return faction.getUpgrade(UpgradeType.RAID_CLAIMS).getExpansion();
     }
 }

@@ -42,6 +42,16 @@ final class SafeSpawnerIntegration implements SpawnerIntegration {
     }
 
     @Override
+    public int readStackCountForScan(Location location) {
+        try {
+            return delegate.readStackCountForScan(location);
+        } catch (LinkageError failure) {
+            // The scan will retry and report failures. Never substitute the gameplay fallback here.
+            throw new IllegalStateException("Cannot read spawner stack from " + delegate.getId(), failure);
+        }
+    }
+
+    @Override
     public int getSpawnerStackCount(Block block) {
         if (block == null) return 1;
 

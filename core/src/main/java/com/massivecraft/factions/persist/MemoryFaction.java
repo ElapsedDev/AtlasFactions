@@ -10,6 +10,7 @@ import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.Records;
 import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.event.FPlayerLeaveEvent;
@@ -38,6 +39,7 @@ import com.massivecraft.factions.structure.FactionStrikeInfo;
 import com.massivecraft.factions.structure.FactionValue;
 import com.massivecraft.factions.structure.FactionWarp;
 import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.structure.RaidTimer;
 import com.massivecraft.factions.structure.Role;
 import com.massivecraft.factions.util.MiscUtil;
 import lombok.Getter;
@@ -127,7 +129,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     protected boolean shieldActive;
     @Getter
     protected boolean raidTimerActive;
-    @Getter @Setter
+    @Getter
     protected boolean currentlyRaiding;
 
     // Objects
@@ -228,6 +230,10 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     }
 
     public FactionPhase getPhase() {
+        if (raidTimerActive) {
+            return RaidTimer.at(AtlasConfig.getInstance().getRaid(), raidTimerStart, System.currentTimeMillis())
+                    .map(RaidTimer::getPhase).orElse(null);
+        }
         return AtlasConfig.getInstance().getRaid().getPhases().get(phase);
     }
 
@@ -282,39 +288,65 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     }
 
     public void endRaidTimer() {
+        synchronized (Factions.getInstance()) {
+            if (!raidTimerActive) return;
 
-        if (!this.raidTimerActive) return;
+            Faction raider = getRaider();
+            double openingValue = raidValue;
+            raidTimerActive = false;
+            raidTimerStart = 0;
+            previousRaid = System.currentTimeMillis();
+            raiderID = null;
+            phase = 0;
+            raidValue = 0;
+            if (raider == null || raider.isSystemFaction()) return;
 
-        this.raidTimerActive = false;
-        this.raidTimerStart = 0;
-        this.previousRaid = System.currentTimeMillis();
-
-        Faction raider = getRaider();
-
-        if (raider == null) {
-            this.raidValue = 0;
-            return;
+            if (getId().equals(raider.getRaideeID())) raider.setCurrentlyRaiding(false);
+            FactionRaidAction raidLog = new FactionRaidAction(raider, this, openingValue);
+            Records.getInstance().addRecord(raider, FactionAction.RAID, raidLog);
+            Records.getInstance().addRecord(this, FactionAction.RAID, raidLog);
         }
-
-        raider.setCurrentlyRaiding(false);
-        FactionRaidAction raidLog = new FactionRaidAction(raider, this, raidValue);
-        Records.getInstance().addRecord(raider, FactionAction.RAID, raidLog);
-        this.raidValue = 0;
     }
 
     public void startRaidTimer(Faction raider) {
-        this.raidTimerActive = true;
-        this.raidTimerStart = System.currentTimeMillis();
-        this.raiderID = raider.getId();
-        raider.setRaiding(this);
-        raider.setCurrentlyRaiding(true);
-        this.phase = AtlasConfig.getInstance().getRaid().getDefaultPhase();
-        FactionValue factionValue = ValueData.get(this.id);
-        this.raidValue = factionValue == null ? 0.0D : factionValue.calculate();
+        if (isSystemFaction() || raider == null || raider.isSystemFaction() || raider == this) return;
+
+        // Calculate outside the shared lock. Two regions can be starting raids against
+        // different defenders with the same attacker, so commit both links together.
+        FactionValue value = ValueData.get(id);
+        double openingValue = value == null || !value.isVerified()
+                ? FactionRaidAction.UNAVAILABLE : value.calculate();
+        Factions factions = Factions.getInstance();
+        synchronized (factions) {
+            int initialPhase = AtlasConfig.getInstance().getRaid().getDefaultPhase();
+            if (initialPhase <= 0 || raidTimerActive || raider.isCurrentlyRaiding()
+                    || factions.getFactionById(id) != this || factions.getFactionById(raider.getId()) != raider) return;
+
+            raidValue = value != null && value.isVerified() && ValueData.get(id) == value
+                    ? openingValue : FactionRaidAction.UNAVAILABLE;
+            raidTimerStart = System.currentTimeMillis();
+            raiderID = raider.getId();
+            phase = initialPhase;
+            raidTimerActive = true;
+            raider.setRaiding(this);
+            raider.setCurrentlyRaiding(true);
+        }
     }
 
     public void resetRaidTimerStart() {
-        this.raidTimerStart = System.currentTimeMillis();
+        synchronized (Factions.getInstance()) {
+            if (!raidTimerActive) return;
+            long now = System.currentTimeMillis();
+            RaidSettings settings = AtlasConfig.getInstance().getRaid();
+            if (!RaidTimer.at(settings, raidTimerStart, now).isPresent()) return;
+            raidTimerStart = now;
+            phase = settings.getDefaultPhase();
+        }
+    }
+
+    public void setCurrentlyRaiding(boolean value) {
+        this.currentlyRaiding = value;
+        if (!value) this.raideeID = null;
     }
 
     public void setRaiding(Faction faction) {
@@ -322,15 +354,13 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     }
 
     public Faction getRaiding() {
-        return Factions.getInstance().getFactionById(this.raideeID);
+        String target = raideeID;
+        return target == null ? null : Factions.getInstance().getFactionById(target);
     }
 
     public Faction getRaider() {
-        try {
-            return Factions.getInstance().getFactionById(this.raiderID);
-        } catch (NullPointerException ignored) {
-            return null;
-        }
+        String attacker = raiderID;
+        return attacker == null ? null : Factions.getInstance().getFactionById(attacker);
     }
 
     public long getRaidTimer() {

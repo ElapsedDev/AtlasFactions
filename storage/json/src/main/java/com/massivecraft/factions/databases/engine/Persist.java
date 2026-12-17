@@ -2,27 +2,29 @@ package com.massivecraft.factions.databases.engine;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonObject;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.databases.MiscData;
+import com.massivecraft.factions.databases.ValueData;
+import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.persist.store.backend.JSONBackend;
 import com.massivecraft.factions.persist.store.backend.StorageBackend;
 import com.massivecraft.factions.persist.store.backend.StorageRuntime;
-import com.massivecraft.factions.storage.json.VersionedJsonFile;
+import com.massivecraft.factions.storage.json.JsonStorageException;
 import com.massivecraft.factions.storage.json.OrderedJsonWriter;
-import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.storage.json.VersionedJsonFile;
 import lombok.Getter;
 
 import java.io.File;
+import java.lang.reflect.Field;
+import java.lang.reflect.Modifier;
 import java.lang.reflect.Type;
-import java.util.function.Consumer;
-import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 // TODO: Give better name and place to differentiate from the entity-orm-ish system in "com.massivecraft.core.persist".
 
 public class Persist implements StorageRuntime {
-
-    private static final Consumer<Object> NO_OP_PROCESSOR = ignored -> {
-    };
 
     @Getter
     private final Gson gson;
@@ -89,15 +91,12 @@ public class Persist implements StorageRuntime {
     }
 
     public <T> T loadOrSaveDefault(T def, Class<T> clazz, File file) {
-        VersionedJsonFile<T> storage = storage(file, clazz, () -> def);
+        T loaded = load(clazz, file);
+        if (loaded != null) return loaded;
 
-        if (!storage.hasStoredData()) {
-            TL.print(Level.INFO, "Creating default: " + file.getName());
-            savePrepared(file, storage, storage.prepareSave(def), true);
-            return def;
-        }
-
-        return storage.load();
+        TL.print(Level.INFO, "Creating default: " + file.getName());
+        save(def, clazz, file, true);
+        return def;
     }
 
     // SAVE
@@ -124,12 +123,24 @@ public class Persist implements StorageRuntime {
 
     public boolean save(Object instance, File file, boolean sync) {
         if (instance == null) throw new IllegalArgumentException("instance cannot be null");
-
-        VersionedJsonFile<Object> storage = storage(file, instance.getClass(), () -> null);
-        byte[] prepared = storage.prepareSave(instance);
-        savePrepared(file, storage, prepared, sync);
-
+        save(instance, instance.getClass(), file, sync);
         return true;
+    }
+
+    private void save(Object instance, Class<?> type, File file, boolean sync) {
+        if (usesStaticFields(type)) {
+            VersionedJsonFile<JsonObject> storage = staticStorage(file, type);
+            JsonObject snapshot;
+            try {
+                snapshot = gson.toJsonTree(instance, type).getAsJsonObject();
+            } catch (RuntimeException ex) {
+                throw new JsonStorageException("Failed to serialize JSON data for " + file, ex);
+            }
+            savePrepared(file, storage, storage.prepareSave(snapshot), sync);
+        } else {
+            VersionedJsonFile<Object> storage = storage(file, type);
+            savePrepared(file, storage, storage.prepareSave(instance), sync);
+        }
     }
 
     // LOAD BY CLASS
@@ -143,30 +154,45 @@ public class Persist implements StorageRuntime {
     }
 
     public <T> T load(Class<T> clazz, File file) {
-        return this.<T>storage(file, clazz, () -> null).load();
+        return load((Type) clazz, file);
     }
 
 
     // LOAD BY TYPE
-    @SuppressWarnings("unchecked")
     public <T> T load(Type typeOfT, String name) {
-        return (T) load(typeOfT, getFile(name));
+        return load(typeOfT, getFile(name));
     }
 
-    @SuppressWarnings("unchecked")
     public <T> T load(Type typeOfT, File file) {
-        return (T) storage(file, typeOfT, () -> null).load();
+        if (usesStaticFields(typeOfT)) {
+            JsonObject document = staticStorage(file, (Class<?>) typeOfT).load();
+            return document == null ? null : gson.fromJson(document, typeOfT);
+        }
+        return this.<T>storage(file, typeOfT).load();
     }
 
-    @SuppressWarnings("unchecked")
-    private <T> VersionedJsonFile<T> storage(File file, Type type, Supplier<T> defaultSupplier) {
-        return new VersionedJsonFile<>(
-                file,
-                gson,
-                type,
-                defaultSupplier,
-                (Consumer<T>) NO_OP_PROCESSOR
-        );
+    private static boolean usesStaticFields(Type type) {
+        return type == Conf.class || type == ValueData.class || type == MiscData.class;
+    }
+
+    // Deserializing these classes assigns live static fields. Validate individual values in
+    // isolation so even a backup check on the writer thread cannot publish an older revision.
+    private VersionedJsonFile<JsonObject> staticStorage(File file, Class<?> type) {
+        return new VersionedJsonFile<>(file, gson, JsonObject.class, () -> null, document -> {
+            for (Field field : type.getDeclaredFields()) {
+                int modifiers = field.getModifiers();
+                if (!Modifier.isStatic(modifiers) || Modifier.isTransient(modifiers)
+                        || Modifier.isVolatile(modifiers) || field.isSynthetic()) continue;
+
+                if (document.has(field.getName())) {
+                    gson.fromJson(document.get(field.getName()), field.getGenericType());
+                }
+            }
+        });
+    }
+
+    private <T> VersionedJsonFile<T> storage(File file, Type type) {
+        return new VersionedJsonFile<>(file, gson, type, () -> null, ignored -> { });
     }
 
     private <T> void savePrepared(File file, VersionedJsonFile<T> storage, byte[] prepared,

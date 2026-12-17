@@ -9,3 +9,37 @@ Raid timers track the attacking faction and the defending base. Cooldowns and co
 | `/f grace`, `/f sotw`, `/f lockspawners` | Staff toggles for server-wide grace, start-of-the-world mode, and spawner locking. |
 
 Use `raidtimer-settings` in `menus.yml` for raid phases and cooldowns. Server-wide grace also affects roster changes and recruitment.
+
+## Reading a raid timer
+
+An attacker can have one active target. When two regions try to start a raid for the same attacker at once, the first accepted target keeps the timer. Ending that timer releases the attacker for a new raid.
+
+Each key in `raidtimer-settings.phases` is an inclusive upper limit in minutes remaining. The largest key sets the duration. The command, reminders and staff panel use the same clock.
+
+| Remaining time with bundled settings | Display |
+| --- | --- |
+| Over 15 minutes through 30 minutes | Phase 3 |
+| Over 5 minutes through 15 minutes | Phase 2 |
+| Over zero through 5 minutes | Phase 1 |
+| Zero | Timer ends and raid grace begins |
+
+A qualifying hit from the same attacker inside the defending base refreshes the countdown. The original opening valuation stays fixed. Reloading settings applies the new thresholds to elapsed time. Removing all positive phases prevents new timers and ends active ones on the next timer check.
+
+Both factions can review the result in [raid history](faction-logs-and-inspection.md).
+Cancelled explosions cannot start or refresh a timer. A cancelled disband leaves the raid active.
+When a faction disbands, the surviving side keeps its raid entry.
+
+An explicit phase list replaces the bundled thresholds. For a 12-minute raid with a
+three-minute final phase, set the following in `menus.yml`. Keep any restrictions your
+server requires on each phase. Atlas skips malformed and nonpositive thresholds.
+
+```yaml
+raidtimer-settings:
+  phases:
+    12:
+      phase-name: "Opening"
+      restrictions: [GENBUCKETS, PRINTING]
+    3:
+      phase-name: "Final"
+      restrictions: [GENBUCKETS]
+```

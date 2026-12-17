@@ -10,28 +10,30 @@ import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.databases.Cache;
 import com.massivecraft.factions.databases.ValueData;
-import com.massivecraft.factions.structure.FactionValue;
 import com.massivecraft.factions.elapsed.objects.ItemValue;
 import com.massivecraft.factions.menu.MenuPage;
 import com.massivecraft.factions.message.AdvancedMessage;
+import com.massivecraft.factions.message.AtlasMessage;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
-import com.massivecraft.factions.util.*;
-import com.massivecraft.factions.tasks.FactionTopUpdate;
+import com.massivecraft.factions.structure.FactionValue;
 import com.massivecraft.factions.structure.Permission;
-import com.massivecraft.factions.message.AtlasMessage;
+import com.massivecraft.factions.tasks.FactionTopUpdate;
+import com.massivecraft.factions.util.MathUtility;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 
 import java.text.DecimalFormat;
 import java.text.NumberFormat;
-import java.util.*;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class CmdFtop extends FCommand {
 
-    private NumberFormat numberFormat;
-    private DecimalFormat decimalFormat;
+    private final NumberFormat numberFormat;
+    private final DecimalFormat decimalFormat;
 
     public CmdFtop() {
         super();
@@ -49,64 +51,22 @@ public class CmdFtop extends FCommand {
                 "faction-top-ranking",
                 20L,
                 20L * 2L,
-                () -> {
-                    FactionTopSettings settings = AtlasConfig.getInstance().getFactionTop();
-
-                    LinkedList<FactionValue> factionValues = sort(ValueData.snapshot());
-
-                    if (settings.isBroadcastChanges()) {
-                        for (int i = 0; i < settings.getBroadcastPlaces(); i++) {
-
-                            if (ValueData.size() < i + 1 || factionValues.size() < i + 1) continue;
-
-                            FactionValue newCalc = new LinkedList<>(factionValues).get(i);
-                            FactionValue oldCalc = new LinkedList<>(sort(ValueData.snapshot())).get(i);
-
-                            if (newCalc == null || oldCalc == null) continue;
-
-                            if (newCalc.calculate() > oldCalc.calculate()) {
-                                TL.broadcast(settings.getBroadcastEntry(),
-                                        new Refactor("<position>", i + 1),
-                                        new Refactor("<new-faction>", newCalc.getTag()),
-                                        new Refactor("<old-faction>", oldCalc.getTag()),
-                                        new Refactor("<value>", numberFormat.format(newCalc.calculate() - oldCalc.calculate())));
-                            }
-                        }
-                    }
-
-                    int position = 1;
-
-                    for (FactionValue factionValue : factionValues) {
-                        factionValue.setPosition(position);
-                        ValueData.setPosition(position, factionValue.getTag());
-                        position++;
-                    }
-
-                });
+                new FactionRanking());
 
     }
 
     @Override
     public void perform(CommandContext context) {
 
-        if (context.args.size() >= 1 && (context.player.isOp() || context.fPlayer.isAdminBypassing())) {
-
-            String command = context.argAsString(0);
-
-            switch (command.toLowerCase()) {
-                case "update":
-                    if (Cache.getInstance().isFactionTopUpdating()) {
-                        TL.COMMAND_FTOP_UPDATING.send(context.sender);
-                        return;
-                    }
-
-                    FactionTopUpdate.start();
-                    TL.COMMAND_FTOP_UPDATE.send(context.sender);
-                    break;
-                default:
-                    TL.GENERIC_INVALIDCOMMAND.send(context.sender, new Refactor("<command>", "/f top update"));
+        if (!context.args.isEmpty() && context.player != null
+                && (context.player.isOp() || context.fPlayer.isAdminBypassing())
+                && "update".equalsIgnoreCase(context.argAsString(0))) {
+            if (Cache.getInstance().isFactionTopUpdating()) {
+                TL.COMMAND_FTOP_UPDATING.send(context.sender);
+            } else {
+                FactionTopUpdate.start();
+                TL.COMMAND_FTOP_STARTED.send(context.sender);
             }
-
             return;
         }
 
@@ -115,20 +75,23 @@ public class CmdFtop extends FCommand {
         int page = context.argAsInt(0, 0);
 
         int entries = settings.getEntries();
-        MenuPage pages = MathUtility.getPageNumber(ValueData.size(), page, entries);
+        List<FactionRanking.Entry> ranked = FactionRanking.entries(false);
+        MenuPage pages = MathUtility.getPageNumber(ranked.size(), page, entries);
 
         TL.message(context.sender, settings.getHeader());
+        if (context.faction != null && context.faction.isNormal()) {
+            FactionValue own = ValueData.get(context.faction.getId());
+            if (own == null || own.getLastCheckTimeStamp() <= 0) TL.COMMAND_FTOP_UNRANKED.send(context.sender);
+        }
 
         int position = pages.getStart() + 1;
 
-        for (FactionValue data : sort(ValueData.snapshot()).subList(pages.getStart(), pages.getEnd())) {
+        for (FactionRanking.Entry row : ranked.subList(pages.getStart(), pages.getEnd())) {
+            FactionValue data = row.getValue();
 
             Faction faction = Factions.getInstance().getFactionById(data.getId());
 
-            if (faction == null) {
-                ValueData.remove(data.getId());
-                continue;
-            }
+            if (faction == null || faction.isSystemFaction()) continue;
 
             List<String> tooltip = settings.getTooltip();
 
@@ -152,12 +115,12 @@ public class CmdFtop extends FCommand {
 
             Refactor positionInformation = new Refactor("<position>", String.valueOf(position));
             Refactor factionTag = new Refactor("<faction>", faction.getTag(context.fPlayer));
-            Refactor value = new Refactor("<value>", numberFormat.format(data.calculate()));
+            Refactor value = new Refactor("<value>", numberFormat.format(row.getScore()));
             Refactor potentialValue = new Refactor("<potential-value>", numberFormat.format(data.calculatePotential()));
             Refactor valuePercentage = new Refactor("<value-percentage>", decimalFormat.format(data.getDifferencePercent()));
             Refactor valueOverview = new Refactor("<value-overview>", decimalFormat.format(data.getDifferenceValue()));
 
-            String entry = AdvancedMessage.legacyString(settings.getEntry(),
+            String entry = AdvancedMessage.legacyString(settings.getEntry() + FactionRanking.status(data),
                     positionInformation,
                     factionTag,
                     value,
@@ -166,13 +129,15 @@ public class CmdFtop extends FCommand {
                     valueOverview
             );
 
+            tooltip = AdvancedMessage.legacyStringList(tooltip, positionInformation, factionTag, value,
+                    potentialValue, valuePercentage, valueOverview);
             AtlasMessage message = new AtlasMessage(entry);
             if (!tooltip.isEmpty()) message.tooltip(tooltip);
             context.sendMessage(message);
             position++;
         }
 
-        if (ValueData.isEmpty()) {
+        if (ranked.isEmpty()) {
             TL.message(context.sender, settings.getEmpty());
         }
 
@@ -185,18 +150,6 @@ public class CmdFtop extends FCommand {
     }
 
     public static LinkedList<FactionValue> sort(Map<String, FactionValue> data) {
-
-        List<Map.Entry<String, FactionValue>> list = new LinkedList<>(data.entrySet());
-
-        list.sort(((o1, o2) -> Long.compare(o2.getValue().calculate(), o1.getValue().calculate())));
-
-        Map<String, FactionValue> sortedMap = new LinkedHashMap<>();
-
-        for (Map.Entry<String, FactionValue> entry : list) {
-            sortedMap.put(entry.getKey(), entry.getValue());
-        }
-
-        return new LinkedList<>(sortedMap.values());
+        return FactionRanking.sort(data, false);
     }
-
 }

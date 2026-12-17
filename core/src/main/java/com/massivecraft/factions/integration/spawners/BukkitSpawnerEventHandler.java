@@ -2,21 +2,15 @@ package com.massivecraft.factions.integration.spawners;
 
 import com.massivecraft.factions.Board;
 import com.massivecraft.factions.FLocation;
-import com.massivecraft.factions.FPlayer;
-import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.databases.ValueData;
-import com.massivecraft.factions.objects.BlockCoordinates;
-import com.massivecraft.factions.modules.missions.Mission;
+import com.massivecraft.factions.modules.missions.MissionProgress;
 import com.massivecraft.factions.modules.missions.MissionType;
 import com.massivecraft.factions.modules.upgrades.FactionUpgrade;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
+import com.massivecraft.factions.objects.BlockCoordinates;
 import com.massivecraft.factions.structure.FactionValue;
-import com.massivecraft.factions.message.AdvancedMessage;
 import com.massivecraft.factions.util.MathUtility;
-import com.massivecraft.factions.message.Refactor;
-import com.massivecraft.factions.message.TL;
-import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Entity;
@@ -72,7 +66,7 @@ final class BukkitSpawnerEventHandler implements SpawnerEventHandler {
         if (entity == null || amount < 1) return;
 
         handleCreeperTnt(entity, amount);
-        handleMission(entity, attacker, Math.max(0, maximumExperience));
+        handleMission(entity, attacker, maximumExperience);
     }
 
     private void handleCreeperTnt(Entity entity, int amount) {
@@ -108,57 +102,11 @@ final class BukkitSpawnerEventHandler implements SpawnerEventHandler {
         if (!(attacker instanceof Player)) return;
 
         Player player = (Player) attacker;
-        FPlayer fPlayer = FPlayers.getInstance().getByPlayer(player);
-        if (fPlayer == null) return;
-
-        Faction faction = fPlayer.getFaction();
-        if (faction == null || faction.getMissionType() == null) return;
-
-        Mission mission = faction.getMissionStatus();
-        if (mission == null) return;
-
-        if (faction.getMissionType() == MissionType.EXP_GAINED) {
-            mission.increment(1 + maximumExperience);
-            updateMission(player, faction, mission);
-            return;
+        if (maximumExperience > 0) {
+            int experience = maximumExperience == Integer.MAX_VALUE ? Integer.MAX_VALUE : 1 + maximumExperience;
+            if (MissionProgress.contribute(player, MissionType.EXP_GAINED, experience)) return;
         }
-
-        if (faction.getMissionType() != MissionType.ENTITY_KILL
-                || mission.getEntityType() != entity.getType()) return;
-
-        mission.increment(1);
-        updateMission(player, faction, mission);
-    }
-
-    private void updateMission(Player player, Faction faction, Mission mission) {
-        if (mission.getCurrentStatus() >= mission.getRequiredAmount()) {
-            TL.COMMAND_MISSION_FINISH.send(faction);
-
-            if (mission.getCommands() != null) {
-                for (String command : mission.getCommands()) {
-                    if (command == null || command.trim().isEmpty()) continue;
-
-                    Bukkit.dispatchCommand(
-                            Bukkit.getConsoleSender(),
-                            AdvancedMessage.plain(
-                                    command,
-                                    new Refactor("<faction>", faction.getTag()),
-                                    new Refactor("<player>", player.getName())
-                            )
-                    );
-                }
-            }
-
-            faction.setMissionStatus(null);
-            faction.setMissionType(null);
-        }
-
-        AdvancedMessage.actionBar(
-                player,
-                TL.COMMAND_MISSION_CONTRIBUTE.toString(
-                        new Refactor("<status>", mission.getCurrentStatus()),
-                        new Refactor("<required>", mission.getRequiredAmount())
-                )
-        );
+        MissionProgress.contribute(player, MissionType.ENTITY_KILL, 1,
+                mission -> mission.getEntityType() == entity.getType());
     }
 }

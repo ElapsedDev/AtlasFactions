@@ -1,36 +1,57 @@
 package com.massivecraft.factions.persist;
 
+import com.massivecraft.factions.Board;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.FLocation;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.config.AtlasConfig;
-import com.massivecraft.factions.*;
-import com.massivecraft.factions.event.*;
+import com.massivecraft.factions.event.FPlayerLeaveEvent;
+import com.massivecraft.factions.event.FPlayerRoleChangeEvent;
+import com.massivecraft.factions.event.FPlayerStoppedFlying;
+import com.massivecraft.factions.event.FactionDisbandEvent;
 import com.massivecraft.factions.event.FactionDisbandEvent.PlayerDisbandReason;
-import com.massivecraft.factions.relation.RelationParticipator;
+import com.massivecraft.factions.event.PowerRegenEvent;
 import com.massivecraft.factions.integration.economy.EconomyHook;
 import com.massivecraft.factions.integration.essentials.EssentialsHook;
 import com.massivecraft.factions.integration.regions.RegionHook;
 import com.massivecraft.factions.menu.menus.SettingsMenu;
+import com.massivecraft.factions.message.AtlasMessage;
+import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.permissions.Access;
 import com.massivecraft.factions.modules.permissions.PermissableAction;
-import com.massivecraft.factions.tasks.FlyControl;
+import com.massivecraft.factions.relation.Relation;
+import com.massivecraft.factions.relation.RelationParticipator;
+import com.massivecraft.factions.relation.RelationUtil;
 import com.massivecraft.factions.spi.WarmupScheduler;
+import com.massivecraft.factions.structure.ClaimAttempt;
 import com.massivecraft.factions.structure.FactionChatMode;
 import com.massivecraft.factions.structure.Permission;
-import com.massivecraft.factions.relation.Relation;
 import com.massivecraft.factions.structure.Role;
-import com.massivecraft.factions.message.Refactor;
-import com.massivecraft.factions.relation.RelationUtil;
+import com.massivecraft.factions.tasks.FlyControl;
 import com.massivecraft.factions.util.WarmUpUtil;
-import com.massivecraft.factions.message.TL;
 import lombok.Getter;
 import lombok.Setter;
-import com.massivecraft.factions.message.AtlasMessage;
-import org.bukkit.*;
+import org.bukkit.Bukkit;
+import org.bukkit.ChatColor;
+import org.bukkit.Color;
+import org.bukkit.Location;
+import org.bukkit.OfflinePlayer;
+import org.bukkit.Statistic;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Entity;
 import org.bukkit.entity.Player;
 
-import java.util.*;
-
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Logged in players always have exactly one FPlayer instance. Logged out players may or may not have an FPlayer
@@ -801,9 +822,7 @@ public abstract class MemoryFPlayer implements FPlayer {
             return true;
         } else if (forFaction.isWarZone() && Permission.MANAGE_WAR_ZONE.has(getPlayer())) {
             return true;
-        } else if (currentFaction.getAccess(this, PermissableAction.CLAIM) == Access.ALLOW) {
-            return true;
-        } else if (forFaction == currentFaction) {
+        } else if (forFaction.getId().equals(currentFaction.getId())) {
             if (notifyFailure) TL.CLAIM_ALREADYOWN.send(this, new Refactor("%1$s", forFaction.describeTo(this, true)));
             return false;
         } else if (forFaction.getFPlayers().size() < Conf.claimsRequireMinFactionMembers) {
@@ -821,7 +840,7 @@ public abstract class MemoryFPlayer implements FPlayer {
         } else if (Conf.claimedLandsMax != 0 && ownedLand >= Conf.claimedLandsMax && forFaction.isNormal()) {
             if (notifyFailure) TL.CLAIM_LIMIT.send(this);
             return false;
-        } else if (currentFaction.getRelationTo(forFaction) == Relation.ALLY) {
+        } else if (currentFaction.isNormal() && currentFaction.getRelationTo(forFaction).isAtLeast(Relation.TRUCE)) {
             if (notifyFailure) TL.CLAIM_ALLY.send(this);
             return false;
         } else if (Conf.claimsMustBeConnected && !this.isAdminBypassing() && myFaction.getLandRoundedInWorld(flocation.getWorldName()) > 0 && !Board.getInstance().isConnectedLocation(flocation, myFaction) && (!Conf.claimsCanBeUnconnectedIfOwnedByOtherFaction || !currentFaction.isNormal())) {
@@ -843,15 +862,17 @@ public abstract class MemoryFPlayer implements FPlayer {
             return false;
         } else if (currentFaction.isNormal()) {
             if (!currentFaction.hasLandInflation()) {
-                // TODO more messages WARN current faction most importantly
                 if (notifyFailure) TL.CLAIM_THISISSPARTA.send(this, new Refactor("%1$s", currentFaction.getTag(this)));
-            } else if (currentFaction.hasLandInflation() && !AtlasConfig.getInstance().getFaction().isOverclaimAllowed()) {
-                // deny over claim when it normally would be allowed.
-                if (notifyFailure) TL.CLAIM_OVERCLAIM_DISABLED.send(this);
-            } else if (!Board.getInstance().isBorderLocation(flocation)) {
-                if (notifyFailure) TL.CLAIM_BORDER.send(this);
+                return false;
             }
-            return false;
+            if (!AtlasConfig.getInstance().getFaction().isOverclaimAllowed()) {
+                if (notifyFailure) TL.CLAIM_OVERCLAIM_DISABLED.send(this);
+                return false;
+            }
+            if (!Board.getInstance().isBorderLocation(flocation)) {
+                if (notifyFailure) TL.CLAIM_BORDER.send(this);
+                return false;
+            }
         }
 
         return true;
@@ -1132,48 +1153,7 @@ public abstract class MemoryFPlayer implements FPlayer {
     }
 
     public boolean attemptClaim(Faction forFaction, FLocation flocation, boolean notifyFailure, boolean msg) {
-        // notifyFailure is false if called by auto-claim; no need to notify on every failure for it
-        // return value is false on failure, true on success
-
-        Faction currentFaction = Board.getInstance().getFactionAt(flocation);
-
-        int ownedLand = forFaction.getLandRounded();
-
-        if (ownedLand >= forFaction.getPowerRounded()) {
-            return false;
-        }
-
-        if (!this.canClaimForFactionAtLocation(forFaction, flocation, notifyFailure)) {
-            return false;
-        }
-
-        // if economy is enabled and they're not on the bypass list, make sure they can pay
-
-        if (forFaction.getClaimOwnership().containsKey(flocation) && !forFaction.isPlayerInOwnerList(this, flocation)) {
-            TL.GENERIC_FPERM_OWNER_NOPERMISSION.send(this, new Refactor("<action>", "claim"));
-            return false;
-        }
-
-        LandClaimEvent claimEvent = new LandClaimEvent(flocation, forFaction, this);
-        Bukkit.getPluginManager().callEvent(claimEvent);
-
-        if (claimEvent.isCancelled()) {
-            return false;
-        }
-
-        // announce success
-        Set<FPlayer> informTheseFPlayers = new HashSet<>();
-        informTheseFPlayers.add(this);
-        informTheseFPlayers.addAll(forFaction.getFPlayersWhereOnline(true));
-        if (msg) {
-            for (FPlayer fp : informTheseFPlayers) {
-                TL.CLAIM_CLAIMED.send(fp, new Refactor("<player>", this.describeTo(fp, true)), new Refactor("<faction>", forFaction.describeTo(fp)), new Refactor("<claim-owner>", currentFaction.describeTo(fp)));
-            }
-        }
-
-        Board.getInstance().setFactionAt(forFaction, flocation);
-
-        return true;
+        return new ClaimAttempt(this, forFaction, flocation).claim(notifyFailure, msg);
     }
 
 

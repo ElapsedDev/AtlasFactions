@@ -12,6 +12,7 @@ import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class SpawnerIntegrationSafetyTest {
 
@@ -32,6 +33,30 @@ class SpawnerIntegrationSafetyTest {
                 SpawnerIntegration.class,
                 SpawnerHook.class.getDeclaredMethod("getInstance").getReturnType()
         );
+    }
+
+    @Test
+    void scansRejectUnknownCountsAndPreserveValidSingleAndStackedCounts() {
+        Location location = new Location(null, 1, 64, 1);
+        Logger logger = Logger.getAnonymousLogger();
+        SpawnerIntegration invalid = new SafeSpawnerIntegration(new ZeroSpawnerIntegration(), logger);
+        SpawnerIntegration broken = new SafeSpawnerIntegration(new BukkitSpawnerHook() {
+            @Override
+            public int getSpawnerStackCount(Location at) {
+                throw new NoSuchMethodError("incompatible provider");
+            }
+        }, logger);
+        SpawnerIntegration stacked = new SafeSpawnerIntegration(new BukkitSpawnerHook() {
+            @Override
+            public int getSpawnerStackCount(Location at) {
+                return 10;
+            }
+        }, logger);
+
+        assertEquals(1, new BukkitSpawnerHook().readStackCountForScan(location));
+        assertEquals(10, stacked.readStackCountForScan(location));
+        assertThrows(IllegalStateException.class, () -> invalid.readStackCountForScan(location));
+        assertThrows(IllegalStateException.class, () -> broken.readStackCountForScan(location));
     }
 
     @Test

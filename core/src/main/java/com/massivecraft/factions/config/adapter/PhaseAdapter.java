@@ -32,6 +32,11 @@ public final class PhaseAdapter implements ConfigAdapter {
             String phasePath = path + '.' + key;
 
             try {
+                int minutes = Integer.parseInt(key);
+                if (minutes <= 0 || !config.isConfigurationSection(phasePath)) {
+                    plugin.getLogger().warning("Ignoring invalid raid phase at " + phasePath);
+                    continue;
+                }
                 Set<FactionRestriction> restrictions = EnumSet.noneOf(FactionRestriction.class);
 
                 for (String action : config.getStringList(phasePath + ".restrictions")) {
@@ -43,7 +48,7 @@ public final class PhaseAdapter implements ConfigAdapter {
                 }
 
                 phases.put(
-                        Integer.parseInt(key),
+                        minutes,
                         new FactionPhase(
                                 config.getString(phasePath + ".phase-name", key),
                                 Collections.unmodifiableSet(restrictions)

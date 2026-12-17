@@ -126,6 +126,12 @@ public abstract class SpiralTask implements Runnable {
         readyToGo = false;
 
         // make sure we're still inside the specified radius
+        if (limit == 0) {
+            // Radius one contains only the center, with no spiral legs.
+            work();
+            finish();
+            return;
+        }
         if (!this.insideRadius()) {
             return;
         }

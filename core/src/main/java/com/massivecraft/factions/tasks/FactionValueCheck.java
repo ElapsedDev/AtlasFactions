@@ -3,17 +3,19 @@ package com.massivecraft.factions.tasks;
 import com.massivecraft.factions.Board;
 import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.compatibility.Compatibility;
 import com.massivecraft.factions.compatibility.CompatibilityAdapter;
+import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.FactionTopSettings;
+import com.massivecraft.factions.databases.ValueData;
+import com.massivecraft.factions.integration.spawners.SpawnerHook;
+import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.objects.BlockCoordinates;
 import com.massivecraft.factions.objects.ChunkCoordinates;
 import com.massivecraft.factions.platform.Platform;
 import com.massivecraft.factions.platform.PlatformRuntime;
-import com.massivecraft.factions.config.AtlasConfig;
-import com.massivecraft.factions.databases.ValueData;
-import com.massivecraft.factions.elapsed.objects.*;
-import com.massivecraft.factions.integration.spawners.SpawnerHook;
 import com.massivecraft.factions.spi.AsyncExecutor;
 import com.massivecraft.factions.spi.TaskScheduler;
 import com.massivecraft.factions.structure.FactionSpawnerValue;
@@ -33,72 +35,47 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayDeque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.logging.Level;
 
 public class FactionValueCheck implements Runnable {
 
+    private static final int MAX_ATTEMPTS = 2;
+
     private final Faction faction;
     private final CompatibilityAdapter compatibility;
-    private final PlatformRuntime platform;
+    private final PlatformRuntime.ChunkLoader chunkLoader;
     private final TaskScheduler scheduler;
-    private final boolean valueInsideBaseRegion;
-    private final int chunksPerTick;
-    private final Set<Material> valuedBlocks;
-    private final Set<EntityType> valuedSpawners;
-    private final Set<String> valuedItems;
-    private Queue<ChunkCoordinates> queueChunks;
+    private FactionTopSettings settings;
+    private final Queue<ChunkCoordinates> queueChunks = new ArrayDeque<>();
+    private final FactionValue cachedValue;
+    private Set<ChunkCoordinates> plannedChunks;
     private TaskScheduler.TaskHandle task;
-    private FactionValue factionValue, cachedValue;
+    private FactionValue factionValue;
+    private int attempt;
+    private int successfulChunks;
+    private int missingChunks;
+    private int failedChunks;
     private int pendingChunks;
+    private Throwable firstFailure;
 
     public FactionValueCheck(Faction faction) {
+        this(faction, Platform.get()::acquireChunk);
+    }
 
+    FactionValueCheck(Faction faction, PlatformRuntime.ChunkLoader chunkLoader) {
         this.faction = faction;
         FactionsPlugin plugin = FactionsPlugin.getInstance();
         this.compatibility = Compatibility.get();
-        this.platform = Platform.get();
+        this.chunkLoader = chunkLoader;
         this.scheduler = plugin.getTaskScheduler();
 
-        FactionTopSettings settings = AtlasConfig.getInstance().getFactionTop();
-        this.valueInsideBaseRegion = settings.isValueInsideBaseRegion();
-        this.chunksPerTick = settings.getChunksPerTick();
-        this.valuedBlocks = settings.getBlockValues().keySet();
-        this.valuedSpawners = settings.getSpawnerValues().keySet();
-        this.valuedItems = settings.getItemValues().keySet();
-
-        this.queueChunks = new ArrayDeque<>();
-
-        if (!ValueData.contains(faction.getId())) {
-            ValueData.put(faction.getId(), new FactionValue(faction));
-        }
-
-        this.factionValue = new FactionValue(faction);
         this.cachedValue = ValueData.get(faction.getId());
-
-        if (faction.getBaseRegion() == null) {
-
-            this.queueChunks = new ArrayDeque<>();
-
-            if (!valueInsideBaseRegion) {
-                for (FLocation location : Board.getInstance().getAllClaims(faction)) {
-                    this.queueChunks.add(new ChunkCoordinates(location.getX(), location.getZ(), location.getWorldName()));
-                }
-            }
-
-        } else {
-            if (valueInsideBaseRegion) {
-                this.queueChunks = getChunks(faction.getBaseRegion());
-            } else {
-                this.queueChunks = new ArrayDeque<>();
-
-                for (FLocation location : Board.getInstance().getAllClaims(faction)) {
-                    this.queueChunks.add(new ChunkCoordinates(location.getX(), location.getZ(), location.getWorldName()));
-                }
-            }
-        }
+        beginAttempt();
 
         this.task = scheduler.runGlobalRepeating(
                 "faction-value-check-" + faction.getId(),
@@ -111,35 +88,40 @@ public class FactionValueCheck implements Runnable {
     @Override
     public synchronized void run() {
 
+        if (!isActive()) return;
         if (queueChunks.isEmpty()) {
             if (pendingChunks == 0) finishUpdate();
             return;
         }
 
-        for (int i = 0; i < chunksPerTick; i++) {
+        int chunksPerTick = settings.getChunksPerTick();
+        for (int i = 0; i < chunksPerTick && pendingChunks < chunksPerTick; i++) {
 
-            ChunkCoordinates fLocation = this.queueChunks.poll();
-            if (fLocation == null || fLocation.getWorld() == null) continue;
+            ChunkCoordinates coordinates = queueChunks.poll();
+            if (coordinates == null) break;
 
-            World world = Bukkit.getWorld(fLocation.getWorld());
-            if (world == null) continue;
+            World world = Bukkit.getWorld(coordinates.getWorld());
+            if (world == null) {
+                missingChunks++;
+                continue;
+            }
 
-            int cx = (int) fLocation.getX();
-            int cz = (int) fLocation.getZ();
+            int cx = coordinates.getX();
+            int cz = coordinates.getZ();
             Location chunkLocation = new Location(world, cx << 4, 0.0, cz << 4);
             AtomicBoolean completed = new AtomicBoolean();
 
             pendingChunks++;
 
             try {
-                platform.acquireChunk(world, cx, cz, false).whenComplete((lease, loadFailure) -> {
+                chunkLoader.acquire(world, cx, cz, false).whenComplete((lease, loadFailure) -> {
                     if (loadFailure != null || lease == null) {
-                        completeFailedChunk(null, completed);
+                        completeFailedChunk(lease, completed, loadFailure);
                         return;
                     }
 
                     if (!isActive()) {
-                        completeFailedChunk(lease, completed);
+                        completeFailedChunk(lease, completed, null);
                         return;
                     }
 
@@ -151,14 +133,14 @@ public class FactionValueCheck implements Runnable {
                         );
 
                         if (snapshotTask.isCancelled()) {
-                            completeFailedChunk(lease, completed);
+                            completeFailedChunk(lease, completed, null);
                         }
-                    } catch (RuntimeException | Error failure) {
-                        completeFailedChunk(lease, completed);
+                    } catch (RuntimeException failure) {
+                        completeFailedChunk(lease, completed, failure);
                     }
                 });
-            } catch (RuntimeException | Error failure) {
-                completeFailedChunk(null, completed);
+            } catch (RuntimeException failure) {
+                completeFailedChunk(null, completed, failure);
             }
         }
     }
@@ -166,23 +148,22 @@ public class FactionValueCheck implements Runnable {
     private void scanChunk(World world, Location chunkLocation,
                            PlatformRuntime.ChunkLease lease, AtomicBoolean completed) {
         if (!isActive()) {
-            completeFailedChunk(lease, completed);
+            completeFailedChunk(lease, completed, null);
             return;
         }
 
-        Chunk chunk = lease.getChunk();
         ChunkSnapshot snapshot;
         int minY;
         int maxY;
         Set<Material> valuedBlocks;
 
         try {
-            snapshot = chunk.getChunkSnapshot();
+            snapshot = lease.getChunk().getChunkSnapshot();
             minY = compatibility.getMinHeight(world);
             maxY = compatibility.getMaxHeight(world);
-            valuedBlocks = this.valuedBlocks;
-        } catch (Throwable failure) {
-            completeChunk(lease, null, completed);
+            valuedBlocks = settings.getBlockValues().keySet();
+        } catch (RuntimeException failure) {
+            completeFailedChunk(lease, completed, failure);
             return;
         }
 
@@ -201,22 +182,21 @@ public class FactionValueCheck implements Runnable {
                     TaskScheduler.TaskHandle applyTask = scheduler.runAtLocation(
                             "faction-value-apply",
                             chunkLocation,
-                            () -> completeChunk(
-                                    lease,
-                                    scanFailure == null ? blockCounts : null,
-                                    completed
-                            )
+                            () -> {
+                                if (scanFailure == null) completeChunk(lease, blockCounts, completed);
+                                else completeFailedChunk(lease, completed, scanFailure);
+                            }
                     );
 
                     if (applyTask.isCancelled()) {
-                        completeFailedChunk(lease, completed);
+                        completeFailedChunk(lease, completed, scanFailure);
                     }
-                } catch (RuntimeException | Error failure) {
-                    completeFailedChunk(lease, completed);
+                } catch (RuntimeException failure) {
+                    completeFailedChunk(lease, completed, failure);
                 }
             });
-        } catch (RuntimeException | Error failure) {
-            completeChunk(lease, null, completed);
+        } catch (RuntimeException failure) {
+            completeFailedChunk(lease, completed, failure);
         }
     }
 
@@ -226,7 +206,7 @@ public class FactionValueCheck implements Runnable {
                                                   Set<Material> valuedBlocks) {
         Map<String, Integer> counts = new HashMap<>();
 
-        if (maxY <= minY) return counts;
+        if (maxY <= minY) throw new IllegalArgumentException("Invalid chunk height range");
 
         int minSectionY = minY >> 4;
         int maxSectionY = (maxY - 1) >> 4;
@@ -261,31 +241,39 @@ public class FactionValueCheck implements Runnable {
         if (!completed.compareAndSet(false, true)) return;
 
         try {
-            if (isActive() && blockCounts != null) {
-                for (Map.Entry<String, Integer> count : blockCounts.entrySet()) {
-                    factionValue.mergeBlockValue(count.getKey(), count.getValue());
-                }
+            if (!isActive() || blockCounts == null) {
+                failedChunks++;
+                return;
             }
-
-            if (isActive()) processTileEntities(lease.getChunk());
+            processTileEntities(lease.getChunk());
+            for (Map.Entry<String, Integer> count : blockCounts.entrySet()) {
+                factionValue.mergeBlockValue(count.getKey(), count.getValue());
+            }
+            successfulChunks++;
+        } catch (RuntimeException failure) {
+            failedChunks++;
+            if (firstFailure == null) firstFailure = failure;
         } finally {
             finishChunk(lease);
         }
     }
 
     private synchronized void completeFailedChunk(PlatformRuntime.ChunkLease lease,
-                                                  AtomicBoolean completed) {
+                                                  AtomicBoolean completed, Throwable failure) {
         if (!completed.compareAndSet(false, true)) return;
+        failedChunks++;
+        if (firstFailure == null) firstFailure = failure;
         finishChunk(lease);
     }
 
     private void finishChunk(PlatformRuntime.ChunkLease lease) {
         try {
             if (lease != null) lease.close();
+        } catch (RuntimeException failure) {
+            failedChunks++;
+            if (firstFailure == null) firstFailure = failure;
         } finally {
             pendingChunks--;
-
-            if (isActive() && queueChunks.isEmpty() && pendingChunks == 0) finishUpdate();
         }
     }
 
@@ -300,17 +288,17 @@ public class FactionValueCheck implements Runnable {
                 CreatureSpawner spawner = (CreatureSpawner) state;
 
                 EntityType type = spawner.getSpawnedType();
-                if (!valuedSpawners.contains(type)) continue;
+                if (!settings.getSpawnerValues().containsKey(type)) continue;
 
-                com.massivecraft.factions.objects.BlockCoordinates coordinates = new com.massivecraft.factions.objects.BlockCoordinates(
+                BlockCoordinates coordinates = new BlockCoordinates(
                         state.getX(),
                         state.getY(),
                         state.getZ(),
                         state.getWorld().getName()
                 );
 
-                int stackedAmount = SpawnerHook.getInstance().getSpawnerStackCount(spawner.getLocation());
-                FactionSpawnerValue existing = cachedValue.getSpawnerValue(coordinates);
+                int stackedAmount = SpawnerHook.getInstance().readStackCountForScan(spawner.getLocation());
+                FactionSpawnerValue existing = cachedValue == null ? null : cachedValue.getSpawnerValue(coordinates);
 
                 if (existing != null && existing.getEntityType() == type) {
                     existing.setAmount(stackedAmount);
@@ -332,33 +320,66 @@ public class FactionValueCheck implements Runnable {
                 if (item == null || item.getType() == Material.AIR) continue;
 
                 String serialized = ItemFingerprint.of(item);
-                if (!valuedItems.contains(serialized)) continue;
+                if (!settings.getItemValues().containsKey(serialized)) continue;
 
                 factionValue.mergeItemValue(serialized, item.getAmount());
             }
         }
     }
 
+    private void beginAttempt() {
+        attempt++;
+        settings = AtlasConfig.getInstance().getFactionTop();
+        missingChunks = 0;
+        failedChunks = 0;
+        successfulChunks = 0;
+        factionValue = new FactionValue(faction);
+        plannedChunks = ownedChunks();
+        queueChunks.addAll(plannedChunks);
+    }
+
+    // Publish only from the global task after every region callback has released its lease.
     private void finishUpdate() {
-        TaskScheduler.TaskHandle activeTask = task;
-        task = null;
-
-        if (activeTask == null || activeTask.isCancelled()) return;
-        activeTask.cancel();
-
-        ValueData.put(faction.getId(), factionValue);
-        FactionTopUpdate.next();
-    }
-
-    private ArrayDeque<ChunkCoordinates> getChunks(Region region) {
-
-        ArrayDeque<ChunkCoordinates> arrayDeque = new ArrayDeque<>();
-
-        for (ChunkCoordinates chunkCoordinates : region.getClaims()) {
-            arrayDeque.add(chunkCoordinates);
+        Factions factions = Factions.getInstance();
+        boolean stillExists = factions.getFactionById(faction.getId()) == faction;
+        if (stillExists) {
+            boolean complete = successfulChunks == plannedChunks.size() && failedChunks == 0 && missingChunks == 0;
+            if (complete) factionValue.setLastCheckValue(factionValue.calculate());
+            boolean unchanged = settings == AtlasConfig.getInstance().getFactionTop()
+                    && plannedChunks.equals(ownedChunks());
+            if (unchanged && complete) {
+                factionValue.setLastCheckTimeStamp(System.currentTimeMillis());
+                // A region may disband this faction while the score is being calculated.
+                synchronized (factions) {
+                    if (factions.getFactionById(faction.getId()) == faction) {
+                        ValueData.put(faction.getId(), factionValue);
+                        // A concurrent reload can finish invalidating the old scores just before this put.
+                        if (settings != AtlasConfig.getInstance().getFactionTop()) factionValue.setScanIncomplete(true);
+                    }
+                }
+            } else {
+                if (attempt < MAX_ATTEMPTS) {
+                    beginAttempt();
+                    return;
+                }
+                if (cachedValue != null) cachedValue.setScanIncomplete(true);
+                TL.print(Level.WARNING, "Incomplete value scan for faction " + faction.getId()
+                        + " after " + attempt + " attempts. Counted " + successfulChunks + ", missing "
+                        + missingChunks + ", failed " + failedChunks + ", territory or settings changed " + !unchanged
+                        + ". No replacement value was published.", firstFailure);
+            }
         }
-
-        return arrayDeque;
+        task.cancel();
+        task = null;
+        FactionTopUpdate.next(!stillExists || factionValue.isVerified());
     }
 
+    private Set<ChunkCoordinates> ownedChunks() {
+        Set<ChunkCoordinates> chunks = new HashSet<>();
+        for (FLocation location : Board.getInstance().getAllClaims(faction)) {
+            if (settings.isValueInsideBaseRegion() && !faction.isInsideBaseRegion(location)) continue;
+            chunks.add(new ChunkCoordinates(location.getX(), location.getZ(), location.getWorldName()));
+        }
+        return chunks;
+    }
 }

@@ -134,15 +134,27 @@ public final class MenuAdapter {
                 String itemPath = path + '.' + key;
                 if (!config.isConfigurationSection(itemPath)) continue;
 
+                List<?> rawCommands = config.getList(itemPath + ".commands", Collections.emptyList());
+                int cost = config.getInt(itemPath + ".cost", -1);
+                int slot = config.getInt(itemPath + ".slot", -1);
+                if (!config.isInt(itemPath + ".cost") || cost < 0 || !config.isInt(itemPath + ".slot") || slot < 0
+                        || rawCommands.isEmpty() || rawCommands.stream().anyMatch(ShopItems::invalidCommand)) {
+                    plugin.getLogger().warning("Skipping invalid or unconfigured shop offer " + itemPath);
+                    continue;
+                }
                 items.add(new MenuEntry.Shop(
-                        key,
-                        itemPath,
-                        config.getInt(itemPath + ".slot", -1),
-                        config.getInt(itemPath + ".cost", 0),
-                        immutableStrings(config.getStringList(itemPath + ".commands"))
+                        key, itemPath, slot, cost, immutableStrings(config.getStringList(itemPath + ".commands"))
                 ));
             }
             return Collections.unmodifiableList(items);
+        }
+
+        private static boolean invalidCommand(Object raw) {
+            if (!(raw instanceof String)) return true;
+            String command = (String) raw;
+            String trimmed = command.trim();
+            return trimmed.isEmpty() || trimmed.toLowerCase(Locale.ROOT).startsWith("your command here")
+                    || command.indexOf('\n') >= 0 || command.indexOf('\r') >= 0;
         }
     }
 

@@ -8,7 +8,7 @@ Use the rankings to see which faction has the highest measured value. Leaders ca
 | `/f ptop` | Show the leaderboard ordered by potential value. |
 | `/f top update` | Request a fresh calculation as an operator or bypassing administrator. |
 
-The bundled rules count value inside the base region by default. Set block and spawner values under `factiontop-settings` in `factions.yml`. The bundled ranking shows ten entries per page and processes 30 chunks per tick. The update interval below is 30 minutes.
+The bundled rules count owned chunks inside the base region. Set block and spawner values under `factiontop-settings` in `factions.yml`. The bundled ranking shows ten entries per page. The scan submits up to 30 chunks per batch every five ticks and caps outstanding loads at the same number. The update interval below is 30 minutes.
 
 ```yaml
 factiontop-settings:
@@ -16,3 +16,25 @@ factiontop-settings:
   chunks-per-tick: 30
   update-interval: 1800000
 ```
+
+## Which scores are verified?
+
+A scan publishes a result only when every selected chunk succeeds and the set of eligible chunks still matches at completion. Missing worlds, failed chunk reads and changes in territory trigger one fresh attempt. The console reports successful, missing and failed counts if that attempt also fails.
+
+| Situation | What players see |
+| --- | --- |
+| Complete scan, including an empty base | A measured score, which can legitimately be zero |
+| Incomplete scan with a prior measurement | The previous measured total and its age. Potential value remains an estimate. |
+| No complete scan on record | Unranked until the first successful scan |
+
+Ties use the faction ID in lexical order. The change shown in the tooltip compares current value with the last complete scan. Live spawner maturation can change the current figure between scans.
+
+Only changes in current value trigger takeover announcements. A change in potential value alone is silent. Announcements require two verified standings and a positive lead over the displaced faction. A rename, a tie or a removed faction alone produces no announcement.
+
+## Before awarding prizes
+
+Run `/f top update` and wait for the completion message. After a restart or successful configuration reload, prior scores remain provisional until a successful scan. If settings reload during the update, run it again before awarding prizes. Older files with no scan timestamp need a first full scan.
+
+An unavailable stack count from an active spawner provider triggers the same retry as a failed chunk read. If the retry fails, check the server log and the provider before running the update again. Servers without a stacking provider still count one spawner per block.
+
+With PlaceholderAPI, `%factionsuuid_faction_value_verified%` returns `true` for an online member whose faction has a verified measurement. Require a successful update and verified results before using the standings for awards. Atlas stores [payout contact information](faction-payout-contact.md). Staff or external plugins handle actual payouts.

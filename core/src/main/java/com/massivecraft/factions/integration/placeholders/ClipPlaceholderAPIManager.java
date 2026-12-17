@@ -220,6 +220,9 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
         if (parts.length != 3 && parts.length != 4) return null;
 
         FactionValue factionValue = ValueData.get(faction.getId());
+        if ("faction_value_verified".equals(placeholder)) {
+            return Boolean.toString(factionValue != null && factionValue.isVerified());
+        }
         if (factionValue == null) return "0";
 
         String valueType = parts[parts.length - 1];
@@ -231,7 +234,8 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
             case "item":
                 return String.valueOf(factionValue.getItemTotal());
             case "total":
-                return String.valueOf(factionValue.getTotal());
+                return String.valueOf(factionValue.isScanIncomplete()
+                        ? factionValue.getLastCheckValue() : factionValue.getTotal());
             default:
                 return null;
         }

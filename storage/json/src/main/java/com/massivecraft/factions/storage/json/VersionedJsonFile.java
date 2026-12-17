@@ -37,8 +37,8 @@ public final class VersionedJsonFile<T> {
     private static final Logger LOGGER = Logger.getLogger(VersionedJsonFile.class.getName());
     private static final ConcurrentMap<String, Lock> FILE_LOCKS = new ConcurrentHashMap<>();
 
-    private final File file;
-    private final File backupFile;
+    final File file;
+    final File backupFile;
     private final File corruptFile;
     private final Gson gson;
     private final Type dataType;
@@ -46,7 +46,7 @@ public final class VersionedJsonFile<T> {
     private final Consumer<T> dataProcessor;
     private final int currentFormatVersion;
     private final Map<Integer, JsonDataMigration> migrations;
-    private final Lock fileLock;
+    final Lock fileLock;
 
     public VersionedJsonFile(File file, Gson gson, Type dataType, Supplier<T> defaultSupplier,
                              Consumer<T> dataProcessor) {
@@ -80,21 +80,19 @@ public final class VersionedJsonFile<T> {
         fileLock.lock();
 
         try {
-            requireRegularFileOrMissing(file, "live JSON path");
-            requireRegularFileOrMissing(backupFile, "JSON backup path");
+            checkStoragePaths();
 
             if (!file.exists()) {
                 if (backupFile.exists()) {
                     return recoverFromBackup(null);
                 }
 
-                T defaultValue = defaultSupplier.get();
-                if (defaultValue != null) dataProcessor.accept(defaultValue);
-                return defaultValue;
+                return defaultValue();
             }
 
+            byte[] live = read(file);
             try {
-                return decode(read(file), file);
+                return decode(live, file);
             } catch (UnsupportedJsonFormatException ex) {
                 throw ex;
             } catch (JsonStorageException ex) {
@@ -103,6 +101,12 @@ public final class VersionedJsonFile<T> {
         } finally {
             fileLock.unlock();
         }
+    }
+
+    T defaultValue() {
+        T value = defaultSupplier.get();
+        if (value != null) dataProcessor.accept(value);
+        return value;
     }
 
     public void save(T data) {
@@ -127,11 +131,7 @@ public final class VersionedJsonFile<T> {
         fileLock.lock();
 
         try {
-            requireRegularFileOrMissing(file, "live JSON path");
-            requireRegularFileOrMissing(backupFile, "JSON backup path");
-
-            decode(replacement, file);
-            prepareBackup();
+            prepareReplacement(replacement);
             writeReplacement(file, replacement);
         } finally {
             fileLock.unlock();
@@ -142,9 +142,17 @@ public final class VersionedJsonFile<T> {
         fileLock.lock();
 
         try {
-            return file.exists() || backupFile.exists();
+            return file.exists() || backupFile.exists() || corruptFile.exists();
         } finally {
             fileLock.unlock();
+        }
+    }
+
+    void checkStoragePaths() {
+        requireRegularFileOrMissing(file, "live JSON path");
+        requireRegularFileOrMissing(backupFile, "JSON backup path");
+        if (!file.exists() && !backupFile.exists() && corruptFile.exists()) {
+            throw new JsonStorageException("Only quarantined JSON data remains. Restore or inspect " + corruptFile);
         }
     }
 
@@ -211,7 +219,7 @@ public final class VersionedJsonFile<T> {
         }
     }
 
-    private T decode(byte[] content, File source) {
+    T decode(byte[] content, File source) {
         try {
             JsonElement root = new JsonParser().parse(new String(content, StandardCharsets.UTF_8));
 
@@ -288,24 +296,28 @@ public final class VersionedJsonFile<T> {
         return result;
     }
 
-    private void prepareBackup() {
+    private void prepareReplacement(byte[] replacement) {
+        checkStoragePaths();
+        decode(replacement, file);
         if (!file.exists()) return;
 
         byte[] current = read(file);
 
         try {
             decode(current, file);
-            writeReplacement(backupFile, current);
         } catch (UnsupportedJsonFormatException ex) {
             throw ex;
         } catch (JsonStorageException ex) {
             quarantineLiveFile();
             LOGGER.log(Level.WARNING, "Quarantined invalid JSON file before saving replacement: {0}",
                     corruptFile.getName());
+            return;
         }
+
+        writeReplacement(backupFile, current);
     }
 
-    private void quarantineLiveFile() {
+    void quarantineLiveFile() {
         try {
             moveReplace(file.toPath(), corruptFile.toPath());
         } catch (IOException ex) {
@@ -313,35 +325,55 @@ public final class VersionedJsonFile<T> {
         }
     }
 
-    private void writeReplacement(File target, byte[] content) {
-        File parent = target.getAbsoluteFile().getParentFile();
+    static void writeReplacement(File target, byte[] content) {
+        File temporary = new File(target.getPath() + ".tmp");
+        try {
+            writeTemporary(temporary, content);
+            publish(temporary, target);
+        } finally {
+            discardTemporary(temporary);
+        }
+    }
+
+    static void writeTemporary(File temporary, byte[] content) {
+        File parent = temporary.getAbsoluteFile().getParentFile();
 
         if (parent != null && !parent.isDirectory() && !parent.mkdirs() && !parent.isDirectory()) {
             throw new JsonStorageException("Failed to create JSON storage directory: " + parent);
         }
 
-        File temporary = new File(target.getPath() + ".tmp");
+        if (Files.isSymbolicLink(temporary.toPath())) {
+            throw new JsonStorageException("Refusing to write through a temporary JSON symlink: " + temporary);
+        }
+        requireRegularFileOrMissing(temporary, "temporary JSON path");
 
-        try {
-            try (FileOutputStream output = new FileOutputStream(temporary)) {
-                output.write(content);
-                output.flush();
-                output.getFD().sync();
-            }
-
-            moveReplace(temporary.toPath(), target.toPath());
+        try (FileOutputStream output = new FileOutputStream(temporary)) {
+            output.write(content);
+            output.flush();
+            output.getFD().sync();
         } catch (IOException ex) {
-            throw new JsonStorageException("Failed to replace JSON file safely: " + target, ex);
-        } finally {
-            try {
-                Files.deleteIfExists(temporary.toPath());
-            } catch (IOException ex) {
-                LOGGER.log(Level.FINE, "Failed to remove temporary JSON file " + temporary, ex);
-            }
+            throw new JsonStorageException("Failed to write temporary JSON file: " + temporary, ex);
         }
     }
 
-    private byte[] read(File source) {
+    static void publish(File temporary, File target) {
+        try {
+            moveReplace(temporary.toPath(), target.toPath());
+        } catch (IOException ex) {
+            throw new JsonStorageException("Failed to replace JSON file safely: " + target, ex);
+        }
+    }
+
+    static void discardTemporary(File temporary) {
+        if (!temporary.isFile() || Files.isSymbolicLink(temporary.toPath())) return;
+        try {
+            Files.deleteIfExists(temporary.toPath());
+        } catch (IOException ex) {
+            LOGGER.log(Level.FINE, "Failed to remove temporary JSON file " + temporary, ex);
+        }
+    }
+
+    static byte[] read(File source) {
         try {
             return Files.readAllBytes(source.toPath());
         } catch (IOException ex) {
