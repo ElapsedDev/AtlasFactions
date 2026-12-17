@@ -5,6 +5,7 @@ import com.massivecraft.factions.Board;
 import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
@@ -51,7 +52,7 @@ public class CmdStuck extends FCommand {
         Long expiresAt = cache.getFactionStuckExpiration(player.getUniqueId());
 
         if (expiresAt != null) {
-            long wait = expiresAt - System.currentTimeMillis();
+            long wait = expiresAt - GameTime.millis();
             String time = DurationFormatUtils.formatDuration(wait, TL.COMMAND_STUCK_TIMEFORMAT.toString(), true);
             TL.COMMAND_STUCK_EXISTS.send(context.player, new Refactor("<time>", time));
         } else {
@@ -115,9 +116,9 @@ public class CmdStuck extends FCommand {
                     }
             );
 
-            long expiration = System.currentTimeMillis() + (delay * 1000);
+            long expiration = GameTime.millis() + (delay * 1000);
             cache.trackFactionStuck(player.getUniqueId(), task, expiration);
-            long wait = expiration - System.currentTimeMillis();
+            long wait = expiration - GameTime.millis();
             String time = DurationFormatUtils.formatDuration(wait, TL.COMMAND_STUCK_TIMEFORMAT.toString(), true);
             TL.COMMAND_STUCK_START.send(context.player, new Refactor("<time>", time));
         }

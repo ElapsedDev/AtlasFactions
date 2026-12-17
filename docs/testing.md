@@ -28,6 +28,42 @@ stop after the first failure, and reject an otherwise successful run that contai
 Tests use temporary directories and synthetic data. They must not read or overwrite a developer's
 server data directory.
 
+## Command and gameplay tests
+
+Run `./gradlew mockTest` from the repository root with JDK 21. It runs all the MockBukkit
+scenarios once. No Minecraft server, online account or GitHub Actions runner is required.
+For a shorter feedback loop, choose the task that covers your change.
+
+| Local command | What it checks |
+| --- | --- |
+| `./gradlew testCommands` | Registered paths and aliases, arguments, access checks, tab completion, messages and menus |
+| `./gradlew testPermissions` | Bukkit grants and denials, permission kits, console access, membership, roles, faction actions and bypass |
+| `./gradlew testGameplay` | Multi-player scenarios, claims, raids, resources, rewards, protection events and scheduled tasks |
+
+The focused tasks overlap. Run `./gradlew :core:mockTest --tests '*TerritoryTest'` to replay a
+single class. Open `core/build/reports/tests/<task>/index.html` for the test names, timings and
+failures. The standard `checkModern`, `check` and `testAll` tasks already include `mockTest`.
+
+### Adding a command or changing a permission
+
+1. Review the command's aliases, arguments, allowed senders, permission node, faction action
+   and lock behavior against [the command list](../core/src/mockTest/resources/commands.txt).
+   Edit the affected rows when the change is intentional. The tests read the live command
+   tree and fail on unexpected changes to the list.
+2. Add a scenario under [mockTest](../core/src/mockTest/java/com/massivecraft/factions).
+   Dispatch the command as a player with the required access. Assert the resulting state,
+   message or inventory. For a denied or cancelled action, check that state stays unchanged.
+3. For a deadline, use `advance(Duration)` to move the gameplay clock instantly. Use `ticks(n)`
+   to run the scheduler and advance time by 50 ms per tick. Check both sides of the deadline.
+   Each scenario starts with a fresh mock server and restores the system clock on shutdown.
+
+Routing tests use the command lock to check valid argument counts without triggering staff
+actions. Separate scenarios check [pending invitations](features/invitations-and-bans.md),
+[alt list](features/alternate-accounts.md) pagination and access changes while the menu is open. The tests
+register `inspect` on a mock server to check its routing and toggle. A live provider is still
+needed to verify block history. Real economy transfers, platform scheduling and exact server
+versions require separate integration checks.
+
 ## Storage and gameplay regression checks
 
 Run the storage regressions and the focused MockBukkit cases from the repository root.

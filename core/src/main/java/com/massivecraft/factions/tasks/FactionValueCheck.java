@@ -5,6 +5,7 @@ import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.compatibility.Compatibility;
 import com.massivecraft.factions.compatibility.CompatibilityAdapter;
 import com.massivecraft.factions.config.AtlasConfig;
@@ -348,7 +349,7 @@ public class FactionValueCheck implements Runnable {
             boolean unchanged = settings == AtlasConfig.getInstance().getFactionTop()
                     && plannedChunks.equals(ownedChunks());
             if (unchanged && complete) {
-                factionValue.setLastCheckTimeStamp(System.currentTimeMillis());
+                factionValue.setLastCheckTimeStamp(GameTime.millis());
                 // A region may disband this faction while the score is being calculated.
                 synchronized (factions) {
                     if (factions.getFactionById(faction.getId()) == faction) {

@@ -57,7 +57,7 @@ public class MapFLocToStringSetTypeAdapter
                         names.add(nameElement.getAsString());
                     }
 
-                    locationMap.put(new FLocation(worldName, x, z), names);
+                    if (!names.isEmpty()) locationMap.put(new FLocation(worldName, x, z), names);
                 }
             }
 

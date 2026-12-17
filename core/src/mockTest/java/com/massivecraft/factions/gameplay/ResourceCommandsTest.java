@@ -1,0 +1,126 @@
+package com.massivecraft.factions.gameplay;
+
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.GameplayTest;
+import com.massivecraft.factions.Records;
+import com.massivecraft.factions.modules.records.FactionAction;
+import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.util.EXPUtility;
+import org.bukkit.Material;
+import org.bukkit.inventory.ItemStack;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ResourceCommandsTest extends GameplayTest {
+
+    private PlayerMock leader;
+    private PlayerMock staff;
+    private Faction faction;
+
+    @BeforeEach
+    void setUp() {
+        leader = player("Leader", Permission.CREATE, Permission.BANK, Permission.TNTFILL, Permission.VAULT);
+        staff = player("Staff", Permission.MANAGE_POINTS, Permission.EXP_ADMIN, Permission.BANK_ADMIN,
+                Permission.TNT_ADMIN);
+        faction = create(leader, "River");
+    }
+
+    @Test
+    void staffAdjustmentsAffectOnlyTheRequestedBalance() {
+        dispatch(staff, "money add River 80");
+        dispatch(staff, "exp add River 30");
+        dispatch(staff, "tnt add River 35");
+        dispatch(staff, "points give River 18");
+        assertEquals(80, faction.getBalance());
+        assertEquals(30, faction.getExp());
+        assertEquals(35, faction.getTNT());
+        assertEquals(18, faction.getPoints());
+
+        dispatch(staff, "bank remove River 15");
+        dispatch(staff, "exp remove River 10");
+        dispatch(staff, "tnt remove River 7");
+        dispatch(staff, "points take River 4");
+        assertEquals(65, faction.getBalance());
+        assertEquals(20, faction.getExp());
+        assertEquals(28, faction.getTNT());
+        assertEquals(14, faction.getPoints());
+        dispatch(leader, "points clear River");
+        assertEquals(14, faction.getPoints());
+    }
+
+    @Test
+    void transfersWithNoEconomyProviderLeaveTheBalanceAndHistoryIntact() {
+        faction.depositMoney(200);
+        dispatch(leader, "money deposit 20");
+        assertEquals(200, faction.getBalance());
+        dispatch(leader, "money withdraw all");
+        assertEquals(200, faction.getBalance());
+        assertTrue(Records.getInstance().getRecords(faction, FactionAction.BANK).isEmpty());
+    }
+
+    @Test
+    void experienceDepositsAndWithdrawalsConserveBothBalances() {
+        EXPUtility.addEXP(50, leader);
+        dispatch(leader, "exp deposit 51");
+        assertEquals(0, faction.getExp());
+        dispatch(leader, "exp deposit 20");
+        assertEquals(20, faction.getExp(), () -> messages(leader));
+        assertEquals(30, leader.getTotalExperience());
+        dispatch(leader, "exp withdraw 21");
+        assertEquals(20, faction.getExp());
+        dispatch(leader, "exp withdraw 12");
+        assertEquals(8, faction.getExp());
+        assertEquals(42, leader.getTotalExperience());
+        assertEquals(2, Records.getInstance().getRecords(faction, FactionAction.BANK).size());
+    }
+
+    @Test
+    void tntTransfersRespectInventorySpaceAndNeverSpendUndeliveredItems() {
+        leader.getInventory().setItem(0, new ItemStack(Material.TNT, 5));
+        leader.getInventory().setItem(9, new ItemStack(Material.TNT, 15));
+        dispatch(leader, "tnt deposit 21");
+        assertEquals(0, faction.getTNT());
+        dispatch(leader, "tnt deposit 12");
+        assertEquals(12, faction.getTNT(), () -> messages(leader));
+        assertNull(leader.getInventory().getItem(0));
+        assertEquals(8, leader.getInventory().getItem(9).getAmount());
+
+        // MockBukkit also considers auxiliary player slots when inserting items.
+        for (int slot = 0; slot < leader.getInventory().getSize(); slot++) {
+            leader.getInventory().setItem(slot, new ItemStack(Material.STONE, 64));
+        }
+        leader.getInventory().setItem(1, new ItemStack(Material.TNT, 61));
+        dispatch(leader, "tnt withdraw 10");
+        assertEquals(64, leader.getInventory().getItem(1).getAmount());
+        assertEquals(9, faction.getTNT());
+        dispatch(leader, "tnt withdraw 9");
+        assertEquals(9, faction.getTNT());
+        assertEquals(2, Records.getInstance().getRecords(faction, FactionAction.BANK).size());
+    }
+
+    @Test
+    void fillingOutsideControlledLandLeavesTheVaultUntouched() {
+        faction.depositTNT(64);
+        dispatch(leader, "tnt fill 10 5");
+        assertEquals(64, faction.getTNT());
+    }
+
+    @Test
+    void invalidVaultAmountsNeverChangeTheLedger() {
+        for (String asset : new String[] {"exp", "tnt", "money"}) {
+            for (String amount : new String[] {"0", "-1", "invalid", "2147483648"}) {
+                dispatch(staff, asset + " add River " + amount);
+                dispatch(leader, asset + " withdraw " + amount);
+                assertEquals(0, faction.getExp());
+                assertEquals(0, faction.getBalance());
+                assertEquals(0, faction.getTNT());
+            }
+        }
+        assertTrue(Records.getInstance().getRecords(faction, FactionAction.BANK).isEmpty());
+    }
+}

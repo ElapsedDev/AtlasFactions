@@ -346,7 +346,7 @@ public class FactionsPlayerListener implements Listener {
         ((MemoryFPlayer) me).setName(player.getName());
 
         // Update the lastLoginTime for this fplayer
-        me.setLastLoginTime(System.currentTimeMillis());
+        me.setLastLoginTime(GameTime.millis());
 
         // Store player's current FLocation and notify them where they are
         me.setLastStoodAt(new FLocation(player.getLocation()));
@@ -399,7 +399,7 @@ public class FactionsPlayerListener implements Listener {
         // Make sure player's power is up to date when they log off.
         me.getPower();
         // and update their last login time to point to when the logged off, for auto-remove routine
-        me.setLastLoginTime(System.currentTimeMillis());
+        me.setLastLoginTime(GameTime.millis());
         // cache kills / deaths
         me.logout();
 

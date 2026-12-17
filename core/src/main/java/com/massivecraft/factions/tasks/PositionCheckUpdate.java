@@ -8,6 +8,7 @@ import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.FactionSettings;
 import com.massivecraft.factions.event.FPlayerEnteredFactionEvent;
@@ -125,7 +126,7 @@ public class PositionCheckUpdate implements Runnable {
 
         if (fPlayer.isMapAutoUpdating()) {
             UUID playerId = player.getUniqueId();
-            long currentTime = System.currentTimeMillis();
+            long currentTime = GameTime.millis();
             Long nextUpdate = mapUpdateTimes.get(playerId);
 
             if (nextUpdate != null && nextUpdate > currentTime) {

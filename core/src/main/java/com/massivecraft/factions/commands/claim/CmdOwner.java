@@ -1,6 +1,10 @@
 package com.massivecraft.factions.commands.claim;
 
-import com.massivecraft.factions.*;
+import com.massivecraft.factions.Board;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.FLocation;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
@@ -40,11 +44,6 @@ public class CmdOwner extends FCommand {
             return;
         }
 
-        if (!hasBypass && Conf.ownedAreasLimitPerFaction > 0 && context.faction.getCountOfClaimsWithOwners() >= Conf.ownedAreasLimitPerFaction) {
-            TL.COMMAND_OWNER_LIMIT.send(context.player, new Refactor("<limit>", Conf.ownedAreasLimitPerFaction));
-            return;
-        }
-
         if (!hasBypass && !context.assertMinRole(Conf.ownedAreasModeratorsCanSet ? Role.MODERATOR : Role.LEADER)) {
             return;
         }
@@ -64,7 +63,7 @@ public class CmdOwner extends FCommand {
             }
         }
 
-        FPlayer target = context.argAsBestFPlayerMatch(0, context.fPlayer);
+        FPlayer target = context.argIsSet(0) ? context.argAsBestFPlayerMatch(0) : context.fPlayer;
         if (target == null) {
             return;
         }
@@ -86,6 +85,13 @@ public class CmdOwner extends FCommand {
         if (context.faction.isPlayerInOwnerList(target, flocation)) {
             context.faction.removePlayerAsOwner(target, flocation);
             TL.COMMAND_OWNER_REMOVED.send(context.player, new Refactor("<player>", playerName));
+            return;
+        }
+
+        if (!hasBypass && Conf.ownedAreasLimitPerFaction > 0
+                && !context.faction.doesLocationHaveOwnersSet(flocation)
+                && context.faction.getCountOfClaimsWithOwners() >= Conf.ownedAreasLimitPerFaction) {
+            TL.COMMAND_OWNER_LIMIT.send(context.player, new Refactor("<limit>", Conf.ownedAreasLimitPerFaction));
             return;
         }
 

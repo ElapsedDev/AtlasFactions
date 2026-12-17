@@ -5,6 +5,7 @@ import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.event.LandClaimEvent;
 import com.massivecraft.factions.message.Refactor;
@@ -46,7 +47,7 @@ public final class ClaimAttempt {
         if (raid != null && previous == faction) return false;
         if (faction.getLandRounded() >= faction.getPowerRounded()) return false;
         if (!player.canClaimForFactionAtLocation(faction, location, notifyFailure)) return false;
-        if (faction.getClaimOwnership().containsKey(location) && !faction.isPlayerInOwnerList(player, location)) {
+        if (faction.doesLocationHaveOwnersSet(location) && !faction.isPlayerInOwnerList(player, location)) {
             TL.GENERIC_FPERM_OWNER_NOPERMISSION.send(player, new Refactor("<action>", "claim"));
             return false;
         }
@@ -71,7 +72,7 @@ public final class ClaimAttempt {
                     || !AtlasConfig.getInstance().getFaction().isOverclaimAllowed()
                     || previous.getRelationTo(faction).isAtLeast(Relation.TRUCE)
                     || !board.isBorderLocation(location))) return false;
-            if (raid != null && raid.isExpired(System.currentTimeMillis())) return false;
+            if (raid != null && raid.isExpired(GameTime.millis())) return false;
             board.setFactionAt(faction, location);
             if (raid != null) board.setRaidClaim(location, raid);
         }

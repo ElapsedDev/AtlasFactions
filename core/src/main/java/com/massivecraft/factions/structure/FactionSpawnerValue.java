@@ -1,5 +1,6 @@
 package com.massivecraft.factions.structure;
 
+import com.massivecraft.factions.GameTime;
 import lombok.Getter;
 import org.bukkit.entity.EntityType;
 
@@ -12,7 +13,7 @@ public class FactionSpawnerValue {
     private boolean max;
 
     public FactionSpawnerValue(EntityType type, int amount) {
-        this.placed = System.currentTimeMillis();
+        this.placed = GameTime.millis();
         this.entityType = type;
         this.amount = amount;
         this.max = false;

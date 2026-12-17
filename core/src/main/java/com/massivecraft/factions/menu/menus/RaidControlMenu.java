@@ -4,6 +4,7 @@ import com.cryptomorin.xseries.XMaterial;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.item.ItemIcons;
@@ -36,7 +37,7 @@ public class RaidControlMenu extends Menu {
 
         int counter = 0;
         RaidSettings settings = AtlasConfig.getInstance().getRaid();
-        long now = System.currentTimeMillis();
+        long now = GameTime.millis();
         clearExecutors();
         getInventory().clear();
         for (Faction faction : Factions.getInstance().getAllFactions()) {
@@ -65,7 +66,7 @@ public class RaidControlMenu extends Menu {
                 RaidSettings current = AtlasConfig.getInstance().getRaid();
                 synchronized (Factions.getInstance()) {
                     if (defender.getRaidTimer() != startedAt
-                            || !RaidTimer.forPair(current, faction, defender, System.currentTimeMillis()).isPresent()) return;
+                            || !RaidTimer.forPair(current, faction, defender, GameTime.millis()).isPresent()) return;
                     defender.endRaidTimer();
                 }
 

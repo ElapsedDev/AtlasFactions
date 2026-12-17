@@ -4,6 +4,7 @@ Pool experience points and withdraw them later. Amounts are raw XP points, so de
 
 | Command | What it does |
 | --- | --- |
+| `/f exp` | Show help. Members use `factions.vault` for help, balance, deposits and withdrawals. |
 | `/f exp balance` | Read the faction's experience balance. |
 | `/f exp deposit <amount>`, `/f exp withdraw <amount>` | Transfer XP between the player and the faction. |
 | `/f exp add <faction> <amount>`, `/f exp remove <faction> <amount>` | Adjust the stored amount with administrative access. |

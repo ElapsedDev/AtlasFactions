@@ -2,6 +2,7 @@ package com.massivecraft.factions.tasks;
 
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.message.Refactor;
@@ -15,7 +16,7 @@ public class RaidTimerControl implements Runnable {
     @Override
     public void run() {
         RaidSettings settings = AtlasConfig.getInstance().getRaid();
-        long now = System.currentTimeMillis();
+        long now = GameTime.millis();
 
         Factions factions = Factions.getInstance();
         for (Faction defender : factions.getAllFactions()) {

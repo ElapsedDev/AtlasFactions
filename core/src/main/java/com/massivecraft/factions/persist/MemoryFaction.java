@@ -8,6 +8,7 @@ import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.Records;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.RaidSettings;
@@ -231,19 +232,19 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
     public FactionPhase getPhase() {
         if (raidTimerActive) {
-            return RaidTimer.at(AtlasConfig.getInstance().getRaid(), raidTimerStart, System.currentTimeMillis())
+            return RaidTimer.at(AtlasConfig.getInstance().getRaid(), raidTimerStart, GameTime.millis())
                     .map(RaidTimer::getPhase).orElse(null);
         }
         return AtlasConfig.getInstance().getRaid().getPhases().get(phase);
     }
 
     public boolean canRosterKick() {
-        return (System.currentTimeMillis() - lastRosterKick)
+        return (GameTime.millis() - lastRosterKick)
                 >= AtlasConfig.getInstance().getMenu().getRosterRotationCooldown();
     }
 
     public boolean isShieldPending() {
-        return !((System.currentTimeMillis() - shieldCreation)
+        return !((GameTime.millis() - shieldCreation)
                 >= AtlasConfig.getInstance().getMenu().getShieldPendingTime());
     }
 
@@ -282,7 +283,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         shieldStart = pendingShieldStart;
         shieldEnd = pendingShieldEnd;
 
-        Date date = new Date();
+        Date date = new Date(GameTime.millis());
 
         shieldActive = isBetweenShieldTime(date.getHours());
     }
@@ -295,7 +296,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
             double openingValue = raidValue;
             raidTimerActive = false;
             raidTimerStart = 0;
-            previousRaid = System.currentTimeMillis();
+            previousRaid = GameTime.millis();
             raiderID = null;
             phase = 0;
             raidValue = 0;
@@ -324,7 +325,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
             raidValue = value != null && value.isVerified() && ValueData.get(id) == value
                     ? openingValue : FactionRaidAction.UNAVAILABLE;
-            raidTimerStart = System.currentTimeMillis();
+            raidTimerStart = GameTime.millis();
             raiderID = raider.getId();
             phase = initialPhase;
             raidTimerActive = true;
@@ -336,7 +337,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     public void resetRaidTimerStart() {
         synchronized (Factions.getInstance()) {
             if (!raidTimerActive) return;
-            long now = System.currentTimeMillis();
+            long now = GameTime.millis();
             RaidSettings settings = AtlasConfig.getInstance().getRaid();
             if (!RaidTimer.at(settings, raidTimerStart, now).isPresent()) return;
             raidTimerStart = now;
@@ -847,7 +848,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
     public boolean isPowerFrozen() {
         int freezeSeconds = AtlasConfig.getInstance().getFaction().getPowerFreezeSeconds();
-        return freezeSeconds != 0 && System.currentTimeMillis() - lastDeath < freezeSeconds * 1000;
+        return freezeSeconds != 0 && GameTime.millis() - lastDeath < freezeSeconds * 1000;
 
     }
 
@@ -1100,18 +1101,14 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         Relation relation = this.relationWish.get(factionId);
         if (relation != null || this.relationWish.containsKey(factionId)) return relation;
 
-        // Always default to the established neutral behavior.
         return Relation.fromString(
                 AtlasConfig.getInstance().getFaction().getDefaultRelation()
         );
     }
 
     public void setRelationWish(Faction otherFaction, Relation relation) {
-        if (this.relationWish.containsKey(otherFaction.getId()) && relation.equals(Relation.NEUTRAL)) {
-            this.relationWish.remove(otherFaction.getId());
-        } else {
-            this.relationWish.put(otherFaction.getId(), relation);
-        }
+        // An absent wish uses the configured default, which can be hostile.
+        this.relationWish.put(otherFaction.getId(), relation);
     }
 
     public int getRelationCount(Relation relation) {
@@ -1343,13 +1340,13 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         // even if all players are technically logged off, maybe someone was on
         // recently enough to not consider them officially offline yet
         return Conf.considerFactionsReallyOfflineAfterXMinutes > 0
-                && System.currentTimeMillis() < lastPlayerLoggedOffTime
+                && GameTime.millis() < lastPlayerLoggedOffTime
                 + (Conf.considerFactionsReallyOfflineAfterXMinutes * 60000);
     }
 
     public void memberLoggedOff() {
         if (this.isNormal()) {
-            lastPlayerLoggedOffTime = System.currentTimeMillis();
+            lastPlayerLoggedOffTime = GameTime.millis();
         }
     }
 
@@ -1496,6 +1493,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         if (ownerData == null) return;
 
         ownerData.remove(player.getId());
+        if (ownerData.isEmpty()) claimOwnership.remove(loc, ownerData);
     }
 
     public Set<String> getOwnerList(FLocation loc) {

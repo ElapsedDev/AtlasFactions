@@ -96,7 +96,7 @@ public class CmdCreate extends FCommand {
         // join event cannot be cancelled or you'll have an empty faction
 
         // Adding them to the roster
-        faction.getRoster().put(context.player.getUniqueId().toString(), System.currentTimeMillis());
+        faction.getRoster().put(context.player.getUniqueId().toString(), GameTime.millis());
 
         // finish setting up the FPlayer
         context.fPlayer.setFaction(faction, false);

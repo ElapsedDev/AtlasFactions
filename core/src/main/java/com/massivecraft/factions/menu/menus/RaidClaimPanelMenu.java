@@ -7,6 +7,7 @@ import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.MenuSettings;
 import com.massivecraft.factions.item.ItemIcons;
@@ -79,7 +80,7 @@ public class RaidClaimPanelMenu extends Menu {
                 return;
             }
 
-            long createdAt = System.currentTimeMillis();
+            long createdAt = GameTime.millis();
             long duration = TimeUnit.SECONDS.toMillis(seconds);
             long expiresAt = createdAt + Math.min(duration, Long.MAX_VALUE - createdAt);
 
@@ -90,7 +91,7 @@ public class RaidClaimPanelMenu extends Menu {
                 @Override
                 public boolean work() {
                     if (!canContinue() || settings != AtlasConfig.getInstance().getMenu()
-                            || System.currentTimeMillis() >= expiresAt) return false;
+                            || GameTime.millis() >= expiresAt) return false;
 
                     if (atLimit()) return false;
                     ClaimAttempt attempt = new ClaimAttempt(fPlayer, faction, currentFLocation());

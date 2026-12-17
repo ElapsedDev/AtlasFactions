@@ -8,6 +8,7 @@ import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.event.FPlayerLeaveEvent;
 import com.massivecraft.factions.event.FPlayerRoleChangeEvent;
@@ -125,8 +126,8 @@ public abstract class MemoryFPlayer implements FPlayer {
         this.isAlt = false;
         this.resetFactionData(false);
         this.power = Conf.powerPlayerStarting;
-        this.lastPowerUpdateTime = System.currentTimeMillis();
-        this.lastLoginTime = System.currentTimeMillis();
+        this.lastPowerUpdateTime = GameTime.millis();
+        this.lastLoginTime = GameTime.millis();
         this.mapAutoUpdating = false;
         this.autoClaimFor = null;
         this.autoSafeZoneEnabled = false;
@@ -391,6 +392,7 @@ public abstract class MemoryFPlayer implements FPlayer {
         // clean up any territory ownership in old faction, if there is one
         if (factionId != null && Factions.getInstance().isValidFactionId(this.getFactionId())) {
             Faction currentFaction = this.getFaction();
+            if (isAlt()) currentFaction.removeAltPlayer(this);
             currentFaction.removeFPlayer(this);
             if (currentFaction.isNormal()) {
                 currentFaction.clearClaimOwnership(this);
@@ -440,7 +442,7 @@ public abstract class MemoryFPlayer implements FPlayer {
         if (!loginPvpDisabled) {
             return false;
         }
-        if (this.lastLoginTime + (Conf.noPVPDamageToOthersForXSecondsAfterLogin * 1000) < System.currentTimeMillis()) {
+        if (this.lastLoginTime + (Conf.noPVPDamageToOthersForXSecondsAfterLogin * 1000) < GameTime.millis()) {
             this.loginPvpDisabled = false;
             return false;
         }
@@ -633,7 +635,7 @@ public abstract class MemoryFPlayer implements FPlayer {
             return; // Don't let power regen if faction power is frozen.
         }
 
-        long now = System.currentTimeMillis();
+        long now = GameTime.millis();
         long millisPassed = now - this.lastPowerUpdateTime;
         this.lastPowerUpdateTime = now;
 
@@ -676,7 +678,7 @@ public abstract class MemoryFPlayer implements FPlayer {
 
     public void losePowerFromBeingOffline() {
         if (Conf.powerOfflineLossPerDay > 0.0 && this.power > Conf.powerOfflineLossLimit) {
-            long now = System.currentTimeMillis();
+            long now = GameTime.millis();
             long millisPassed = now - this.lastPowerUpdateTime;
             this.lastPowerUpdateTime = now;
 
@@ -692,7 +694,7 @@ public abstract class MemoryFPlayer implements FPlayer {
         this.updatePower();
         this.alterPower(-Conf.powerPerDeath);
         if (hasFaction()) {
-            getFaction().setLastDeath(System.currentTimeMillis());
+            getFaction().setLastDeath(GameTime.millis());
         }
     }
 
@@ -770,10 +772,6 @@ public abstract class MemoryFPlayer implements FPlayer {
         }
 
         myFaction.removeAnnouncements(this);
-
-        if (this.isAlt()) {
-            myFaction.removeAltPlayer(this);
-        }
 
         this.resetFactionData();
 

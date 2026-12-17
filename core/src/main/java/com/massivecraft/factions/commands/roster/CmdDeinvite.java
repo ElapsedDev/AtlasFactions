@@ -1,6 +1,7 @@
 package com.massivecraft.factions.commands.roster;
 
-import com.massivecraft.factions.*;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.Records;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
@@ -10,8 +11,6 @@ import com.massivecraft.factions.modules.permissions.PermissableAction;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
-import com.massivecraft.factions.message.AtlasMessage;
-import org.bukkit.ChatColor;
 
 public class CmdDeinvite extends FCommand {
 
@@ -32,29 +31,9 @@ public class CmdDeinvite extends FCommand {
     @Override
     public void perform(CommandContext context) {
 
-        // Check if arg 0 == null do you don't have
-        // `No player "null" could be found.` message.
-        if (context.args.size() == 0 || context.args.get(0) == null) {
-            AtlasMessage msg = new AtlasMessage(TL.COMMAND_DEINVITE_CANDEINVITE.toString()).color(ChatColor.GOLD);
-            for (String id : context.faction.getInvites()) {
-                FPlayer fp = FPlayers.getInstance().getById(id);
-                String name = fp != null ? fp.getName() : id;
-                msg.then(name + " ").color(ChatColor.WHITE).tooltip(TL.COMMAND_DEINVITE_CLICKTODEINVITE.toString(new Refactor("<player>", name))).command("/" + Conf.baseCommandAliases.get(0) + " deinvite " + name);
-            }
-            context.sendMessage(msg);
-            return;
-        }
-
-        FPlayer you = context.argAsBestFPlayerMatch(0);
-
+        FPlayer you = context.argIsSet(0) ? context.argAsBestFPlayerMatch(0) : null;
         if (you == null) {
-            AtlasMessage msg = new AtlasMessage(TL.COMMAND_DEINVITE_CANDEINVITE.toString()).color(ChatColor.GOLD);
-            for (String id : context.faction.getInvites()) {
-                FPlayer fp = FPlayers.getInstance().getById(id);
-                String name = fp != null ? fp.getName() : id;
-                msg.then(name + " ").color(ChatColor.WHITE).tooltip(TL.COMMAND_DEINVITE_CLICKTODEINVITE.toString(new Refactor("<player>", name))).command("/" + Conf.baseCommandAliases.get(0) + " deinvite " + name);
-            }
-            context.sendMessage(msg);
+            CmdShowInvites.sendInvites(context, TL.COMMAND_DEINVITE_CANDEINVITE, TL.COMMAND_DEINVITE_CLICKTODEINVITE);
             return;
         }
 

@@ -25,7 +25,9 @@ Start with JDK 21 and the included Gradle wrapper. The first build needs interne
 | Spigot/Paper 1.17.1 and newer targets, including version-specific Folia code | `./gradlew verifyModernArtifact` | Public Maven dependencies |
 | Spigot 1.8.8, 1.12.2 or 1.16.5 | `./gradlew verifyLegacyArtifact` | All three exact Spigot implementations installed with BuildTools |
 
-Use `gradlew.bat` on Windows. For a build with unit, configuration and artifact checks, run `./gradlew checkModern`. The included GitHub Actions workflow runs that command on pushes and pull requests. The shaded plugin appears in `build/libs/`. The current source candidate still needs live verification on each exact server build. [Build inputs](docs/dependencies.md) · [Compatibility](docs/compatibility.md) · [Release verification](docs/release.md)
+Use `gradlew.bat` on Windows. Run `./gradlew mockTest` for [local command, permission and gameplay tests](docs/testing.md#command-and-gameplay-tests). Run `./gradlew checkModern` to include unit, configuration and artifact checks. The existing GitHub Actions workflow runs `checkModern` on pushes and pull requests.
+
+The shaded plugin appears in `build/libs/`. The current source candidate still needs live verification on each exact server build. [Build inputs](docs/dependencies.md) · [Compatibility](docs/compatibility.md) · [Release verification](docs/release.md)
 
 ## Start a server
 

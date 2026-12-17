@@ -109,7 +109,7 @@ public class CmdUnclaim extends FCommand {
                 return false;
             }
         } else if (targetFaction.isWarZone()) {
-            if (Permission.MANAGE_SAFE_ZONE.has(context.sender)) {
+            if (Permission.MANAGE_WAR_ZONE.has(context.sender)) {
                 Board.getInstance().removeAt(target);
                 TL.COMMAND_UNCLAIM_WARZONE_SUCCESS.send(context.player);
                 return true;
@@ -133,7 +133,8 @@ public class CmdUnclaim extends FCommand {
             return true;
         }
 
-        if (targetFaction.getClaimOwnership().containsKey(target) && !targetFaction.isPlayerInOwnerList(context.fPlayer, target)) {
+        if (targetFaction.doesLocationHaveOwnersSet(target)
+                && !targetFaction.isPlayerInOwnerList(context.fPlayer, target)) {
             TL.GENERIC_FPERM_OWNER_NOPERMISSION.send(context.player, new Refactor("<action>", "unclaim"));
             return false;
         }

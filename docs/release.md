@@ -14,6 +14,10 @@ python3 scripts/package-source.py
 
 The script writes build/public/AtlasFactions-source.zip from the public source, resource, documentation and wrapper inputs. It preserves the executable wrapper and uses fixed archive timestamps. Initialize a fresh public repository from the extracted files when the development repository has private history.
 
+Run `python3 scripts/test_source_package.py` after packaging to check the archive, wrapper permissions, command test data and printable guide. This separate check uses Poppler's `pdftotext` on your PATH. The Gradle build and packaging script do not require Poppler.
+
+Extract the ZIP into an empty directory and run `./gradlew checkModern` from the extracted `AtlasFactions` directory. This checks that the build and tests work with only the distributed files.
+
 ## Server-free release gate
 
 Run the complete release-candidate gate from the repository root:

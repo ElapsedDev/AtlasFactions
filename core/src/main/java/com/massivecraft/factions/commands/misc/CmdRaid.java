@@ -2,6 +2,7 @@ package com.massivecraft.factions.commands.misc;
 
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
@@ -33,7 +34,7 @@ public class CmdRaid extends FCommand {
     public void perform(CommandContext context) {
 
         RaidSettings settings = AtlasConfig.getInstance().getRaid();
-        long now = System.currentTimeMillis();
+        long now = GameTime.millis();
         if (context.fPlayer.isAdminBypassing()) {
             for (Faction faction : Factions.getInstance().getAllFactions()) {
                 showRaid(context, faction, settings, now);

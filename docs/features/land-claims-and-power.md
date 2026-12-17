@@ -10,6 +10,12 @@ Each claim assigns a Minecraft chunk to a faction. Check the map and your power 
 | `/f power [player]`, `/f lowpower` | Check power or find members with low power. |
 | `/f owner [player]`, `/f ownerlist` | Manage or display the owners assigned to the current claim. |
 
+Use `/f owner <player>` to add or remove a member. An unknown name leaves the claim unchanged. With no name, `/f owner` assigns you to an unowned claim or clears all owners from an owned claim.
+
+The owned claim limit counts chunks with named owners. You can edit existing owners at the limit. Removing the last owner frees a slot and restores the usual faction rules for unclaiming that chunk.
+
+Unclaiming a safe zone requires `factions.managesafezone`. Unclaiming a war zone requires `factions.managewarzone`. These checks apply to each chunk in a radius.
+
 ## Overclaiming
 
 Server owners can change `faction-settings.allow-overclaim` in `factions.yml`. With overclaiming enabled, an eligible faction can take an exposed chunk when the defender owns more land than its rounded power. A border chunk has a different owner on at least one of its four sides. Diagonal contact alone does not count.

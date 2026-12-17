@@ -1,6 +1,7 @@
 package com.massivecraft.factions.commands.misc;
 
 import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
@@ -28,8 +29,11 @@ public class CmdStatus extends FCommand {
     public void perform(CommandContext context) {
         ArrayList<String> ret = new ArrayList<>();
         for (FPlayer fp : context.faction.getFPlayers()) {
-            String humanized = DurationFormatUtils.formatDurationWords(System.currentTimeMillis() - fp.getLastLoginTime(), true, true) + TL.COMMAND_STATUS_AGOSUFFIX;
-            String last = fp.isOnline() ? ChatColor.GREEN + TL.COMMAND_STATUS_ONLINE.toString() : (System.currentTimeMillis() - fp.getLastLoginTime() < 432000000 ? ChatColor.YELLOW + humanized : ChatColor.RED + humanized);
+            long elapsed = GameTime.millis() - fp.getLastLoginTime();
+            String humanized = DurationFormatUtils.formatDurationWords(elapsed, true, true)
+                    + TL.COMMAND_STATUS_AGOSUFFIX;
+            String last = fp.isOnline() ? ChatColor.GREEN + TL.COMMAND_STATUS_ONLINE.toString()
+                    : (elapsed < 432000000 ? ChatColor.YELLOW : ChatColor.RED) + humanized;
             String power = ChatColor.YELLOW + String.valueOf(fp.getPowerRounded()) + " / " + fp.getPowerMaxRounded() + ChatColor.RESET;
             ret.add(String.format(TL.COMMAND_STATUS_FORMAT.toString(), ChatColor.GOLD + fp.getRole().getPrefix() + fp.getName() + ChatColor.RESET, power, last).trim());
         }

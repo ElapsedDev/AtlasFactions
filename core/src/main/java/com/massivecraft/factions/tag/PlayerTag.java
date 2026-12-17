@@ -1,6 +1,7 @@
 package com.massivecraft.factions.tag;
 
 import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.integration.economy.EconomyHook;
 import com.massivecraft.factions.integration.permissions.PermissionHook;
 import com.massivecraft.factions.message.TL;
@@ -16,7 +17,7 @@ enum PlayerTag implements Tag {
 
     PLAYER_GROUP("{group}", PlayerTag::primaryGroup),
     LAST_SEEN("{lastSeen}", player -> {
-        long elapsed = System.currentTimeMillis() - player.getLastLoginTime();
+        long elapsed = GameTime.millis() - player.getLastLoginTime();
         String humanized = DurationFormatUtils.formatDurationWords(elapsed, true, true)
                 + TL.COMMAND_STATUS_AGOSUFFIX;
         if (player.isOnline()) {

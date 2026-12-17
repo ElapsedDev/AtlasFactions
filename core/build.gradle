@@ -262,6 +262,26 @@ tasks.register('mockTest', Test) {
     shouldRunAfter tasks.named('test')
 }
 
+// Focused local runs use the same compiled scenarios as mockTest. Only mockTest runs in check.
+[
+        testCommands   : ['commands.*'],
+        testPermissions: ['commands.CommandPermissionTest', 'integration.permissions.*',
+                          'commands.CommandRoutingTest.registrationMatchesTheReviewedCommandList'],
+        testGameplay   : ['gameplay.*', 'CompetitiveClaimsMockTest', 'RaidGameplayMockTest',
+                          'commands.misc.CompetitiveRankingMockTest', 'listeners.*', 'menu.*',
+                          'tasks.*', 'integration.spawners.*', 'MockBukkitPlayerStateTest']
+].each { taskName, patterns ->
+    tasks.register(taskName, Test) {
+        group = 'verification'
+        description = "Runs the ${taskName.substring(4).toLowerCase()} scenarios with MockBukkit."
+        testClassesDirs = sourceSets.mockTest.output.classesDirs
+        classpath = sourceSets.mockTest.runtimeClasspath
+        patterns.each { pattern ->
+            filter.includeTestsMatching "com.massivecraft.factions.${pattern}"
+        }
+    }
+}
+
 tasks.register('serverHarnessTest', Test) {
     description = 'Tests the real-server smoke harness without launching Minecraft.'
     group = 'verification'

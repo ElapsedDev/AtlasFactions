@@ -6,32 +6,46 @@ import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
-import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.message.AtlasMessage;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
-import com.massivecraft.factions.message.AtlasMessage;
+import com.massivecraft.factions.structure.Permission;
 import org.bukkit.ChatColor;
+
+import java.util.regex.Pattern;
 
 public class CmdShowInvites extends FCommand {
 
-    public CmdShowInvites() {
-        super();
-        addAlias("showinvites");
+    private static final Pattern PLAYER_ID = Pattern.compile(
+            "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}");
 
+    public CmdShowInvites() {
+        this("showinvites");
+    }
+
+    CmdShowInvites(String alias) {
+        addAlias(alias);
         this.requirements = new CommandRequirements.Builder(Permission.SHOW_INVITES)
                 .playerOnly()
                 .memberOnly()
                 .build();
-
     }
 
     @Override
     public void perform(CommandContext context) {
-        AtlasMessage msg = new AtlasMessage(TL.COMMAND_SHOWINVITES_PENDING.toString()).color(ChatColor.GOLD);
+        sendInvites(context, TL.COMMAND_SHOWINVITES_PENDING, TL.COMMAND_SHOWINVITES_CLICKTOREVOKE);
+    }
+
+    static void sendInvites(CommandContext context, TL heading, TL tooltip) {
+        AtlasMessage msg = new AtlasMessage(heading.toString()).color(ChatColor.GOLD);
         for (String id : context.faction.getInvites()) {
+            // getById creates a player. Only canonical UUIDs can be saved as player keys.
+            if (id == null || !PLAYER_ID.matcher(id).matches()) continue;
             FPlayer fp = FPlayers.getInstance().getById(id);
             String name = fp != null ? fp.getName() : id;
-            msg.then(name + " ").color(ChatColor.WHITE).tooltip(TL.COMMAND_SHOWINVITES_CLICKTOREVOKE.toString(new Refactor("<player>", name))).command("/" + Conf.baseCommandAliases.get(0) + " deinvite " + name);
+            msg.then(name + " ").color(ChatColor.WHITE)
+                    .tooltip(tooltip.toString(new Refactor("<player>", name)))
+                    .command("/" + Conf.baseCommandAliases.get(0) + " deinvite " + name);
         }
 
         context.sendMessage(msg);
@@ -41,6 +55,4 @@ public class CmdShowInvites extends FCommand {
     public TL getUsageTranslation() {
         return TL.COMMAND_SHOWINVITES_DESCRIPTION;
     }
-
-
 }

@@ -36,7 +36,7 @@ public class ShieldMenu extends Menu {
         FPlayer fPlayer = FPlayers.getInstance().getByPlayer(player);
         Faction faction = fPlayer.getFaction();
 
-        Date date = new Date();
+        Date date = new Date(GameTime.millis());
 
         int duration = faction.getUpgrade(UpgradeType.SHIELD_TIME).getExpansion();
         boolean isShieldsLocked = AtlasConfig.getInstance().getFaction().isShieldLock();
@@ -91,7 +91,8 @@ public class ShieldMenu extends Menu {
                                 new Refactor("<time-minutes>", date.getMinutes()),
                                 new Refactor("<time-marker>", time.getMeridiem()),
                                 new Refactor("<duration>", duration),
-                                new Refactor("<time-left>", Times.getDurationBreakdown(pendingTime - (System.currentTimeMillis() - faction.getShieldCreation())))
+                                new Refactor("<time-left>", Times.getDurationBreakdown(
+                                        pendingTime - (GameTime.millis() - faction.getShieldCreation())))
                 );
             }
 
@@ -120,7 +121,7 @@ public class ShieldMenu extends Menu {
                     faction.setShieldEnd(-1);
                     faction.setPendingShieldStart(start.getHour24());
                     faction.setPendingShieldEnd(end.getHour24());
-                    faction.setShieldCreation(System.currentTimeMillis());
+                    faction.setShieldCreation(GameTime.millis());
                     new ShieldMenu(player).displayMenu();
 
                     Records.getInstance().addRecord(faction, FactionAction.SHIELD, new FactionShieldAction(player, start.getHour24(), end.getHour24()));
@@ -143,7 +144,8 @@ public class ShieldMenu extends Menu {
                             new Refactor("<end>", end.getHour12()),
                             new Refactor("<end-marker>", end.getMeridiem()),
                             new Refactor("<duration>", duration),
-                            new Refactor("<time-left>", Times.getDurationBreakdown(pendingTime - (System.currentTimeMillis() - faction.getShieldCreation())))
+                            new Refactor("<time-left>", Times.getDurationBreakdown(
+                                    pendingTime - (GameTime.millis() - faction.getShieldCreation())))
             );
         } else {
             shieldInfo = ItemLibrary.getInstance().create(ItemIcons.SHIELD_INFORMATION_NONE);

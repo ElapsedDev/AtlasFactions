@@ -22,7 +22,7 @@ public class CmdDescription extends FCommand {
         this.requiredArgs.add("desc");
 
         this.requirements = new CommandRequirements.Builder(Permission.DESCRIPTION)
-                .withAction(PermissableAction.ALT_INVITE)
+                .withAction(PermissableAction.DESCRIPTION)
                 .playerOnly()
                 .memberOnly()
                 .noErrorOnManyArgs()

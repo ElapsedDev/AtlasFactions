@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.persist.store.StorageTestSupport;
 import com.massivecraft.factions.storage.json.JsonStorageException;
@@ -19,6 +20,7 @@ import java.nio.file.Path;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -71,6 +73,27 @@ class JSONFactionsStoreTest {
         assertEquals(-1, faction.getShieldStart());
         assertEquals(-1, faction.getShieldEnd());
         assertEquals(Role.RECRUIT, faction.getDefaultRole());
+    }
+
+    @Test
+    void emptyLegacyOwnerSetsDoNotConsumeAnOwnedClaimAfterReload() throws Exception {
+        File file = temporaryDirectory.resolve("factions.json").toFile();
+        String owner = "00000000-0000-0000-0000-000000000123";
+        String legacy = "{\"10\":{\"tag\":\"Atlas\",\"claimOwnership\":{\"world\":"
+                + "{\"1,2\":[],\"2,3\":[\"" + owner + "\"]}}}}";
+        Files.write(file.toPath(), legacy.getBytes(StandardCharsets.UTF_8));
+        FLocation empty = new FLocation("world", 1, 2);
+        FLocation occupied = new FLocation("world", 2, 3);
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        Map<String, Faction> factions = store.load();
+        assertEquals(1, factions.get("10").getCountOfClaimsWithOwners());
+        assertFalse(factions.get("10").getClaimOwnership().containsKey(empty));
+
+        store.save(factions, true);
+        Faction loaded = store.load().get("10");
+        assertEquals(1, loaded.getCountOfClaimsWithOwners());
+        assertTrue(loaded.getOwnerList(occupied).contains(owner));
+        assertFalse(loaded.getClaimOwnership().containsKey(empty));
     }
 
     @Test

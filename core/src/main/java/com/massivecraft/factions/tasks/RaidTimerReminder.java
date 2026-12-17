@@ -4,6 +4,7 @@ import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.message.Refactor;
@@ -24,7 +25,7 @@ public class RaidTimerReminder implements Runnable {
         TaskScheduler scheduler = plugin.getTaskScheduler();
         RaidSettings settings = AtlasConfig.getInstance().getRaid();
         List<String> reminder = settings.getInfoMessages();
-        long currentTime = System.currentTimeMillis();
+        long currentTime = GameTime.millis();
 
         for (Faction faction : Factions.getInstance().getAllFactions()) {
 

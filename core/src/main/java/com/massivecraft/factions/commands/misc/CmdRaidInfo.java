@@ -1,6 +1,7 @@
 package com.massivecraft.factions.commands.misc;
 
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
@@ -33,7 +34,7 @@ public class CmdRaidInfo extends FCommand {
 
         if (faction == null) return;
         RaidSettings settings = AtlasConfig.getInstance().getRaid();
-        long now = System.currentTimeMillis();
+        long now = GameTime.millis();
         long grace = settings.getCooldown() - (now - faction.getPreviousRaid());
         Faction attacker = faction.getRaider();
         Faction defender = faction.getRaiding();

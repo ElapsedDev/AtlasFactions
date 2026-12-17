@@ -22,7 +22,7 @@ FEATURE_PAGES = (
 ROOT_FILES = (".gitbook.yaml", ".github/workflows/verify.yml", ".gitattributes", ".gitignore", "README.md", "CHANGELOG.md", "LICENSE", "build.gradle",
               "settings.gradle", "gradlew", "gradlew.bat", "gradle/libs.versions.toml",
               "gradle/local-dependencies.lock", "gradle/wrapper/gradle-wrapper.jar",
-              "gradle/wrapper/gradle-wrapper.properties", "scripts/package-source.py")
+              "gradle/wrapper/gradle-wrapper.properties", "scripts/package-source.py", "scripts/test_source_package.py")
 CONFIG_FILES = ("config.yml", "messages.yml", "factions.yml", "menus.yml", "plugin.yml")
 STORES = ("board", "faction_actions", "factions", "manifest", "misc_data", "players")
 
@@ -49,6 +49,7 @@ def public_files():
             services = build.parent / "src/main/resources/META-INF/services"
             files.update(services.glob("com.massivecraft.factions.*Provider"))
     files.update(ROOT / "core/src/main/resources" / name for name in CONFIG_FILES)
+    files.add(ROOT / "core/src/mockTest/resources/commands.txt")
     files.add(ROOT / "core/src/test/resources/api/manager-signature.txt")
     files.update(ROOT / "storage/json/src/test/resources/fixtures/storage/current" / (name + ".json") for name in STORES)
     files.update(ROOT / "distribution" / variant / "src/main/resources/atlas-distribution.properties"

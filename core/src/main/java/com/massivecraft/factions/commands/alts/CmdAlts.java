@@ -13,10 +13,12 @@ public class CmdAlts extends FCommand {
     public CmdAltOpen cmdAltOpen = new CmdAltOpen();
     public CmdAltJoin cmdAltJoin = new CmdAltJoin();
     public CmdAltKick cmdAltKick = new CmdAltKick();
-    public CmdAltList cmdAltList = new CmdAltList();
+    /** @deprecated Use {@link #cmdAltList}. */
+    @Deprecated
+    public CmdAltInviteList cmdAltInviteList = new CmdAltInviteList();
+    public CmdAltList cmdAltList = cmdAltInviteList;
     public CmdAltInvite cmdAltInvite = new CmdAltInvite();
     public CmdAltRevoke cmdAltRevoke = new CmdAltRevoke();
-    public CmdAltInviteList cmdAltInviteList = new CmdAltInviteList();
 
     public CmdAlts(){
         super();
@@ -31,7 +33,6 @@ public class CmdAlts extends FCommand {
         this.addSubCommand(cmdAltList);
         this.addSubCommand(cmdAltInvite);
         this.addSubCommand(cmdAltRevoke);
-        this.addSubCommand(cmdAltInviteList);
 
         this.requirements = new CommandRequirements.Builder(Permission.ALTS)
                 .playerOnly()

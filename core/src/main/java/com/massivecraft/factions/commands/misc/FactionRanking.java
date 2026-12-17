@@ -2,6 +2,7 @@ package com.massivecraft.factions.commands.misc;
 
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.databases.ValueData;
@@ -100,7 +101,7 @@ final class FactionRanking implements Runnable {
 
     static String status(FactionValue value) {
         if (value.isVerified()) return "";
-        long age = Math.max(0L, System.currentTimeMillis() - value.getLastCheckTimeStamp());
+        long age = Math.max(0L, GameTime.millis() - value.getLastCheckTimeStamp());
         return " &c[Last scan " + Times.getDurationBreakdown(age) + " ago]";
     }
 

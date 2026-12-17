@@ -3,149 +3,80 @@ package com.massivecraft.factions.menu.menus;
 import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.commands.CommandContext;
+import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.item.ItemIcons;
 import com.massivecraft.factions.item.ItemLibrary;
 import com.massivecraft.factions.menu.Menu;
-import com.massivecraft.factions.menu.MenuPage;
 import com.massivecraft.factions.menu.MenuType;
-import com.massivecraft.factions.util.HeadBuilder;
-import com.massivecraft.factions.util.MathUtility;
 import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.util.HeadBuilder;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.List;
+
 public class AltMenu extends Menu {
 
-    private int page;
-
-    private Player player;
-    private FPlayer fPlayer;
-    private Faction faction;
+    private static final int PAGE_SIZE = 45;
+    private final Faction faction;
     private final ItemLibrary itemLibrary;
+    private int page;
 
     public AltMenu(Player player) {
         super(player, AtlasConfig.getInstance().getMenu().getAltTitle(), 6, MenuType.FACTION_ALTS);
-
-        this.page = 0;
-
-        this.player = player;
-        this.fPlayer = FPlayers.getInstance().getByPlayer(player);
-        this.faction = this.fPlayer.getFaction();
-        this.itemLibrary = ItemLibrary.getInstance();
-
+        faction = FPlayers.getInstance().getByPlayer(player).getFaction();
+        itemLibrary = ItemLibrary.getInstance();
         init();
-
         menuUpdate(this::init);
-
-        ItemStack PREVIOUS_BUTTON = itemLibrary.create(ItemIcons.PREVIOUS_PAGE);
-        ItemStack NEXT_BUTTON = itemLibrary.create(ItemIcons.NEXT_PAGE);
-        ItemStack ERROR = itemLibrary.create(ItemIcons.NO_PAGE);
-
-        setItem(47, PREVIOUS_BUTTON, event -> {
-            if (page > 0) {
-                page--;
-                init();
-                return;
-            }
-
-            setItem(47, ERROR);
-            restoreItemLater(47, PREVIOUS_BUTTON);
-        });
-
-
-        setItem(51, NEXT_BUTTON, event -> {
-            if (getMaxPages() > 0) {
-                page++;
-                init();
-                return;
-            }
-
-            setItem(51, ERROR);
-            restoreItemLater(51, NEXT_BUTTON);
-        });
     }
 
     public void init() {
+        Player player = getPlayer();
+        if (player == null) return;
 
-        MenuPage pages = MathUtility.getPageNumber(faction.getAltPlayers().size(), page, 45);
+        CommandContext context = new CommandContext(player, Collections.emptyList(), "list");
+        CommandRequirements access = FactionsPlugin.getInstance().getBaseCommand().cmdAlts.cmdAltList.requirements;
+        if (context.faction != faction || !AtlasConfig.getInstance().getFaction().isAltCommand()
+                || !access.computeRequirements(context, false)) {
+            if (Menu.getMenu(player) == this) player.closeInventory();
+            return;
+        }
 
-        int slotCount = 0;
-        int count = 0;
+        List<FPlayer> alts = new ArrayList<>(faction.getAltPlayers());
+        alts.sort(Comparator.comparing(FPlayer::getName, String.CASE_INSENSITIVE_ORDER).thenComparing(FPlayer::getId));
+        int lastPage = alts.isEmpty() ? 0 : (alts.size() - 1) / PAGE_SIZE;
+        page = Math.min(page, lastPage);
+        int start = page * PAGE_SIZE;
+        int end = Math.min(start + PAGE_SIZE, alts.size());
+        for (int index = start; index < end; index++) {
+            String name = alts.get(index).getName();
+            setItem(index - start, itemLibrary.create(ItemIcons.ALT_MENU_LIST_ENTRY,
+                    HeadBuilder.getInstance().getCustomPlayerSkull(name), new Refactor("<player>", name)));
+        }
 
-        for (FPlayer alt : this.faction.getAltPlayers()) {
+        ItemStack fill = itemLibrary.create(ItemIcons.ALT_MENU_FILL);
+        for (int slot = end - start; slot < getInventory().getSize(); slot++) {
+            removeItem(slot, fill);
+        }
+        if (alts.isEmpty()) setItem(22, itemLibrary.create(ItemIcons.ALT_MENU_EMPTY));
 
-            count++;
-
-            if (pages.getStart() > count || pages.getEnd() < count) continue;
-
-            Refactor playerPlaceholder = new Refactor("<player>", alt.getName());
-            ItemStack head = itemLibrary.create(
-                    ItemIcons.ALT_MENU_PLAYER,
-                    HeadBuilder.getInstance().getCustomPlayerSkull(alt.getName()),
-                    playerPlaceholder
-            );
-            ItemStack TELEPORT = itemLibrary.create(
-                    ItemIcons.ALT_MENU_TELEPORT_CONFIRM,
-                    head,
-                    playerPlaceholder
-            );
-            ItemStack KICK = itemLibrary.create(
-                    ItemIcons.ALT_MENU_KICK_CONFIRM,
-                    head,
-                    playerPlaceholder
-            );
-
-            setItem(slotCount, head, event -> {
-
-                switch (event.getClick()) {
-                    case MIDDLE:
-                        break;
-                    case RIGHT:
-                        new ConfirmMenu(player, KICK, () -> {
-                           alt.leave();
-                           new AltMenu(player).displayMenu();
-                        }).displayMenu();
-                        break;
-                    case LEFT:
-
-//                        if (!alt.isOnline() || alt.getPlayer() == null) return;
-
-                        new ConfirmMenu(player, TELEPORT, () -> {
-                                alt.getPlayer().teleport(player.getLocation());
-                            new AltMenu(player).displayMenu();
-                        }).displayMenu();
-                        break;
-                }
+        if (page > 0) {
+            setItem(47, itemLibrary.create(ItemIcons.PREVIOUS_PAGE), event -> {
+                page--;
+                init();
             });
-
-            slotCount++;
         }
-
-        for (int i = 0; i < 45; i++) {
-            if (this.executors.containsKey(i)) continue;
-
-            setItem(i, getFillItem());
-        }
-
-    }
-
-    private int round(double d) { // 0.6
-        int i = (int) d; // 0
-        double result = d - (double) i; // 0.6
-        if (result > 0.0 && result < 0.5) { // 0.6
-            return d < 0 ? -(i + 1) : i + 1;
-        } else {
-            return d < 0 ? -i : i;
+        if (page < lastPage) {
+            setItem(51, itemLibrary.create(ItemIcons.NEXT_PAGE), event -> {
+                page++;
+                init();
+            });
         }
     }
-
-    private int getMaxPages() {
-        return round(this.faction.getAltPlayers().size() / 52);
-    }
-
-    private ItemStack getFillItem() {
-        return itemLibrary.create(ItemIcons.ALT_MENU_FILL);
-    }
-
 }

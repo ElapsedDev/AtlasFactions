@@ -3,6 +3,7 @@ package com.massivecraft.factions.menu.menus;
 import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.item.ItemIcons;
 import com.massivecraft.factions.item.ItemLibrary;
@@ -82,7 +83,7 @@ public class RosterMenu extends Menu {
 
             try {
                 long rosterTime = roster.get(playerId);
-                String time = Times.getDurationBreakdown(System.currentTimeMillis() - rosterTime);
+                String time = Times.getDurationBreakdown(GameTime.millis() - rosterTime);
                 ItemStack head = ItemLibrary.getInstance().create(
                         ItemIcons.ROSTER_PLAYER,
                         HeadBuilder.getInstance().getCustomSkull(ROSTER_TEXTURE),

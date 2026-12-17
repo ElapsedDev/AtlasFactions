@@ -2,6 +2,18 @@
 
 ## Community source release candidate
 
+- Skip invalid invitation IDs when displaying pending invitations so player saves still succeed.
+- Leave claim ownership unchanged when a supplied player name cannot be found.
+- Free alt slots when members are removed through `/f kick` or `/f ban`.
+- Include the command test data in the public source ZIP and update the printable handbook.
+- Check the description permission for `/f desc` independently of alt invitations.
+- Require `factions.managewarzone` to unclaim WarZone land, including radius unclaims.
+- Use `factions.vault` for `/f exp` help, matching the member commands.
+- Release the owner restriction when the last named owner is removed, including at the owned claim limit. Ignore empty owner lists in older saves.
+- Keep an explicit `/f neutral` choice across restarts even when the default relation is enemy.
+- Show pending invites with `/f invite list` and joined alts in a read-only, paginated `/f alt list` menu.
+- Fix `/f points clear` so it resets the target faction's points and preserves its strikes.
+- Add [local command, permission and gameplay tests](docs/testing.md#command-and-gameplay-tests), including simulated raid deadlines, shield schedules and cooldowns.
 - Keep live settings, home timestamps and faction rankings intact during saves. Preserve role changes in faction history.
 - Preserve valid JSON on backup failures and recover the board and raid metadata together. A failed first save of a legacy board can retry without restarting. See [downgrade precautions](docs/storage.md#board-downgrades-and-recovery) before switching builds.
 - Enforce raid allowances per chunk, recheck claim access and defender power on transfer, and remove lost land from base regions.

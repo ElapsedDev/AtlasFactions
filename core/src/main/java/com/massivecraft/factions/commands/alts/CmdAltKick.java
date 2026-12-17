@@ -104,8 +104,6 @@ public class CmdAltKick extends FCommand {
             toKickFaction.promoteNewLeader();
         }
 
-
-        toKickFaction.removeAltPlayer(toKick);
         toKickFaction.deinvite(toKick);
         toKick.resetFactionData();
     }

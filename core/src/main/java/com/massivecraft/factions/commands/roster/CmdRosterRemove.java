@@ -1,5 +1,6 @@
 package com.massivecraft.factions.commands.roster;
 
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.Records;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
@@ -43,7 +44,7 @@ public class CmdRosterRemove extends FCommand {
 
         if (!AtlasConfig.getInstance().getFaction().isGrace() && !context.faction.canRosterKick()) {
             long timeleft = AtlasConfig.getInstance().getMenu().getRosterRotationCooldown()
-                    - (System.currentTimeMillis() - context.faction.getLastRosterKick());
+                    - (GameTime.millis() - context.faction.getLastRosterKick());
             TL.COMMAND_ROSTER_REMOVE_COOLDOWN.send(context.player, new Refactor("<time>", Times.getDurationBreakdown(timeleft)));
             return;
         }
@@ -59,7 +60,7 @@ public class CmdRosterRemove extends FCommand {
         }
 
         if (!AtlasConfig.getInstance().getFaction().isGrace()) {
-            context.faction.setLastRosterKick(System.currentTimeMillis());
+            context.faction.setLastRosterKick(GameTime.millis());
         }
 
         TL.COMMAND_ROSTER_REMOVE_REMOVED.send(context.player, new Refactor("<player>", player.getName()));

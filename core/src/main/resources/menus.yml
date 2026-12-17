@@ -288,7 +288,16 @@ fly-settings:
 #
 alt-settings:
   alt-menu:
-    title: "&6Alt Settings"
+    title: "&6Faction Alts"
+    list-entry:
+      title: "&6&l<player> &8[&6&lALT&8]"
+      lore: [ ]
+    empty:
+      title: "&7No alts have joined your faction."
+      lore: [ ]
+      material: "PAPER"
+      data: 0
+      url: ""
     alt-item:
       title: "&6&l<player> &8[&6&lALT&8]"
       lore:

@@ -1,5 +1,6 @@
 package com.massivecraft.factions.commands.roster;
 
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.Records;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
@@ -50,7 +51,7 @@ public class CmdRosterAdd extends FCommand {
         }
 
         TL.COMMAND_ROSTER_ADD_ADDED.send(context.player, new Refactor("<player>", player.getName()));
-        context.faction.getRoster().put(player.getUniqueId().toString(), System.currentTimeMillis());
+        context.faction.getRoster().put(player.getUniqueId().toString(), GameTime.millis());
 
         Records.getInstance().addRecord(context.faction, FactionAction.ROTATION, new FactionRotationAction(null, context.player, FactionRotationAction.RotationReason.INVITATION, FactionRotationAction.RotationGroup.ROSTER));
     }

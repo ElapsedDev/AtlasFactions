@@ -1,0 +1,34 @@
+"""Check the public source ZIP produced by package-source.py."""
+from pathlib import Path
+import subprocess
+import unittest
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+SOURCE_ZIP = ROOT / "build/public/AtlasFactions-source.zip"
+
+
+class SourcePackageTest(unittest.TestCase):
+    def test_packaged_command_tests_have_their_inputs(self):
+        with ZipFile(SOURCE_ZIP) as archive:
+            self.assertIsNone(archive.testzip())
+            self.assertTrue((archive.getinfo("AtlasFactions/gradlew").external_attr >> 16) & 0o111)
+            path = "core/src/mockTest/resources/commands.txt"
+            self.assertEqual(archive.read("AtlasFactions/" + path), (ROOT / path).read_bytes())
+
+    def test_printable_guide_describes_the_list_commands(self):
+        with ZipFile(SOURCE_ZIP) as archive:
+            path = "docs/AtlasFactions-Feature-Guide.pdf"
+            handbook = archive.read("AtlasFactions/" + path)
+            self.assertEqual(handbook, (ROOT / path).read_bytes())
+
+        output = subprocess.check_output(["pdftotext", "-enc", "UTF-8", "-", "-"], input=handbook)
+        text = " ".join(output.decode("utf-8").split())
+        for phrase in ("/f invite list", "factions.showinvites", "/f alt list", "ALT_LIST", "ALT_KICK"):
+            self.assertTrue(phrase in text, f"Missing from the printable guide: {phrase}")
+        for phrase in ("has no list output", "handler has no output"):
+            self.assertFalse(phrase in text, f"Outdated list instructions: {phrase}")
+
+
+if __name__ == "__main__":
+    unittest.main()

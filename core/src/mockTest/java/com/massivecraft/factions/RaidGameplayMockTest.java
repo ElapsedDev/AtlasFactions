@@ -10,7 +10,6 @@ import com.massivecraft.factions.listeners.FactionsExplosionListener;
 import com.massivecraft.factions.menu.menus.RaidControlMenu;
 import com.massivecraft.factions.modules.records.FactionAction;
 import com.massivecraft.factions.modules.records.FactionRaidAction;
-import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.FactionValue;
 import com.massivecraft.factions.structure.RaidTimer;
 import com.massivecraft.factions.tasks.RaidTimerControl;
@@ -19,15 +18,12 @@ import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockbukkit.mockbukkit.MockBukkit;
-import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import org.mockbukkit.mockbukkit.entity.TNTPrimedMock;
 
-import java.lang.reflect.Field;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.UUID;
@@ -38,27 +34,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class RaidGameplayMockTest {
+class RaidGameplayMockTest extends GameplayTest {
 
-    private ServerMock server;
-    private FactionsPlugin plugin;
     private Faction defender;
     private Faction attacker;
 
     @BeforeEach
     void setUp() {
-        server = MockBukkit.mock();
-        plugin = MockBukkit.load(FactionsPlugin.class);
         defender = Factions.getInstance().createFaction();
         attacker = Factions.getInstance().createFaction();
         defender.setTag("River");
         attacker.setTag("Sky");
-    }
-
-    @AfterEach
-    void tearDown() {
-        ValueData.remove(defender.getId());
-        MockBukkit.unmock();
     }
 
     @Test
@@ -74,7 +60,7 @@ class RaidGameplayMockTest {
                 return 500;
             }
         };
-        value.setLastCheckTimeStamp(System.currentTimeMillis());
+        value.setLastCheckTimeStamp(GameTime.millis());
         ValueData.put(defender.getId(), value);
 
         // Pause one region after eligibility but before it publishes its opening value.
@@ -132,7 +118,7 @@ class RaidGameplayMockTest {
     }
 
     @Test
-    void onlyAnAcceptedHitInsideTheBaseByTheCurrentAttackerRefreshesTheOpening() throws Exception {
+    void onlyAnAcceptedHitInsideTheBaseByTheCurrentAttackerRefreshesTheOpening() {
         PlayerMock player = server.addPlayer("Officer");
         FPlayers.getInstance().getByPlayer(player).setFaction(attacker, false);
         PlayerMock rival = server.addPlayer("Rival");
@@ -144,11 +130,11 @@ class RaidGameplayMockTest {
         defender.setBaseRegion(new Region());
         defender.getBaseRegion().addClaim(new FLocation(base));
         FactionValue value = new FactionValue(defender);
-        value.setLastCheckTimeStamp(System.currentTimeMillis());
+        value.setLastCheckTimeStamp(GameTime.millis());
         value.mergeBlockValue("BEDROCK", 5);
         ValueData.put(defender.getId(), value);
         defender.startRaidTimer(attacker);
-        setElapsedMinutes(27);
+        advance(Duration.ofMinutes(27));
         long original = defender.getRaidTimer();
         value.mergeBlockValue("BEDROCK", 7);
         hit(player, outside, false);
@@ -172,6 +158,25 @@ class RaidGameplayMockTest {
         listener.onRaidTimerExplode(event);
         if (cancelled) event.setCancelled(true);
         listener.onRaidTimerHit(event);
+    }
+
+    @Test
+    void raidCooldownRejectsHitsThroughTheLastMillisecond() {
+        PlayerMock officer = player("Officer");
+        member(officer).setFaction(attacker, false);
+        Location base = officer.getLocation();
+        Board.getInstance().setFactionAt(defender, new FLocation(base));
+        defender.setBaseRegion(new Region());
+        defender.getBaseRegion().addClaim(new FLocation(base));
+        defender.startRaidTimer(attacker);
+        defender.endRaidTimer();
+        advance(Duration.ofMillis(AtlasConfig.getInstance().getRaid().getCooldown()));
+        hit(officer, base, false);
+        assertFalse(defender.isRaidTimerActive());
+        advance(Duration.ofMillis(1));
+        hit(officer, base, false);
+        assertTrue(defender.isRaidTimerActive());
+        assertEquals(defender, attacker.getRaiding());
     }
 
     @Test
@@ -221,9 +226,9 @@ class RaidGameplayMockTest {
     }
 
     @Test
-    void finalPhaseSurvivesReminderRefreshAndConfigReload() throws Exception {
+    void finalPhaseSurvivesReminderRefreshAndConfigReload() {
         defender.startRaidTimer(attacker);
-        setElapsedMinutes(27);
+        advance(Duration.ofMinutes(27));
         new RaidTimerControl().run();
         assertEquals("1", defender.getPhase().getName());
         new RaidTimerReminder().run();
@@ -235,16 +240,16 @@ class RaidGameplayMockTest {
         assertEquals("Final", defender.getPhase().getName());
         defender.resetRaidTimerStart();
         assertEquals("3", defender.getPhase().getName());
-        setElapsedMinutes(30);
+        advance(Duration.ofMinutes(30));
         new RaidTimerControl().run();
         assertFalse(defender.isRaidTimerActive());
         assertFalse(attacker.isCurrentlyRaiding());
     }
 
     @Test
-    void aLateRefreshCannotRestartAnExpiredRaidBeforeTheNextTimerTick() throws Exception {
+    void aLateRefreshCannotRestartAnExpiredRaidBeforeTheNextTimerTick() {
         defender.startRaidTimer(attacker);
-        setElapsedMinutes(31);
+        advance(Duration.ofMinutes(31));
         defender.resetRaidTimerStart();
         new RaidTimerControl().run();
         assertFalse(defender.isRaidTimerActive());
@@ -274,7 +279,7 @@ class RaidGameplayMockTest {
     void bothHistoriesKeepTheSameOpeningValueOnceAcrossReload() {
         FactionValue value = new FactionValue(defender);
         value.mergeBlockValue("BEDROCK", 5);
-        value.setLastCheckTimeStamp(System.currentTimeMillis());
+        value.setLastCheckTimeStamp(GameTime.millis());
         ValueData.put(defender.getId(), value);
         long opening = value.calculate();
         assertTrue(opening > 0);
@@ -308,7 +313,7 @@ class RaidGameplayMockTest {
     @Test
     void valuationReloadMakesANewRaidOpeningUnavailable() {
         FactionValue value = new FactionValue(defender);
-        value.setLastCheckTimeStamp(System.currentTimeMillis());
+        value.setLastCheckTimeStamp(GameTime.millis());
         value.mergeBlockValue("BEDROCK", 5);
         value.setLastCheckValue(value.calculate());
         ValueData.put(defender.getId(), value);
@@ -323,7 +328,7 @@ class RaidGameplayMockTest {
     @Test
     void incompleteValuationCannotBecomeALoss() {
         FactionValue value = new FactionValue(defender);
-        value.setLastCheckTimeStamp(System.currentTimeMillis());
+        value.setLastCheckTimeStamp(GameTime.millis());
         value.setScanIncomplete(true);
         ValueData.put(defender.getId(), value);
         defender.startRaidTimer(attacker);
@@ -335,11 +340,5 @@ class RaidGameplayMockTest {
     private FactionRaidAction history(Faction faction) {
         assertEquals(1, Records.getInstance().getRecords(faction, FactionAction.RAID).size());
         return (FactionRaidAction) Records.getInstance().getRecords(faction, FactionAction.RAID).get(0);
-    }
-
-    private void setElapsedMinutes(int minutes) throws Exception {
-        Field start = MemoryFaction.class.getDeclaredField("raidTimerStart");
-        start.setAccessible(true);
-        start.setLong(defender, System.currentTimeMillis() - minutes * 60_000L);
     }
 }

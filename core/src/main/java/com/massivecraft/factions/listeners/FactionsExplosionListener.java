@@ -8,6 +8,7 @@ import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.FactionSettings;
 import com.massivecraft.factions.config.settings.RaidSettings;
@@ -107,7 +108,7 @@ public class FactionsExplosionListener implements Listener {
 
         RaidSettings raidSettings = config.getRaid();
         if (raidee.isRaidTimerActive()) {
-            if (!RaidTimer.forPair(raidSettings, raider, raidee, System.currentTimeMillis()).isPresent()) {
+            if (!RaidTimer.forPair(raidSettings, raider, raidee, GameTime.millis()).isPresent()) {
                 event.setCancelled(true);
             }
             return;
@@ -115,7 +116,7 @@ public class FactionsExplosionListener implements Listener {
         if (raidee.isSystemFaction() || raider.isSystemFaction() || raider.isCurrentlyRaiding()) return;
         if (raidSettings.getDefaultPhase() <= 0) return;
 
-        if (System.currentTimeMillis() - raidee.getPreviousRaid() <= raidSettings.getCooldown()) {
+        if (GameTime.millis() - raidee.getPreviousRaid() <= raidSettings.getCooldown()) {
             event.setCancelled(true);
         }
     }
@@ -136,7 +137,7 @@ public class FactionsExplosionListener implements Listener {
         RaidSettings raidSettings = AtlasConfig.getInstance().getRaid();
         synchronized (Factions.getInstance()) {
             if (raidee.isRaidTimerActive()) {
-                if (RaidTimer.forPair(raidSettings, raider, raidee, System.currentTimeMillis()).isPresent()) {
+                if (RaidTimer.forPair(raidSettings, raider, raidee, GameTime.millis()).isPresent()) {
                     raidee.resetRaidTimerStart();
                 }
                 return;

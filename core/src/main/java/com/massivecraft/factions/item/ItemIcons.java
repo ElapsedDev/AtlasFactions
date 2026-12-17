@@ -20,6 +20,8 @@ public enum ItemIcons implements ItemKey {
     CONFIRM_DISBAND("confirm-items.disband"),
     CONFIRM_UNCLAIM_ALL("confirm-items.unclaimall"),
 
+    ALT_MENU_LIST_ENTRY("alt-settings.alt-menu.list-entry"),
+    ALT_MENU_EMPTY("alt-settings.alt-menu.empty"),
     ALT_MENU_PLAYER("alt-settings.alt-menu.alt-item"),
     ALT_MENU_TELEPORT_CONFIRM("alt-settings.alt-menu.teleport-confirm"),
     ALT_MENU_KICK_CONFIRM("alt-settings.alt-menu.kick-confirm"),

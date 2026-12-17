@@ -1,6 +1,7 @@
 package com.massivecraft.factions.structure;
 
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.elapsed.objects.ItemValue;
 import com.massivecraft.factions.objects.BlockCoordinates;
@@ -163,7 +164,8 @@ public class FactionValue implements Comparable<FactionValue> {
 
             if (!potential) {
 
-                percent = ((System.currentTimeMillis() - spawner.getPlaced()) * 100) / AtlasConfig.getInstance().getFactionTop().getTimeElapsedMillis();
+                percent = ((GameTime.millis() - spawner.getPlaced()) * 100)
+                        / AtlasConfig.getInstance().getFactionTop().getTimeElapsedMillis();
 
                 if (percent >= 100) {
                     percent = 100;
@@ -274,7 +276,8 @@ public class FactionValue implements Comparable<FactionValue> {
                 continue;
             }
 
-            long percent = ((System.currentTimeMillis() - spawner.getPlaced()) * 100) / AtlasConfig.getInstance().getFactionTop().getTimeElapsedMillis();
+            long percent = ((GameTime.millis() - spawner.getPlaced()) * 100)
+                    / AtlasConfig.getInstance().getFactionTop().getTimeElapsedMillis();
 
             if (percent >= 100) {
 

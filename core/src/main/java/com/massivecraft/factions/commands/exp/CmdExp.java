@@ -27,7 +27,7 @@ public class CmdExp extends FCommand {
         this.addSubCommand(this.cmdExpAdd);
         this.addSubCommand(this.cmdExpRemove);
 
-        this.requirements = new CommandRequirements.Builder(Permission.ALTS).playerOnly().memberOnly().build();
+        this.requirements = new CommandRequirements.Builder(Permission.VAULT).playerOnly().memberOnly().build();
     }
 
     @Override
