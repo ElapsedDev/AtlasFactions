@@ -37,13 +37,16 @@ public class FactionsBlockListener implements Listener {
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSpawnerPlaced(BlockPlaceEvent event) {
-        if (event.isCancelled() || !event.canBuild() || event.getBlock().getType() != XMaterial.SPAWNER.parseMaterial()) return;
+        FPlayer member = spawnerPlacer(event);
+        if (member != null) MemberActivity.record(member, ActivityMetric.SPAWNERS, 1);
+    }
+
+    public static FPlayer spawnerPlacer(BlockPlaceEvent event) {
+        if (event.isCancelled() || !event.canBuild() || event.getBlock().getType() != XMaterial.SPAWNER.parseMaterial()) return null;
         FPlayer member = FPlayers.getInstance().getByPlayer(event.getPlayer());
-        if (!member.hasFaction() || member.isAdminBypassing()) return;
-        Faction faction = member.getFaction();
-        if (Board.getInstance().getFactionAt(new FLocation(event.getBlock().getLocation())) == faction) {
-            MemberActivity.record(faction, member.getId(), member.isAlt(), ActivityMetric.SPAWNERS, 1);
-        }
+        if (member == null || !member.hasFaction() || member.isAdminBypassing()) return null;
+        return Board.getInstance().getFactionAt(new FLocation(event.getBlock().getLocation())) == member.getFaction()
+                ? member : null;
     }
 
     public static boolean playerCanBuildDestroyBlock(Player player, Location location, String action, boolean justCheck) {

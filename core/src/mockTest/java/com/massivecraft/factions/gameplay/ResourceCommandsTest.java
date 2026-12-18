@@ -4,6 +4,8 @@ import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.GameplayTest;
 import com.massivecraft.factions.Records;
+import com.massivecraft.factions.config.ConfigurationTestFiles;
+import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.records.FactionAction;
@@ -59,6 +61,38 @@ class ResourceCommandsTest extends GameplayTest {
         assertEquals(14, faction.getPoints());
         dispatch(leader, "points clear River");
         assertEquals(14, faction.getPoints());
+    }
+
+    @Test
+    void pointCommandsReportOnlyTheAppliedChangeAtBothIntegerLimits() {
+        plugin.initializeMessages();
+        faction.addPoints(Integer.MAX_VALUE - 2);
+        messages(staff);
+        dispatch(staff, "points give River 10");
+        assertEquals(Integer.MAX_VALUE, faction.getPoints());
+        assertTrue(messages(staff).contains("given 2 points"));
+        dispatch(staff, "points clear River");
+        faction.addPoints(Integer.MIN_VALUE + 3);
+        dispatch(staff, "points take River 10");
+        assertEquals(Integer.MIN_VALUE, faction.getPoints());
+        String feedback = messages(staff);
+        assertTrue(feedback.contains("taken 3 points"), feedback);
+    }
+
+    @Test
+    void customPointDeductionFeedbackSurvivesMigrationAndReload() {
+        String original = TL.COMMAND_CREDITS_TAKE.getDefault();
+        try {
+            ConfigurationTestFiles.set(plugin, "messages.yml", "COMMAND.CREDITS.TAKE", "Deducted <point>");
+            plugin.initializeMessages();
+            plugin.initializeMessages();
+            faction.addPoints(8);
+            dispatch(staff, "points take River 2");
+            assertTrue(messages(staff).contains("Deducted 2"));
+            assertEquals(6, faction.getPoints());
+        } finally {
+            TL.COMMAND_CREDITS_TAKE.setDefault(original);
+        }
     }
 
     @Test

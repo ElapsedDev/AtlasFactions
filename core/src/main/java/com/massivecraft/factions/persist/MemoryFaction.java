@@ -25,6 +25,7 @@ import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberStats;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
 import com.massivecraft.factions.modules.coordination.Coordination;
+import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.missions.Mission;
 import com.massivecraft.factions.modules.missions.MissionType;
 import com.massivecraft.factions.modules.permissions.Access;
@@ -81,6 +82,9 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
     @Getter
     protected final transient Coordination coordination = new Coordination();
+
+    @Getter
+    protected transient FactionProgress progress = new FactionProgress();
 
     // Integer
     @Getter @Setter
@@ -225,7 +229,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         announcements = old.announcements;
         defaultRole = Role.NORMAL;
         strikes = old.strikes;
-        points = old.points;
+        points = old.getPoints();
         tnt = old.tnt;
         exp = old.exp;
         value = old.value;
@@ -667,7 +671,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         return this.money;
     }
 
-    public FactionUpgrade getUpgrade(UpgradeType upgrade) {
+    public synchronized FactionUpgrade getUpgrade(UpgradeType upgrade) {
         return AtlasConfig.getInstance()
                 .getUpgrade()
                 .getUpgrades()
@@ -725,7 +729,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     }
 
 
-    public void setUpgrade(UpgradeType upgrade, int level) {
+    public synchronized void setUpgrade(UpgradeType upgrade, int level) {
         upgrades.put(upgrade.toString(), level);
     }
 
@@ -886,20 +890,24 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         this.lastDeath = time;
     }
 
-    public int getPoints() {
+    public synchronized int getPoints() {
         return this.points;
     }
 
-    public void setPoints(int amount) {
+    public synchronized void setPoints(int amount) {
         this.points = amount;
     }
 
-    public void addPoints(int amount) {
-        this.points += amount;
+    public synchronized void addPoints(int amount) {
+        points = boundedPoints((long) points + amount);
     }
 
-    public void subtractPoints(int amount) {
-        this.points -= amount;
+    public synchronized void subtractPoints(int amount) {
+        points = boundedPoints((long) points - amount);
+    }
+
+    private static int boundedPoints(long balance) {
+        return (int) Math.max(Integer.MIN_VALUE, Math.min(Integer.MAX_VALUE, balance));
     }
 
     // -------------------------------------------- //

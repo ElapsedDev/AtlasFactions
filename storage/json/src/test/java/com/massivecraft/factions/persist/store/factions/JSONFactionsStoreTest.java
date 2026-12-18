@@ -8,6 +8,7 @@ import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.settings.ActivitySettings;
+import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberStats;
@@ -15,10 +16,13 @@ import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
 import com.massivecraft.factions.modules.coordination.Alert;
 import com.massivecraft.factions.modules.coordination.Coordination;
+import com.massivecraft.factions.modules.progression.FactionProgress;
+import com.massivecraft.factions.modules.progression.ProgressSource;
 import com.massivecraft.factions.persist.store.StorageTestSupport;
 import com.massivecraft.factions.storage.json.JsonStorageException;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.Role;
+import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -32,6 +36,7 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -145,6 +150,99 @@ class JSONFactionsStoreTest {
 
         JsonObject savedFaction = StorageTestSupport.readVersionedData(file).getAsJsonObject("10");
         assertEquals(new JsonParser().parse(featureData), savedFaction.get("featureData"));
+    }
+
+    @Test
+    void progressionSurvivesLegacyMigrationWithoutReplayingRewardsOrClearingLimits() throws Exception {
+        File file = temporaryDirectory.resolve("progress.json").toFile();
+        String legacy = "{\"10\":{\"tag\":\"Atlas\",\"featureData\":{\"other:flags\":[1,2]}}}";
+        Files.write(file.toPath(), legacy.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        Map<String, Faction> loaded = store.load();
+        JSONFaction faction = (JSONFaction) loaded.get("10");
+        assertTrue(faction.getProgress().isEmpty());
+        store.save(loaded, true);
+        assertFalse(StorageTestSupport.readVersionedData(file).getAsJsonObject("10")
+                .getAsJsonObject("featureData").has("atlasfactions:progression"));
+        YamlConfiguration config = new YamlConfiguration();
+        config.loadFromString("enabled: true\nlevels-enabled: true\nquests-enabled: true\nseason: winter\n"
+                + "level-role: recruit\nquest-role: recruit\nrepeat-victim-seconds: 3600\n"
+                + "streak-bonus-xp: 1\nstreak-bonus-limit: 2\n"
+                + "sources:\n  - {source: enemy-kills, xp: 5, daily-limit: 2, cooldown-seconds: 10}\n"
+                + "levels:\n  - {name: First, xp: 15, points: 2}\n"
+                + "quests:\n  - {id: win, name: Win, period: daily, source: enemy-kills, "
+                + "target: 1, minimum-level: 0, xp: 10, points: 3}\n");
+        ProgressionSettings rules = new ProgressionSettings(config);
+        String id = UUID.randomUUID().toString();
+        String victim = UUID.randomUUID().toString();
+        long now = 1735732800000L;
+        FactionProgress progress = faction.getProgress();
+        JSONFaction before = faction.snapshotForSave(gson, now);
+        FactionProgress.Award award = progress.contribute(rules, ProgressSource.ENEMY_KILLS, id, 1, victim, now);
+        faction.addPoints(award.getPoints());
+        assertEquals(0, before.getPoints());
+        assertTrue(before.getProgress().isEmpty());
+        assertFalse(gson.toJsonTree(before).getAsJsonObject().getAsJsonObject("featureData").has("atlasfactions:progression"));
+        store.save(loaded, true);
+        JsonObject saved = StorageTestSupport.readVersionedData(file).getAsJsonObject("10");
+        assertFalse(saved.has("progress"));
+        assertEquals(2, saved.getAsJsonObject("featureData").getAsJsonArray("other:flags").size());
+        assertEquals(15, saved.getAsJsonObject("featureData").getAsJsonObject("atlasfactions:progression")
+                .get("xp").getAsInt());
+        JSONFaction restored = (JSONFaction) store.load().get("10");
+        assertEquals(5, restored.getPoints());
+        FactionProgress next = restored.getProgress();
+        assertEquals(progress.view(rules, id, now), next.view(rules, id, now));
+        config.loadFromString(config.saveToString().replace("target: 1", "target: 5")
+                .replace("xp: 10", "xp: 30").replace("points: 3", "points: 9"));
+        ProgressionSettings changed = new ProgressionSettings(config);
+        FactionProgress.Objective paid = next.view(changed, id, now).getObjectives().get(0);
+        assertEquals(1, paid.getTarget());
+        assertEquals(10, paid.getRewardXp());
+        assertEquals(3, paid.getRewardPoints());
+        assertEquals(5, next.view(changed, id, now + 86400000L).getObjectives().get(0).getTarget());
+        String other = UUID.randomUUID().toString();
+        assertNull(next.contribute(rules, ProgressSource.ENEMY_KILLS, id, 1, other, now + 1000));
+        assertNull(next.contribute(rules, ProgressSource.ENEMY_KILLS, id, 1, victim, now + 20000));
+        assertEquals(15, next.totalXp(rules));
+        assertNull(next.contribute(rules, ProgressSource.ENEMY_KILLS, id, 1, other, now + 20000));
+        assertEquals(20, next.totalXp(rules));
+        assertEquals(15, progress.totalXp(rules));
+    }
+
+    @Test
+    void missingCompletionFlagCannotTurnAPaidQuestBackIntoAnActiveOne() throws Exception {
+        File file = temporaryDirectory.resolve("missing-completion.json").toFile();
+        String id = UUID.randomUUID().toString();
+        String content = "{\"10\":{\"featureData\":{\"atlasfactions:progression\":{\"season\":\"winter\","
+                + "\"xp\":40,\"rewardedLevel\":0,\"members\":{\"" + id + "\":{\"xp\":15,\"sources\":{}}},"
+                + "\"victims\":{},\"windows\":{\"watch\":{\"start\":20089,\"streak\":1,\"progress\":3,"
+                + "\"contributions\":{\"" + id + "\":3}}}}}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        assertThrows(JsonStorageException.class, store::load);
+        assertEquals(content, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+
+        String valid = content.replace("\"streak\":1", "\"complete\":true,\"streak\":1");
+        String malformed = valid.replace("\"complete\":true", "\"complete\":\"yes\"");
+        Files.write(file.toPath(), malformed.getBytes(StandardCharsets.UTF_8));
+        Files.write(temporaryDirectory.resolve("missing-completion.json.bak"), valid.getBytes(StandardCharsets.UTF_8));
+        JSONFaction recovered = (JSONFaction) store.load().get("10");
+        assertTrue(recovered.getProgress().isValid());
+        assertEquals(valid, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void invalidQuestCreditCannotSilentlyResetCompletionHistory() throws Exception {
+        File file = temporaryDirectory.resolve("bad-progress.json").toFile();
+        String content = "{\"10\":{\"featureData\":{\"atlasfactions:progression\":{\"season\":\"winter\","
+                + "\"xp\":40,\"rewardedLevel\":0,\"members\":{},\"victims\":{},"
+                + "\"windows\":{\"watch\":{\"start\":20000,\"complete\":true,\"streak\":1,\"progress\":3,"
+                + "\"contributions\":{}}}}}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        assertThrows(JsonStorageException.class, store::load);
+        assertEquals(content, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
     }
 
     @Test

@@ -9,7 +9,9 @@ import com.massivecraft.factions.config.settings.MenuSettings;
 import com.massivecraft.factions.item.ItemLibrary;
 import com.massivecraft.factions.menu.Menu;
 import com.massivecraft.factions.menu.MenuType;
+import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.Permission;
 import org.bukkit.Bukkit;
 import org.bukkit.command.PluginCommand;
@@ -50,14 +52,16 @@ public class FactionShop extends Menu {
         for (MenuEntry.Shop item : settings.getShopItems()) {
             if (item.getSlot() >= getInventory().getSize()) continue;
             setItem(item.getSlot(), ItemLibrary.getInstance().create(item,
-                    line -> formatPrice(line, item.getCost())), event -> purchase(settings, item));
+                    line -> formatPrice(line, item)), event -> purchase(settings, item));
         }
     }
 
-    private String formatPrice(String line, int cost) {
+    private String formatPrice(String line, MenuEntry.Shop item) {
+        int cost = item.getCost();
         // Older bundled offers used a literal number in this line.
         if (line.matches("&6&l\\* &ePrice: &f[0-9]+ Points")) return "&6&l* &ePrice: &f" + cost + " Points";
-        return line.replace("<cost>", Integer.toString(cost));
+        return line.replace("<cost>", Integer.toString(cost))
+                .replace("<level>", Integer.toString(item.getMinimumLevel()));
     }
 
     private void purchase(MenuSettings settings, MenuEntry.Shop item) {
@@ -67,6 +71,15 @@ public class FactionShop extends Menu {
                 || (!player.isOp() && !member.isAdminBypassing() && !Permission.SHOP.has(player))) {
             TL.COMMAND_SHOP_UNAVAILABLE.send(player);
             return;
+        }
+
+        if (item.getMinimumLevel() > 0) {
+            int level = faction instanceof MemoryFaction
+                    ? ((MemoryFaction) faction).getProgress().level(config.getFaction().getProgression()) : 0;
+            if (level < item.getMinimumLevel()) {
+                TL.COMMAND_SHOP_LEVEL.send(player, new Refactor("<level>", item.getMinimumLevel()));
+                return;
+            }
         }
 
         List<String> commands = new ArrayList<>();

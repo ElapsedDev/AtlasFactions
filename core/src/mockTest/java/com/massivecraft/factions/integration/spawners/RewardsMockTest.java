@@ -13,6 +13,7 @@ import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.missions.Mission;
 import com.massivecraft.factions.modules.missions.MissionType;
 import com.massivecraft.factions.modules.missions.listeners.MissionBukkitListener;
+import com.massivecraft.factions.persist.MemoryFaction;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
@@ -35,6 +36,8 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -185,6 +188,44 @@ class RewardsMockTest {
         AtlasConfig.getInstance().reload();
         assertFalse(new FactionShop(player).execute(16, null));
         assertEquals(20, faction.getPoints());
+    }
+
+    @Test
+    void gatedShopChecksTheCurrentLevelBeforeSpendingAndSkipsMalformedRequirements() {
+        String path = "shop-settings.items.3.minimum-level";
+        ConfigurationTestFiles.set(plugin, "menus.yml", path, "one");
+        configure("factions reward");
+        assertFalse(new FactionShop(player).execute(16, null));
+        ConfigurationTestFiles.set(plugin, "menus.yml", path, 1);
+        configure("factions reward");
+        AtomicInteger deliveries = new AtomicInteger();
+        plugin.getCommand("factions").setExecutor((sender, command, label, args) -> {
+            deliveries.incrementAndGet();
+            return true;
+        });
+        assertTrue(new FactionShop(player).execute(16, null));
+        assertEquals(20, faction.getPoints());
+        assertEquals(0, deliveries.get());
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.levels",
+                List.of(Map.of("name", "Fishers", "xp", 2, "points", 0)));
+        AtlasConfig.getInstance().reload();
+        FactionShop shop = new FactionShop(player);
+        assertTrue(shop.execute(16, null));
+        PlayerFishEvent catchFish = new PlayerFishEvent(player, player, new FishHookMock(server, UUID.randomUUID()),
+                PlayerFishEvent.State.CAUGHT_FISH);
+        catchFish.setCancelled(true);
+        listener.onFishEvent(catchFish);
+        listener.onFishEvent(new PlayerFishEvent(player, player, new FishHookMock(server, UUID.randomUUID()),
+                PlayerFishEvent.State.CAUGHT_ENTITY));
+        assertTrue(((MemoryFaction) faction).getProgress().isEmpty());
+        assertEquals(20, faction.getPoints());
+        assertEquals(0, deliveries.get());
+        catchFish.setCancelled(false);
+        listener.onFishEvent(catchFish);
+        assertTrue(shop.execute(16, null));
+        assertEquals(18, faction.getPoints());
+        assertEquals(1, deliveries.get());
     }
 
     @Test

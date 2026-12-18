@@ -41,9 +41,15 @@ public class CmdPointGive extends FCommand {
 
         int amount = context.argAsInt(1, 0);
 
-        target.addPoints(amount);
+        int credited;
+        synchronized (target) {
+            int before = target.getPoints();
+            target.addPoints(amount);
+            credited = target.getPoints() - before;
+        }
 
-        TL.COMMAND_CREDITS_GIVE_SUCCESS.send(context.sender, new Refactor("<point>", amount), new Refactor("<faction>", target.getTag()));
+        TL.COMMAND_CREDITS_GIVE_SUCCESS.send(context.sender, new Refactor("<point>", credited),
+                new Refactor("<faction>", target.getTag()));
     }
 
     @Override

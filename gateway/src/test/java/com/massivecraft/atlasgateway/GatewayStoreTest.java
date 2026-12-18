@@ -66,6 +66,24 @@ class GatewayStoreTest {
                 "id", id, "player", "Alice", "time", System.currentTimeMillis() + 1, "detail", "", "tag", "Alpha")));
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"LEVEL_UP", "QUEST_COMPLETED"})
+    void progressionEventsGoOnlyToMatchingSubscriptions(String type) throws Exception {
+        try (GatewayStore store = new GatewayStore(directory.resolve("gateway.db"), config)) {
+            GatewayStore.Client client = pair(store);
+            store.add(client, hook());
+            Webhook selected = Webhook.create(Json.GSON.toJsonTree(Map.of("destination", "audit",
+                    "events", new String[] {type})).getAsJsonObject(), config);
+            store.add(client, selected);
+            JsonObject events = batch();
+            event(events, "award", type);
+            store.sync(events, now + 1, now);
+            DeliveryWorker.Delivery delivery = store.next(now + 1);
+            assertEquals(selected.id(), delivery.hook().id());
+            assertEquals(type, delivery.event().get("type").getAsString());
+        }
+    }
+
     @Test
     void revocationSurvivesAChangeOfLeaderAndProtectsOtherFoundingDates() throws Exception {
         try (GatewayStore store = new GatewayStore(directory.resolve("gateway.db"), config)) {

@@ -8,6 +8,9 @@ import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.MemberActivity;
+import com.massivecraft.factions.modules.progression.ProgressSource;
+import com.massivecraft.factions.modules.progression.Progression;
+import lombok.Value;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -24,6 +27,11 @@ public final class MissionProgress {
     }
 
     public static boolean contribute(Player player, MissionType type, int amount, Predicate<Mission> matches) {
+        return contribute(player, type, amount, matches, null, null);
+    }
+
+    public static boolean contribute(Player player, MissionType type, int amount, Predicate<Mission> matches,
+                                     ProgressSource source, FPlayer victim) {
         if (amount <= 0) return false;
         FPlayer member = FPlayers.getInstance().getByPlayer(player);
         if (member == null || !member.hasFaction()) return false;
@@ -32,34 +40,47 @@ public final class MissionProgress {
         String memberId = member.getId();
         boolean alt = member.isAlt();
         Mission mission = faction.getMissionStatus();
-        if (mission == null || mission.getType() != type || !matches.test(mission)) return false;
+        Contribution credit = mission != null && mission.getType() == type && matches.test(mission)
+                ? advance(faction, mission, type, amount) : null;
+        if (credit == null) {
+            if (source != null) Progression.recordAction(faction, member, source, victim, 0, false);
+            return false;
+        }
 
-        int progress;
-        int accepted;
-        boolean complete;
+        MemberActivity.record(faction, memberId, alt, ActivityMetric.MISSIONS, credit.accepted);
+        Progression.recordAction(faction, member, source, victim, credit.accepted, credit.complete);
+        if (credit.complete) {
+            TL.COMMAND_MISSION_FINISH.send(faction);
+            reward(player, faction, mission);
+        }
+        AdvancedMessage.actionBar(player, TL.COMMAND_MISSION_CONTRIBUTE.toString(
+                new Refactor("<status>", credit.progress), new Refactor("<required>", mission.getRequiredAmount())));
+        return true;
+    }
+
+    private static Contribution advance(Faction faction, Mission mission, MissionType type, int amount) {
         synchronized (mission) {
-            if (mission != faction.getMissionStatus() || faction.getMissionType() != type) return false;
+            if (mission != faction.getMissionStatus() || faction.getMissionType() != type) return null;
             int remaining = mission.getRequiredAmount() - mission.getCurrentStatus();
-            if (remaining <= 0) return false;
-            accepted = Math.min(remaining, amount);
+            if (remaining <= 0) return null;
+            int accepted = Math.min(remaining, amount);
             mission.increment(accepted);
-            progress = mission.getCurrentStatus();
-            complete = progress == mission.getRequiredAmount();
+            int progress = mission.getCurrentStatus();
+            boolean complete = progress == mission.getRequiredAmount();
             if (complete) {
                 // Reward commands can synchronously trigger another contribution.
                 faction.setMissionStatus(null);
                 faction.setMissionType(null);
             }
+            return new Contribution(accepted, progress, complete);
         }
+    }
 
-        MemberActivity.record(faction, memberId, alt, ActivityMetric.MISSIONS, accepted);
-        if (complete) {
-            TL.COMMAND_MISSION_FINISH.send(faction);
-            reward(player, faction, mission);
-        }
-        AdvancedMessage.actionBar(player, TL.COMMAND_MISSION_CONTRIBUTE.toString(
-                new Refactor("<status>", progress), new Refactor("<required>", mission.getRequiredAmount())));
-        return true;
+    @Value
+    private static class Contribution {
+        int accepted;
+        int progress;
+        boolean complete;
     }
 
     private static void reward(Player player, Faction faction, Mission mission) {

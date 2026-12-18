@@ -17,6 +17,8 @@ import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.coordination.FactionNotices;
+import com.massivecraft.factions.modules.progression.ProgressSource;
+import com.massivecraft.factions.modules.progression.Progression;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.FactionPhase;
 import com.massivecraft.factions.structure.RaidTimer;
@@ -212,6 +214,7 @@ public class FactionsExplosionListener implements Listener {
         FPlayer member = FPlayers.getInstance().getByPlayer((Player) source);
         if (member != null && member.getFaction() == raider) {
             MemberActivity.record(raider, member.getId(), member.isAlt(), ActivityMetric.RAID_HITS, 1);
+            Progression.record(raider, member, ProgressSource.RAID_HITS, 1);
         }
     }
 

@@ -5,6 +5,8 @@ Open `/f menu` to see your faction's online count, points and available shortcut
 | Command | Bukkit permission | Default access |
 | --- | --- | --- |
 | `/f menu` | `factions.menu` | Faction members |
+| [`/f levels`](faction-progression.md) | `factions.levels` | Recruit and above when enabled |
+| [`/f quests`](faction-progression.md) | `factions.quests` | Recruit and above when enabled |
 | [`/f defense`](coordination.md) | `factions.defense` | Recruit and above |
 | `/f activity`, `/f playtime` | `factions.activity` | Recruit and above |
 | `/f contributions` | `factions.contributions` | Moderator and above |

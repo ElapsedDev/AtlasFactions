@@ -57,6 +57,10 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
             TL.COMMAND_ACTIVITY_DESCRIPTION, "activity", "playtime");
     public final CmdDashboard cmdContributions = new CmdDashboard(Permission.CONTRIBUTIONS, MenuType.CONTRIBUTIONS,
             TL.COMMAND_CONTRIBUTIONS_DESCRIPTION, "contributions");
+    public final CmdDashboard cmdLevels = new CmdDashboard(Permission.LEVELS, MenuType.LEVELS,
+            TL.COMMAND_LEVELS_DESCRIPTION, "levels", "level");
+    public final CmdDashboard cmdQuests = new CmdDashboard(Permission.QUESTS, MenuType.QUESTS,
+            TL.COMMAND_QUESTS_DESCRIPTION, "quests", "quest");
     public final CmdDashboard cmdCheck = new CmdDashboard(Permission.CHECK, MenuType.CHECK,
             TL.COMMAND_CHECK_DESCRIPTION, "check");
     public final CmdConfirmCheck cmdCheckWalls = new CmdConfirmCheck(CheckType.WALLS, Permission.CHECK_WALLS);
@@ -249,6 +253,8 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
         this.addSubCommand(this.cmdMenu);
         this.addSubCommand(this.cmdActivity);
         this.addSubCommand(this.cmdContributions);
+        this.addSubCommand(this.cmdLevels);
+        this.addSubCommand(this.cmdQuests);
         cmdCheck.addSubCommand(cmdCheckWalls);
         cmdCheck.addSubCommand(cmdCheckBuffers);
         cmdChecks.addSubCommand(cmdChecksTop);

@@ -40,9 +40,15 @@ public class CmdPointTake extends FCommand {
         }
 
         int amount = context.argAsInt(1, 0);
-        target.subtractPoints(amount);
+        int deducted;
+        synchronized (target) {
+            int before = target.getPoints();
+            target.subtractPoints(amount);
+            deducted = before - target.getPoints();
+        }
 
-        TL.COMMAND_CREDITS_TAKE.send(context.player, new Refactor("<faction>", target.getTag()), new Refactor("<point>", amount));
+        TL.COMMAND_CREDITS_TAKE.send(context.player, new Refactor("<faction>", target.getTag()),
+                new Refactor("<point>", deducted));
     }
 
     @Override

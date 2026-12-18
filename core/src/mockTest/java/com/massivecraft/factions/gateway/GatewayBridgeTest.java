@@ -7,6 +7,8 @@ import com.massivecraft.factions.GameplayTest;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.ConfigurationTestFiles;
 import com.massivecraft.factions.modules.activity.MemberActivity;
+import com.massivecraft.factions.modules.progression.ProgressSource;
+import com.massivecraft.factions.modules.progression.Progression;
 import com.massivecraft.factions.modules.records.FactionBankAction;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.Permission;
@@ -83,6 +85,69 @@ class GatewayBridgeTest extends GameplayTest {
     }
 
     @Test
+    void progressionExposesTheActualQuestPayoutUntilTheNextReset() {
+        PlayerMock leader = player("Alice", Permission.CREATE);
+        Faction faction = create(leader, "Ember");
+        String ref = GatewaySnapshot.reference(faction);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
+        AtlasConfig.getInstance().reload();
+        faction.addPoints(Integer.MAX_VALUE - 1);
+        Progression.record(faction, member(leader), ProgressSource.FISH, 10);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.quests", List.of(
+                Map.of("id", "catch", "name", "Fish", "source", "fish", "period", "daily",
+                        "target", 15, "minimum-level", 0, "xp", 50, "points", 5)));
+        AtlasConfig.getInstance().reload();
+        JsonObject quest = firstQuest(ref);
+        assertTrue(quest.get("complete").getAsBoolean());
+        assertEquals(10, quest.get("target").getAsInt());
+        assertEquals(20, quest.get("rewardXp").getAsInt());
+        assertEquals(1, quest.get("points").getAsInt());
+        advance(Duration.ofDays(1));
+        quest = firstQuest(ref);
+        assertFalse(quest.get("complete").getAsBoolean());
+        assertEquals(15, quest.get("target").getAsInt());
+        assertEquals(55, quest.get("rewardXp").getAsInt());
+        assertEquals(5, quest.get("points").getAsInt());
+    }
+
+    private JsonObject firstQuest(String ref) {
+        return gson.toJsonTree(GatewaySnapshot.capture(ref, false)).getAsJsonObject()
+                .getAsJsonObject("progression").getAsJsonArray("quests").get(0).getAsJsonObject();
+    }
+
+    @Test
+    void progressIsOptInAndIndividualXpRequiresBothSharingSettings() {
+        PlayerMock leader = player("Alice", Permission.CREATE);
+        Faction faction = create(leader, "Ember");
+        String id = member(leader).getId();
+        String ref = GatewaySnapshot.reference(faction);
+        assertFalse(GatewaySnapshot.capture(ref, false).containsKey("progression"));
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
+        AtlasConfig.getInstance().reload();
+        Progression.record(faction, member(leader), ProgressSource.FISH, 10);
+        JsonObject snapshot = gson.toJsonTree(GatewaySnapshot.capture(ref, false)).getAsJsonObject();
+        JsonObject shared = snapshot.getAsJsonObject("progression");
+        assertEquals(40, shared.get("xp").getAsInt());
+        assertEquals(100, shared.get("nextLevelXp").getAsInt());
+        JsonObject quest = shared.getAsJsonArray("quests").get(1).getAsJsonObject();
+        assertTrue(quest.get("complete").getAsBoolean());
+        assertEquals(1, quest.get("streak").getAsInt());
+        assertFalse(snapshot.toString().contains(id));
+        ConfigurationTestFiles.set(plugin, "config.yml", "gateway.member-stats", true);
+        AtlasConfig.getInstance().reload();
+        advance(Duration.ofDays(1));
+        snapshot = gson.toJsonTree(GatewaySnapshot.capture(ref, false)).getAsJsonObject();
+        assertEquals(20, snapshot.getAsJsonObject("contributions").getAsJsonObject(id).get("progression-xp").getAsInt());
+        assertFalse(snapshot.getAsJsonObject("progression").getAsJsonArray("quests")
+                .get(1).getAsJsonObject().get("complete").getAsBoolean());
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.gateway", false);
+        AtlasConfig.getInstance().reload();
+        snapshot = gson.toJsonTree(GatewaySnapshot.capture(ref, false)).getAsJsonObject();
+        assertFalse(snapshot.has("progression"));
+        assertFalse(snapshot.getAsJsonObject("contributions").getAsJsonObject(id).has("progression-xp"));
+    }
+
+    @Test
     void pairsWithPackagedGatewaySyncsChecksAndInvalidatesRevokedCredentials() throws Exception {
         int port;
         try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
@@ -101,6 +166,7 @@ class GatewayBridgeTest extends GameplayTest {
             Files.copy(directory.resolve("gateway.key"), plugin.getDataFolder().toPath().resolve("gateway.key"));
             ConfigurationTestFiles.set(plugin, "config.yml", "gateway.enabled", true);
             ConfigurationTestFiles.set(plugin, "config.yml", "gateway.url", base.toString());
+            ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
             ConfigurationTestFiles.set(plugin, "factions.yml", "wall-checks.require-location", false);
             AtlasConfig.getInstance().reload();
             plugin.reconfigureTasks();
@@ -120,6 +186,7 @@ class GatewayBridgeTest extends GameplayTest {
             assertEquals("Ember", snapshot(token).get("tag").getAsString());
             dispatch(leader, "check walls");
             await(() -> snapshot(token).getAsJsonObject("walls").has("lastCheck"));
+            assertEquals(5, snapshot(token).getAsJsonObject("progression").get("xp").getAsInt());
             long checked = snapshot(token).getAsJsonObject("walls").get("lastCheck").getAsLong();
             dispatch(leader, "check walls");
             ticks(10);
@@ -392,6 +459,10 @@ class GatewayBridgeTest extends GameplayTest {
         try {
             ConfigurationTestFiles.set(plugin, "factions.yml", "wall-checks.require-location", false);
             ConfigurationTestFiles.set(plugin, "factions.yml", "buffer-checks.require-location", false);
+            ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
+            ConfigurationTestFiles.set(plugin, "factions.yml", "progression.quests",
+                    List.of(Map.of("id", "watch", "name", "Watch", "source", "wall-checks", "period", "daily",
+                            "target", 1, "minimum-level", 0, "points", 2, "xp", 95)));
             configure(receiver);
             await(() -> plugin.getGateway().connected());
             dispatch(leader, "check walls");
@@ -412,6 +483,7 @@ class GatewayBridgeTest extends GameplayTest {
             ticks(45);
             await(() -> recorded.contains("BUFFERS_OVERDUE"));
             for (String type : new String[] {"WALLS_CHECKED", "BUFFERS_CHECKED", "WALLS_OVERDUE", "BUFFERS_OVERDUE",
+                    "LEVEL_UP", "QUEST_COMPLETED",
                     "ALERT", "PING", "RALLY_SET", "BANK", "MEMBER_JOINED", "PROMOTED", "DEMOTED", "MEMBER_LEFT"}) {
                 assertEquals(1, Collections.frequency(recorded, type), type);
             }

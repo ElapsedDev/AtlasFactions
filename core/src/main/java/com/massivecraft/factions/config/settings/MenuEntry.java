@@ -3,6 +3,7 @@ package com.massivecraft.factions.config.settings;
 import com.massivecraft.factions.item.ItemKey;
 import com.massivecraft.factions.modules.missions.MissionType;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
+import lombok.AllArgsConstructor;
 import lombok.Value;
 
 import java.util.List;
@@ -19,12 +20,18 @@ public final class MenuEntry {
     }
 
     @Value
+    @AllArgsConstructor
     public static class Shop implements ItemKey {
         String id;
         String path;
         int slot;
         int cost;
         List<String> commands;
+        int minimumLevel;
+
+        public Shop(String id, String path, int slot, int cost, List<String> commands) {
+            this(id, path, slot, cost, commands, 0);
+        }
     }
 
     @Value

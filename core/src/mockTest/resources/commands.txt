@@ -67,6 +67,7 @@ invsee,inventory | inventorysee | member | - | INVENTORY_SEE | 1..1 | locked
 join | join | player | - | - | 1..2 | locked
 kick | kick | member | - | KICK | 1..1 | locked
 leave | leave | member | - | - | 0..0 | locked
+levels,level | levels | member | RECRUIT | - | 0..0 | locked
 list,ls | list | player | - | - | 0..1 | locked
 lock | lock | any | - | - | 0..1 | always
 lockshield,shieldlock | shields.admin | any | - | - | 0..0 | locked
@@ -107,6 +108,7 @@ power,pow | power | any | - | - | 0..1 | locked
 powerboost | powerboost | any | - | - | 3..3 | locked
 promote,promo | promote | member | - | PROMOTE | 1..1 | locked
 ptop | top | any | - | - | 0..* | locked
+quests,quest | quests | member | RECRUIT | - | 0..0 | locked
 r,rule,rules | rules | member | - | - | 0..* | locked
 raid,raidtimer | raidtimer | member | - | - | 0..0 | locked
 raidclaim,raidclaims,rclaims,rc | raidclaim | member | - | RAID_CLAIM | 0..0 | locked

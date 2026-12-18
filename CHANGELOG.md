@@ -2,6 +2,20 @@
 
 ## Community source release candidate
 
+- Add optional faction levels and shared daily and weekly quests to `/f menu`. Configure
+  XP sources, limits, streak bonuses, point rewards and minimum levels for quests and shop offers.
+- Show personal credit in `/f levels` and `/f quests`. Preserve existing missions and save
+  progression alongside faction data. Both features start disabled.
+- Expose levels and quests through PlaceholderAPI and linked AtlasGateway snapshots.
+  Add level and quest webhooks while keeping member contributions private by default.
+- Use the registered command tree for automatic help. Hide disabled progression commands
+  from automatic help and tab completion, including after a reload.
+- Check quest eligibility once per action and leave unused source limits untouched.
+  Keep started quest targets and payouts stable through reloads and validate saved completion history.
+- Prevent point balances from wrapping or losing concurrent changes. Recheck point-funded
+  upgrades before charging and show the actual reward when a faction reaches the balance limit.
+  Preserve custom point deduction messages when reloading command descriptions.
+
 - Add optional AtlasGateway with a separate Java runtime, authenticated faction snapshots,
   configurable Faction Top access and SQLite-backed webhook delivery.
 - Add leader-approved, expiring API keys and `/f api` status and revocation. Keep membership

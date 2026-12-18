@@ -8,6 +8,8 @@ public enum Permission {
 
     // NEW
     MENU("menu"),
+    LEVELS("levels"),
+    QUESTS("quests"),
     API("api"),
     API_HOOKS("api.hooks"),
     ACTIVITY("activity"),

@@ -128,6 +128,8 @@ permissions:
       factions.points: true
       factions.settings: true
       factions.menu: true
+      factions.levels: true
+      factions.quests: true
       factions.activity: true
       factions.contributions: true
       factions.check: true
@@ -161,6 +163,10 @@ permissions:
   factions.api.hooks:
     description: Allow a faction leader to approve webhook management keys
     default: false
+  factions.levels:
+    description: View faction levels and XP subject to the configured faction role
+  factions.quests:
+    description: View faction quests subject to the configured faction role
   factions.menu:
     description: Open the faction dashboard
   factions.activity:

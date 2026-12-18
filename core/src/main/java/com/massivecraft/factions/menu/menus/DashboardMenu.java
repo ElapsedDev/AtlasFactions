@@ -94,6 +94,8 @@ public final class DashboardMenu extends Menu {
     private static String title(MenuType view) {
         MenuSettings menu = AtlasConfig.getInstance().getMenu();
         if (view == MenuType.DASHBOARD) return menu.getDashboardTitle();
+        if (view == MenuType.LEVELS) return menu.getLevelsTitle();
+        if (view == MenuType.QUESTS) return menu.getQuestsTitle();
         if (view == MenuType.DEFENSE) return menu.getDefenseTitle();
         if (view == MenuType.ALERTS) return menu.getAlertsTitle();
         if (view == MenuType.ALERT_SETTINGS) return menu.getAlertSettingsTitle();
@@ -146,6 +148,13 @@ public final class DashboardMenu extends Menu {
         getInventory().clear();
         if (getType() == MenuType.DASHBOARD) {
             shortcuts(context);
+        } else if (getType() == MenuType.LEVELS || getType() == MenuType.QUESTS) {
+            ProgressionDisplay display = new ProgressionDisplay((MemoryFaction) faction, context.fPlayer.getId());
+            if (getType() == MenuType.LEVELS) {
+                history(context, display.levels(), display::level, ItemIcons.STATS_EMPTY);
+            } else {
+                history(context, display.quests(), display::quest, ItemIcons.STATS_EMPTY);
+            }
         } else if (getType() == MenuType.ALERTS || getType() == MenuType.ALERT_SETTINGS) {
             alerts(context);
         } else if (getType() == MenuType.CHECK || getType() == MenuType.CHECK_HISTORY || getType() == MenuType.DEFENSE) {
@@ -239,6 +248,8 @@ public final class DashboardMenu extends Menu {
         FactionSettings config = AtlasConfig.getInstance().getFaction();
         switch (id) {
             case "menu": return root.cmdMenu;
+            case "levels": return root.cmdLevels;
+            case "quests": return root.cmdQuests;
             case "activity": return root.cmdActivity;
             case "contributions": return root.cmdContributions;
             case "check": return root.cmdCheck;
@@ -379,7 +390,8 @@ public final class DashboardMenu extends Menu {
     }
 
     private void footer(CommandContext context, int start, int last) {
-        boolean history = getType() == MenuType.CHECK_HISTORY || getType() == MenuType.ALERTS;
+        boolean history = getType() == MenuType.CHECK_HISTORY || getType() == MenuType.ALERTS
+                || getType() == MenuType.LEVELS || getType() == MenuType.QUESTS;
         String back = backDestination();
         for (MenuEntry.Item button : layout.getStatsButtons()) {
             int slot = start + button.getSlot();

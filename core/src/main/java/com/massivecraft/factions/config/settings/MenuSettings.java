@@ -67,6 +67,12 @@ public final class MenuSettings {
         return statsLabels.getOrDefault(type.getCommand(), type.getCommand());
     }
 
+    @ConfigValue(value = "dashboard.stats.levels-title", file = "menus.yml")
+    private String levelsTitle = "&8Faction levels";
+
+    @ConfigValue(value = "dashboard.stats.quests-title", file = "menus.yml")
+    private String questsTitle = "&8Faction quests";
+
     @ConfigValue(value = "dashboard.stats.activity-title", file = "menus.yml")
     private String activityTitle = "&8Member activity";
 

@@ -33,6 +33,16 @@ dashboard:
       material: BOOK_AND_QUILL
       title: "&eMissions"
       lore: ["&7Review faction goals"]
+    levels:
+      slot: 13
+      material: EXP_BOTTLE
+      title: "&eFaction levels"
+      lore: ["&7View faction XP and level rewards"]
+    quests:
+      slot: 19
+      material: MAP
+      title: "&eFaction quests"
+      lore: ["&7Daily and weekly team objectives"]
     upgrades:
       slot: 14
       material: DIAMOND
@@ -215,11 +225,20 @@ dashboard:
     rows: 6
     activity-title: "&8Member activity"
     contributions-title: "&8Contributions"
+    levels-title: "&8Faction levels"
+    quests-title: "&8Faction quests"
     # Set to false to use the configured materials for member entries.
     player-heads: true
     labels:
       daily: "Today"
       weekly: "This week"
+      complete: "&aComplete"
+      unlocked: "&aUnlocked"
+      locked: "&cLocked"
+      max-level: "Maximum level"
+      fish: "Fish caught"
+      enemy-kills: "Enemies defeated"
+      mission-completions: "Missions completed"
       season: "Season"
       online: "&aOnline"
       offline: "&7Last seen <elapsed> ago"
@@ -268,6 +287,32 @@ dashboard:
       latest: "<type> · <player> · <elapsed>"
       raid-timer: "<faction> · <remaining>"
       menu-back: "&eFaction menu"
+    level-summary:
+      material: NETHER_STAR
+      title: "&6Faction level <level>"
+      lore:
+        - "&7Season &f<season>"
+        - "&7Total XP &f<xp>"
+        - "&7Your direct XP &f<personal>"
+        - "&7XP to next level &f<remaining>"
+    level-entry:
+      material: EXP_BOTTLE
+      title: "&eLevel <level> · <name>"
+      lore:
+        - "<status>"
+        - "&7Required XP &f<xp>"
+        - "&7Reward &f<points> faction points"
+    quest-entry:
+      material: BOOK
+      title: "&e<name> &7· <period>"
+      lore:
+        - "<status>"
+        - "&7<source> &f<progress>/<target>"
+        - "&7Your contribution &f<personal>"
+        - "&7Required level &f<level>"
+        - "&7Streak &f<streak>"
+        - "&7Reward &f<xp> XP and <points> faction points"
+        - "&7Resets in &f<remaining>"
     activity:
       material: PAPER
       title: "&e<player> &7· <role>"

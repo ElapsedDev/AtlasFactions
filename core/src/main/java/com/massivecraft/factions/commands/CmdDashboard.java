@@ -3,10 +3,12 @@ package com.massivecraft.factions.commands;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.ActivitySettings;
 import com.massivecraft.factions.config.settings.CheckSettings;
+import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.menu.MenuType;
 import com.massivecraft.factions.menu.menus.DashboardMenu;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
+import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.Role;
 
@@ -27,6 +29,11 @@ public final class CmdDashboard extends FCommand {
     public void updateRole(ActivitySettings settings) {
         if (view == MenuType.ACTIVITY) requirements.role = settings.getActivityMinimum();
         if (view == MenuType.CONTRIBUTIONS) requirements.role = settings.getContributionsMinimum();
+        if (view == MenuType.LEVELS || view == MenuType.QUESTS) {
+            ProgressionSettings progression = AtlasConfig.getInstance().getFaction().getProgression();
+            requirements.role = view == MenuType.LEVELS ? progression.getLevelRole() : progression.getQuestRole();
+            visibility = available() ? CommandVisibility.VISIBLE : CommandVisibility.INVISIBLE;
+        }
         CheckSettings checks = AtlasConfig.getInstance().getChecks();
         if (view == MenuType.CHECK) requirements.role = Role.fromString(checks.getRole());
         if (view == MenuType.CHECK_HISTORY) requirements.role = Role.fromString(checks.getHistoryRole());
@@ -38,6 +45,8 @@ public final class CmdDashboard extends FCommand {
     }
 
     public boolean available() {
+        if (view == MenuType.LEVELS) return AtlasConfig.getInstance().getFaction().getProgression().isLevelsEnabled();
+        if (view == MenuType.QUESTS) return AtlasConfig.getInstance().getFaction().getProgression().isQuestsEnabled();
         if (coordinationView()) {
             return AtlasConfig.getInstance().getCoordination().available(requirements.permission);
         }
@@ -56,6 +65,12 @@ public final class CmdDashboard extends FCommand {
 
     public boolean available(CommandContext context) {
         if (!available()) return false;
+        if (view == MenuType.LEVELS || view == MenuType.QUESTS) {
+            if (!(context.faction instanceof MemoryFaction) || !context.faction.isNormal()) return false;
+            if (context.fPlayer.isAlt() && !AtlasConfig.getInstance().getFaction().getProgression().isIncludeAlts()) {
+                return false;
+            }
+        }
         if (view == MenuType.DASHBOARD || view == MenuType.ACTIVITY || view == MenuType.CONTRIBUTIONS) return true;
         if (coordinationView() && context.fPlayer.isAlt()
                 && !AtlasConfig.getInstance().getCoordination().isIncludeAlts()) return false;

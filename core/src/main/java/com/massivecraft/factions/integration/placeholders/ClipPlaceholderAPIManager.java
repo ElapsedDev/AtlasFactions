@@ -1,8 +1,19 @@
 package com.massivecraft.factions.integration.placeholders;
 
-import com.massivecraft.factions.*;
+import com.massivecraft.factions.Board;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.FLocation;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.databases.ValueData;
+import com.massivecraft.factions.modules.progression.FactionProgress;
+import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.FactionValue;
 import com.massivecraft.factions.relation.Relation;
 import com.massivecraft.factions.structure.Role;
@@ -98,6 +109,13 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
         }
 
         switch (placeholder) {
+            case "faction_level":
+            case "faction_xp":
+            case "faction_xp_remaining":
+            case "player_faction_xp":
+            case "faction_quests_total":
+            case "faction_quests_completed":
+                return progression(faction, fPlayer, placeholder);
             case "grace":
                 return AtlasConfig.getInstance().getFaction().isGrace() ? "&aEnabled" : "&cDisabled";
             case "chat_mode":
@@ -212,6 +230,27 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
                         : factionAtLocation.getTag();
             default:
                 return null;
+        }
+    }
+
+    private String progression(Faction faction, FPlayer member, String placeholder) {
+        ProgressionSettings rules = AtlasConfig.getInstance().getFaction().getProgression();
+        if (!rules.enabled() || !faction.isNormal() || !(faction instanceof MemoryFaction)
+                || (member.isAlt() && !rules.isIncludeAlts())) return "0";
+        FactionProgress progress = ((MemoryFaction) faction).getProgress();
+        switch (placeholder) {
+            case "faction_level": return Integer.toString(progress.level(rules));
+            case "player_faction_xp": return Long.toString(progress.memberXp(rules, member.getId()));
+            case "faction_quests_total": return rules.isQuestsEnabled() ? Integer.toString(rules.getQuests().size()) : "0";
+            case "faction_quests_completed":
+                return Long.toString(progress.view(rules, null, GameTime.millis()).getObjectives().stream()
+                        .filter(FactionProgress.Objective::isComplete).count());
+            default:
+                long xp = progress.totalXp(rules);
+                if ("faction_xp".equals(placeholder)) return Long.toString(xp);
+                int level = rules.level(xp);
+                if (!rules.isLevelsEnabled() || level == rules.getLevels().size()) return "0";
+                return Long.toString(rules.getLevels().get(level).getXp() - xp);
         }
     }
 

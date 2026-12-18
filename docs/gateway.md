@@ -10,7 +10,8 @@ required. Keep the gateway directory private, including backups and panel file a
 
 When upgrading a preview installation, update both JARs, starting with the gateway. Keep the
 existing keys and database. The gateway adds a small retry table automatically. Both processes
-need the update to measure snapshot age from capture.
+need the update to measure snapshot age from capture. Update AtlasGateway before enabling
+progression events. Older versions reject sync batches that contain `LEVEL_UP` or `QUEST_COMPLETED`.
 
 ## First connection
 
@@ -123,7 +124,7 @@ are rejected. The key determines the faction. There is no faction selector, cons
 | Request | Result |
 | --- | --- |
 | `POST /v1/keys` | Generate an inactive key and fingerprint. No login required. |
-| `GET /v1/faction` | Tag, description, open recruitment, member count, points, shield, raid timer, enabled checks, optional contributions and sample time. |
+| `GET /v1/faction` | Tag, description, open recruitment, member count, points, shield, raid timer, enabled checks, optional contributions and progression, and sample time. |
 | `GET /v1/top` | Ordered rows with tag, score and verification state from the existing Faction Top ranking. Requires a key unless public access is enabled. |
 | `DELETE /v1/key` | Revoke the current key. |
 | `GET /v1/hooks` | List faction subscriptions with masked destinations and failure counts. Requires hooks access. |
@@ -162,7 +163,18 @@ string containing one Discord role ID. Automatic user and mass mentions are disa
 | Defense | `WALLS_CHECKED`, `BUFFERS_CHECKED`, `WALLS_OVERDUE`, `BUFFERS_OVERDUE` |
 | Coordination | `ALERT`, `PANIC`, `RAID`, `RALLY_SET`, `RALLY_CLEARED`, `PING` |
 | Membership | `MEMBER_JOINED`, `MEMBER_LEFT`, `PROMOTED`, `DEMOTED` |
+| Progression | `LEVEL_UP` with the new level in `detail`, `QUEST_COMPLETED` with the quest ID in `detail` |
 | Competition | `TOP_CHANGED` for a verified rank change, `BANK` for member bank records |
+
+When [levels or quests](features/faction-progression.md) and `progression.gateway` are enabled,
+`GET /v1/faction` includes a `progression` object with `season`. Levels add `level`, `xp` and
+`nextLevelXp` (the cumulative threshold, or zero at maximum). The `quests` array gives each
+objective's `id`, `name`, `source`, `period`, `minimumLevel`, `progress`, `target`, `complete`,
+`locked`, `streak`, `resetsAt` (Unix milliseconds), `rewardXp` and `points`. Direct member XP
+appears separately as `progression-xp` in `contributions` only when member statistics and
+`gateway.member-stats` are also enabled. Disable `progression.gateway` to omit these fields
+and stop publishing progression events. The target and rewards reflect the faction's current quest
+period. Completed quests show the XP and points credited, even after a configuration reload.
 
 Gameplay settings still apply, including raid alerts and overdue reminders. For an external developer
 receiver, the operator adds a line such as `target.audit=https://example.org/atlas` to

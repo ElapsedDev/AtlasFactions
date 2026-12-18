@@ -30,7 +30,7 @@ class SourcePackageTest(unittest.TestCase):
 
     def test_dashboard_documentation_is_included(self):
         with ZipFile(SOURCE_ZIP) as archive:
-            for page in ("faction-dashboard", "defense-checks", "coordination"):
+            for page in ("faction-dashboard", "defense-checks", "coordination", "faction-progression"):
                 path = "docs/features/" + page + ".md"
                 self.assertEqual(archive.read("AtlasFactions/" + path), (ROOT / path).read_bytes())
 

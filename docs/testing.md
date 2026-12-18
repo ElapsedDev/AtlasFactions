@@ -342,6 +342,14 @@ shutdown smoke sequence. That closes the basic smoke row only; representative ga
 remaining Legacy and Modern anchors still require recorded successful runs. The harness can test
 either distribution through `atlas.pluginJar`.
 
+## Faction progression
+
+Run `./gradlew :core:mockTest --tests '*ProgressionTest'` for shared rewards, time zones,
+streaks, concurrent credit, role changes and menu navigation. These scenarios also cover one action
+finishing a mission and unlocking a quest, competing point purchases and target changes during a
+quest. The full release check exercises shop gates, JSON recovery, snapshots after reward edits,
+the packaged Gateway and webhook subscriptions.
+
 ## AtlasGateway
 
 Run `./gradlew :gateway:test` for request authentication, replay checks, scope enforcement,

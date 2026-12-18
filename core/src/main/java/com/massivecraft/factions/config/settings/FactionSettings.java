@@ -16,6 +16,10 @@ import java.util.Set;
 @Getter
 public final class FactionSettings {
 
+    @ConfigValue(value = "progression", file = "factions.yml",
+            adapter = ProgressionSettings.Adapter.class, writeDefault = false)
+    private ProgressionSettings progression;
+
     @ConfigValue(value = "faction-settings.anti-tracker-bot", file = "factions.yml")
     private boolean antiTracker = true;
 

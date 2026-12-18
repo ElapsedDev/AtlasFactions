@@ -125,6 +125,16 @@ in milliseconds. Saving includes elapsed online time up to the snapshot. Live se
 times stay in memory so a restart cannot credit server downtime. Existing format 1 files
 without this entry load with no recorded totals.
 
+The optional `featureData["atlasfactions:progression"]` entry stores the current season, XP,
+highest rewarded level, member credit, source limits, repeat-victim cooldowns and quest
+windows. Saves capture progression and the faction point balance together. Factions without
+the entry start at level zero. Disabling progression preserves recorded totals.
+
+Quest windows store the target and rewards from the first contribution and retain actual payouts
+until reset. Earlier windows without these fields keep their progress and completion state. An
+unfinished older quest requires at least one more unit, even if its target has been lowered. A
+missing or invalid completion flag triggers normal JSON backup recovery.
+
 The optional `featureData["atlasfactions:defense-checks"]` entry keeps independent wall and
 buffer clocks, pause times, last confirmations, notification flags and a bounded history of
 member UUIDs, check types and timestamps. Check counts share the member statistics buckets.

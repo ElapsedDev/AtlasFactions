@@ -51,6 +51,7 @@ public final class AtlasConfig {
     private static final String[] FACTION_SECTIONS = {
             "faction-settings",
             "member-stats",
+            "progression",
             "checks",
             "wall-checks",
             "buffer-checks",
@@ -466,6 +467,7 @@ public final class AtlasConfig {
         }
 
         if (fileName.equals(FACTIONS_CONFIG)) {
+            validateSettingType(target, bundled, "progression");
             validateDefenseSettings(target, bundled);
             changed |= separateCheckMetrics(target);
             changed |= upgradeDefenseHelp(target, bundled);
@@ -501,7 +503,8 @@ public final class AtlasConfig {
         Object value = target.get(path);
         if (value == null) return;
         Object expected = bundled.get(path);
-        Class<?> type = expected instanceof ConfigurationSection ? ConfigurationSection.class : expected.getClass();
+        Class<?> type = expected instanceof ConfigurationSection ? ConfigurationSection.class
+                : expected instanceof List ? List.class : expected.getClass();
         if (!type.isInstance(value)) {
             throw new ConfigLoadException(FACTIONS_CONFIG, path,
                     new IllegalArgumentException("Expected " + type.getSimpleName() + " at " + path));

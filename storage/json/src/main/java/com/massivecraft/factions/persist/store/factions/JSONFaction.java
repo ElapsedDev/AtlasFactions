@@ -9,6 +9,7 @@ import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberStats;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
 import com.massivecraft.factions.modules.coordination.Alert;
+import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.storage.json.JsonStorageException;
@@ -27,13 +28,15 @@ import java.util.concurrent.ConcurrentHashMap;
 import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore.ALERTS;
 import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore.DEFENSE_CHECKS;
 import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore.MEMBER_STATS;
+import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore.PROGRESSION;
 
-public class JSONFaction extends MemoryFaction {
+public class JSONFaction extends MemoryFaction implements Cloneable {
 
     private JsonObject featureData = new JsonObject();
 
     public JSONFaction(MemoryFaction arg0) {
         super(arg0);
+        progress = arg0.getProgress().copy();
         coordination.restore(arg0.getCoordination().history(Alert.MAX_HISTORY));
         long now = GameTime.millis();
         synchronized (arg0.getDefenseChecks()) {
@@ -56,7 +59,27 @@ public class JSONFaction extends MemoryFaction {
         super(id);
     }
 
-    void snapshotActivity(Gson gson, long now) {
+    JSONFaction snapshotForSave(Gson gson, long now) {
+        // Pin the points balance and earned rewards under the same lock as a gameplay award.
+        // The migration constructor resets permissions, so it cannot be used for save snapshots.
+        JSONFaction snapshot;
+        synchronized (this) {
+            try {
+                snapshot = (JSONFaction) super.clone();
+            } catch (CloneNotSupportedException impossible) {
+                throw new AssertionError(impossible);
+            }
+            snapshot.progress = progress.copy();
+        }
+        snapshot.featureData = new JsonObject();
+        for (Map.Entry<String, JsonElement> entry : featureData.entrySet()) {
+            snapshot.featureData.add(entry.getKey(), entry.getValue());
+        }
+        snapshot.snapshotActivity(gson, now);
+        return snapshot;
+    }
+
+    private void snapshotActivity(Gson gson, long now) {
         // Capture the check and its member credit together. Serialize outside the lock.
         Map<String, MemberStats> members = new HashMap<>();
         DefenseChecks checks;
@@ -65,13 +88,53 @@ public class JSONFaction extends MemoryFaction {
             getMemberStats().forEach((id, stats) -> members.put(id, stats.copy(now)));
         }
         if (checks != null) featureData.add(DEFENSE_CHECKS, gson.toJsonTree(checks));
+        if (!progress.isEmpty()) featureData.add(PROGRESSION, gson.toJsonTree(progress));
         List<Alert> alerts = coordination.history(Alert.MAX_HISTORY);
         if (!alerts.isEmpty()) featureData.add(ALERTS, gson.toJsonTree(alerts));
         if (!members.isEmpty()) featureData.add(MEMBER_STATS, gson.toJsonTree(members));
     }
 
+    // Gson supplies primitive defaults and empty maps for missing fields. Never treat a lost
+    // payout marker as an unpaid quest, or a lost map as a fresh season.
+    private static boolean hasProgressHistory(JsonElement value) {
+        if (!value.isJsonObject()) return false;
+        JsonObject history = value.getAsJsonObject();
+        if (!number(history, "xp") || !number(history, "rewardedLevel")
+                || !history.has("members") || !history.get("members").isJsonObject()
+                || !history.has("victims") || !history.get("victims").isJsonObject()
+                || !history.has("windows") || !history.get("windows").isJsonObject()) return false;
+        for (Map.Entry<String, JsonElement> entry : history.getAsJsonObject("windows").entrySet()) {
+            if (!entry.getValue().isJsonObject()) return false;
+            JsonObject window = entry.getValue().getAsJsonObject();
+            JsonElement complete = window.get("complete");
+            if (complete == null || !complete.isJsonPrimitive() || !complete.getAsJsonPrimitive().isBoolean()
+                    || !number(window, "start") || !number(window, "streak") || !number(window, "progress")) return false;
+            // Earlier windows have no saved target or rewards. Accept that shape as a unit.
+            if (window.has("target") || window.has("rewardXp") || window.has("rewardPoints")) {
+                if (!number(window, "target") || !number(window, "rewardXp") || !number(window, "rewardPoints")) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean number(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber();
+    }
+
     void normalizeAfterLoad(Gson gson) {
         if (featureData == null) featureData = new JsonObject();
+        if (featureData.has(PROGRESSION)) {
+            JsonElement history = featureData.get(PROGRESSION);
+            if (!hasProgressHistory(history)) {
+                throw new JsonStorageException("Incomplete progression for faction " + getId());
+            }
+            FactionProgress saved = gson.fromJson(history, FactionProgress.class);
+            if (saved == null || !saved.isValid()) {
+                throw new JsonStorageException("Invalid progression for faction " + getId());
+            }
+            progress = saved;
+        }
         if (featureData.has(ALERTS)) {
             Alert[] saved = gson.fromJson(featureData.get(ALERTS), Alert[].class);
             if (saved == null) throw new JsonStorageException("Invalid alerts for faction " + getId());

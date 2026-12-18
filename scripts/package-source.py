@@ -17,7 +17,7 @@ FEATURE_PAGES = (
     "base-regions-and-shields", "defense-checks", "coordination", "raid-claims", "raid-timers-and-grace",
     "tnt-vault", "tnt-fill",
     "faction-chest-and-vaults", "faction-bank", "experience-vault", "faction-points", "faction-shop",
-    "faction-upgrades", "faction-missions", "faction-top", "faction-logs-and-inspection",
+    "faction-upgrades", "faction-progression", "faction-missions", "faction-top", "faction-logs-and-inspection",
     "faction-strikes", "staff-commands", "faction-payout-contact", "faction-disguise",
 )
 ROOT_FILES = (".gitbook.yaml", ".github/workflows/verify.yml", ".gitattributes", ".gitignore", "README.md", "CHANGELOG.md", "LICENSE", "build.gradle",

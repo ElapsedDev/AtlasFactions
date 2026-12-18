@@ -105,6 +105,44 @@ buffer-checks:
   pause-during-grace: true
   pause-during-shield: true
 
+# Opt in to faction XP and shared objectives. Changing season starts fresh on the next contribution.
+# Days reset at local midnight and weeks on Monday. Daily limits count units per player and source.
+progression:
+  enabled: false
+  levels-enabled: true
+  quests-enabled: true
+  level-role: recruit
+  quest-role: recruit
+  include-alts: false
+  announcements: true
+  gateway: true
+  season: default
+  time-zone: UTC
+  repeat-victim-seconds: 3600
+  # Each consecutive completion after the first adds this much XP, up to the configured steps.
+  streak-bonus-xp: 5
+  streak-bonus-limit: 5
+  sources:
+    - {source: wall-checks, xp: 5, daily-limit: 12, cooldown-seconds: 300}
+    - {source: buffer-checks, xp: 5, daily-limit: 12, cooldown-seconds: 300}
+    - {source: missions, xp: 1, daily-limit: 50, cooldown-seconds: 0}
+    - {source: mission-completions, xp: 20, daily-limit: 3, cooldown-seconds: 60}
+    - {source: fish, xp: 2, daily-limit: 25, cooldown-seconds: 5}
+    - {source: enemy-kills, xp: 10, daily-limit: 10, cooldown-seconds: 60}
+    - {source: raid-hits, xp: 2, daily-limit: 20, cooldown-seconds: 30}
+  # Levels start at zero. Thresholds are cumulative. Rewards use existing faction points.
+  levels:
+    - {name: Outpost, xp: 100, points: 5}
+    - {name: Stronghold, xp: 500, points: 15}
+    - {name: Citadel, xp: 1500, points: 30}
+    - {name: Dominion, xp: 5000, points: 60}
+  # Keep quest IDs stable across edits. Each quest pays once per faction per period.
+  quests:
+    - {id: watch, name: "Wall watch", period: daily, source: wall-checks, target: 3, minimum-level: 0, xp: 25, points: 2}
+    - {id: catch, name: "Fresh catch", period: daily, source: fish, target: 10, minimum-level: 0, xp: 20, points: 2}
+    - {id: patrol, name: "Buffer patrol", period: weekly, source: buffer-checks, target: 15, minimum-level: 0, xp: 75, points: 5}
+    - {id: teamwork, name: "Mission crew", period: weekly, source: mission-completions, target: 5, minimum-level: 1, xp: 100, points: 10}
+
 coordination:
   enabled: true
   include-alts: false

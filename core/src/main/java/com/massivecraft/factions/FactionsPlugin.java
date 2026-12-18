@@ -272,6 +272,8 @@ public class FactionsPlugin extends JavaPlugin {
         if (baseCommand == null) return;
         baseCommand.cmdActivity.updateRole(settings);
         baseCommand.cmdContributions.updateRole(settings);
+        baseCommand.cmdLevels.updateRole(settings);
+        baseCommand.cmdQuests.updateRole(settings);
         baseCommand.cmdCheck.updateRole(settings);
         baseCommand.cmdCheckWalls.requirements.role = baseCommand.cmdCheck.requirements.role;
         baseCommand.cmdCheckBuffers.requirements.role = baseCommand.cmdCheck.requirements.role;
@@ -632,6 +634,11 @@ public class FactionsPlugin extends JavaPlugin {
         String alertFeedback = TL.COMMAND_ALERT_SENT.getPath();
         if ("&aYour faction was notified.".equals(config.getString(alertFeedback))) {
             config.set(alertFeedback, TL.COMMAND_ALERT_SENT.getDefault());
+        }
+
+        // Older files could store the success text at the parent of TAKE.DESCRIPTION.
+        if (config.isString("COMMAND.CREDITS.TAKE")) {
+            config.set(TL.COMMAND_CREDITS_TAKE.getPath(), config.getString("COMMAND.CREDITS.TAKE"));
         }
 
         for (TL messages : TL.values()) {

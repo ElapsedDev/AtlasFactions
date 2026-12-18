@@ -36,5 +36,7 @@ public enum MenuType {
     CHECK_RANKINGS,
     DEFENSE,
     ALERTS,
-    ALERT_SETTINGS
+    ALERT_SETTINGS,
+    LEVELS,
+    QUESTS
 }

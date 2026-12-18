@@ -6,14 +6,19 @@ import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.CheckSettings;
+import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
+import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.Role;
 
+import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 final class GatewaySnapshot {
@@ -70,14 +75,58 @@ final class GatewaySnapshot {
                 data.put(type.getCommand(), check);
             }
         }
+        ProgressionSettings rules = config.getFaction().getProgression();
+        FactionProgress progress = ((MemoryFaction) faction).getProgress();
+        if (rules.isGateway() && rules.enabled()) {
+            data.put("progression", progression(rules, progress.view(rules, null, now)));
+        }
         if (config.getPlugin().isGatewayActivity() && config.getActivity().isEnabled()) {
             Map<String, Object> members = new HashMap<>();
             for (FPlayer member : faction.getFPlayers()) {
                 if (member.isAlt() || member.getFaction() != faction) continue;
-                members.put(member.getId(), MemberActivity.snapshot(faction, member.getId(), ActivityPeriod.SEASON, now));
+                String id = member.getId();
+                Map<String, BigDecimal> stats = MemberActivity.snapshot(faction, id, ActivityPeriod.SEASON, now);
+                if (rules.isGateway() && rules.isLevelsEnabled()) {
+                    stats = new HashMap<>(stats);
+                    stats.put("progression-xp", BigDecimal.valueOf(progress.memberXp(rules, id)));
+                }
+                members.put(id, stats);
             }
             data.put("contributions", members);
         }
         return data;
+    }
+
+    private static Map<String, Object> progression(ProgressionSettings rules, FactionProgress.View view) {
+        Map<String, Object> result = new HashMap<>();
+        result.put("season", rules.getSeason());
+        if (rules.isLevelsEnabled()) {
+            result.put("level", view.getLevel());
+            result.put("xp", view.getXp());
+            result.put("nextLevelXp", view.getNextLevelXp());
+        }
+        if (rules.isQuestsEnabled()) {
+            List<Map<String, Object>> quests = new ArrayList<>();
+            for (FactionProgress.Objective objective : view.getObjectives()) {
+                ProgressionSettings.Quest quest = objective.getQuest();
+                Map<String, Object> entry = new HashMap<>();
+                entry.put("id", quest.getId());
+                entry.put("name", quest.getName());
+                entry.put("source", quest.getSource().key());
+                entry.put("period", quest.isWeekly() ? "weekly" : "daily");
+                entry.put("minimumLevel", quest.getMinimumLevel());
+                entry.put("target", objective.getTarget());
+                entry.put("progress", objective.getProgress());
+                entry.put("locked", objective.isLocked());
+                entry.put("complete", objective.isComplete());
+                entry.put("streak", objective.getStreak());
+                entry.put("resetsAt", objective.getResetsAt());
+                entry.put("rewardXp", objective.getRewardXp());
+                entry.put("points", objective.getRewardPoints());
+                quests.add(entry);
+            }
+            result.put("quests", quests);
+        }
+        return result;
     }
 }

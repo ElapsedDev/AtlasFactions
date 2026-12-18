@@ -41,9 +41,9 @@ public class CmdHelp extends FCommand {
 
             List<FCommand> commands = new ArrayList<>();
 
-            for (FCommand command :  FCmdRoot.getInstance().subCommands) {
-
-                if (!command.requirements.computeRequirements(context, false)) continue;
+            for (FCommand command : FactionsPlugin.getInstance().getBaseCommand().subCommands) {
+                if (command.visibility == CommandVisibility.INVISIBLE
+                        || !command.requirements.computeRequirements(context, false)) continue;
 
                 commands.add(command);
             }

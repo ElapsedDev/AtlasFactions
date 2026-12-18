@@ -18,6 +18,9 @@ public enum ItemIcons implements ItemKey {
     GO_BACK("buttons.go-back"),
 
     DASHBOARD_FILL("dashboard.fill"),
+    LEVEL_SUMMARY("dashboard.stats.level-summary"),
+    LEVEL_ENTRY("dashboard.stats.level-entry"),
+    QUEST_ENTRY("dashboard.stats.quest-entry"),
     ACTIVITY_ENTRY("dashboard.stats.activity"),
     CONTRIBUTIONS_ENTRY("dashboard.stats.contributions"),
     CHECK_HISTORY_ENTRY("dashboard.stats.check-history"),

@@ -16,6 +16,8 @@ Each entry in `menus.yml` under `shop-settings.items` needs a slot, display item
 
 An explicit item list replaces the bundled offers. Atlas leaves missing prices and commands unset so a partial definition cannot charge for a different reward. Replace any hardcoded prices in custom lore with `<cost>`.
 
+For an optional [faction level](faction-progression.md) requirement, set `minimum-level` on the offer and use `<level>` in its lore. The shop checks the current level before charging. Omit the setting or use zero for unrestricted offers. A positive requirement keeps the offer locked while levels are disabled.
+
 Test each command as console with your installed plugins and server version. Atlas checks every command label before spending points. Bukkit can report a successful dispatch even when a registered command returns `false` or prints usage. Later commands can still run. The shop confirms submission only. Check actual delivery in the receiving plugin.
 
 **Example entry.** This is a custom eight-bread reward for a Modern server. Put this entry under the existing shop settings in place of the first offer. Access requires faction membership, `factions.shop`, and the `commands.faction-shop` switch.

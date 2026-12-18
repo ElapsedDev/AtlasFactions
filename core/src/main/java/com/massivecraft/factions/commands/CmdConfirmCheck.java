@@ -11,6 +11,8 @@ import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
+import com.massivecraft.factions.modules.progression.ProgressSource;
+import com.massivecraft.factions.modules.progression.Progression;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.Role;
@@ -67,6 +69,8 @@ public final class CmdConfirmCheck extends FCommand {
             GatewayEvent event = type == CheckType.WALLS ? GatewayEvent.WALLS_CHECKED : GatewayEvent.BUFFERS_CHECKED;
             GatewayBridge.publish(context.faction, event, context.player.getName(),
                     "Next check in " + rules.getInterval() / 60000 + " min");
+            Progression.record(context.faction, context.fPlayer,
+                    type == CheckType.WALLS ? ProgressSource.WALL_CHECKS : ProgressSource.BUFFER_CHECKS, 1);
         }
         TL result = cooldown == 0 ? TL.COMMAND_CHECK_ACCEPTED : TL.COMMAND_CHECK_COOLDOWN;
         long duration = cooldown == 0 ? rules.getInterval() : ((cooldown + 999) / 1000) * 1000;

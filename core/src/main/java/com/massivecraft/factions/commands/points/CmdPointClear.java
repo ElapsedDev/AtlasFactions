@@ -38,7 +38,9 @@ public class CmdPointClear extends FCommand {
             return;
         }
 
-        target.subtractPoints(target.getPoints());
+        synchronized (target) {
+            target.subtractPoints(target.getPoints());
+        }
 
         TL.COMMAND_CREDITS_CLEAR.send(context.player, new Refactor("<faction>", target.getTag()));
     }

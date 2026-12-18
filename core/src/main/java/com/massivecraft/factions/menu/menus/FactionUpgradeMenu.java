@@ -110,11 +110,13 @@ public class FactionUpgradeMenu extends Menu {
                         TL.COMMAND_VAULT_MONEY_FAILED.send(player);
                         return;
                     }
-                } else {
-                    faction.subtractPoints(nextUpgrade.getCost());
+                    faction.setUpgrade(upgradeType, factionUpgradeEvent.getLevel());
+                } else if (!purchaseWithPoints(upgradeSettings, upgradeType, currentLevel, nextUpgrade.getCost(),
+                        factionUpgradeEvent.getLevel())) {
+                    init();
+                    return;
                 }
 
-                faction.setUpgrade(upgradeType, factionUpgradeEvent.getLevel());
                 TL.COMMAND_UPGRADES_PURCHASED.send(player, new Refactor("<upgrade>", upgradeType.name()), new Refactor("<points>", nextUpgrade.getCost()));
 
                 init();
@@ -122,6 +124,21 @@ public class FactionUpgradeMenu extends Menu {
         }
 
         fillEmpty(ItemLibrary.getInstance().create(ItemIcons.UPGRADE_FILL));
+    }
+
+    private boolean purchaseWithPoints(UpgradeSettings settings, UpgradeType type, int expected, int cost, int level) {
+        // A listener or another region may have spent points or bought this tier during the event.
+        synchronized (faction) {
+            if (settings != AtlasConfig.getInstance().getUpgrade() || fPlayer.getFaction() != faction
+                    || faction.getUpgrade(type).getLevel() != expected) return false;
+            if (cost >= 0 && faction.getPoints() >= cost) {
+                faction.subtractPoints(cost);
+                faction.setUpgrade(type, level);
+                return true;
+            }
+        }
+        TL.COMMAND_SHOP_NOTENOUGH.send(player);
+        return false;
     }
 
 }
