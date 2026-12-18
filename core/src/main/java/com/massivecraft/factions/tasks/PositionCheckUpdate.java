@@ -31,6 +31,7 @@ import java.util.logging.Level;
 public class PositionCheckUpdate implements Runnable {
 
     private final FactionsPlugin plugin;
+    private final NavigationUpdate navigation = new NavigationUpdate();
     private final Map<UUID, Long> mapUpdateTimes = new ConcurrentHashMap<>();
     private final Map<UUID, Location> cachedLocations = new ConcurrentHashMap<>();
 
@@ -56,6 +57,7 @@ public class PositionCheckUpdate implements Runnable {
 
     private void update(Player player, UUID playerId, PositionSettings settings) {
         Location current = player.getLocation();
+        navigation.update(player, current);
         Location previous = cachedLocations.get(playerId);
 
         if (previous == null) {
@@ -71,9 +73,21 @@ public class PositionCheckUpdate implements Runnable {
         refreshPosition(player, oldLocation, newLocation, new PositionSettings());
     }
 
+    public void restoreCompass(Player player) {
+        navigation.restore(player);
+    }
+
+    public void shutdownNavigation() {
+        TaskScheduler scheduler = plugin.getTaskScheduler();
+        for (Player player : plugin.getServer().getOnlinePlayers()) {
+            if (navigation.tracking(player) && scheduler.isOwnedByCurrentThread(player)) navigation.restore(player);
+        }
+    }
+
     public void clearPlayer(UUID playerId) {
         if (playerId == null) return;
 
+        navigation.forget(playerId);
         mapUpdateTimes.remove(playerId);
         cachedLocations.remove(playerId);
         VisualizeUtil.clearPlayer(playerId);

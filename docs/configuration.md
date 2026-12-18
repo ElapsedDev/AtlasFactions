@@ -32,11 +32,32 @@ Keeping the old sections on upgraded servers provides a downgrade fallback for o
 builds. New builds do not keep the two copies synchronized because that would create competing
 configuration sources.
 
+Defense checks use `member-stats.check-tracking` so the original activity metrics list remains
+readable by earlier builds. If a preview configuration lists `wall-checks` or `buffer-checks` in
+`member-stats.metrics`, the loader moves those choices to the separate setting. An existing `wall-checks` section
+with both counters omitted and no tracking mode preserves the opt-out as `none`. Set
+`check-tracking` to `auto` to restore the default behavior. Back up the
+data directory before switching versions. Restore the matching help and menu files when
+rolling back to avoid displaying shortcuts or placeholders from a newer version.
+
+The stock manual help book gains a tenth page for coordination. Customized books are preserved.
+Use unquoted YAML booleans and integers for defense and coordination options. Invalid types
+prevent startup or keep the last working settings during reload.
+
 ## Reload and defaults
 
 The [faction dashboard](features/faction-dashboard.md) uses `commands` and `member-stats` in
 `factions.yml` for access and tracking. Its layouts, icons, ranking labels and button slots
 live under `dashboard` in `menus.yml`.
+
+[Wall and buffer checks](features/defense-checks.md) use `checks`, `wall-checks` and
+`buffer-checks` in `factions.yml`. Edit `dashboard.checks` and `dashboard.stats` in `menus.yml`
+for panel buttons, history and rankings.
+
+[Alerts and rally points](features/coordination.md) use `coordination` in `factions.yml`.
+Set roles, cooldowns, marker lifetimes and delivery options there. The preset list replaces
+the bundled list in full. Edit `dashboard.defense` and `dashboard.alert-settings` in `menus.yml`
+for the defense panel and personal notification controls.
 
 - A successful reload publishes complete in-memory settings generations and then reconfigures
   affected scheduled work.

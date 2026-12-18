@@ -11,8 +11,13 @@ import com.massivecraft.factions.config.settings.ActivitySettings;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberStats;
+import com.massivecraft.factions.modules.checks.CheckType;
+import com.massivecraft.factions.modules.checks.DefenseChecks;
+import com.massivecraft.factions.modules.coordination.Alert;
+import com.massivecraft.factions.modules.coordination.Coordination;
 import com.massivecraft.factions.persist.store.StorageTestSupport;
 import com.massivecraft.factions.storage.json.JsonStorageException;
+import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,6 +28,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -139,6 +145,83 @@ class JSONFactionsStoreTest {
 
         JsonObject savedFaction = StorageTestSupport.readVersionedData(file).getAsJsonObject("10");
         assertEquals(new JsonParser().parse(featureData), savedFaction.get("featureData"));
+    }
+
+    @Test
+    void checkTimersAndHistorySurviveRestartsAlongsideExistingFeatureData() throws Exception {
+        File file = temporaryDirectory.resolve("checks.json").toFile();
+        String legacy = "{\"10\":{\"tag\":\"Atlas\",\"featureData\":{\"other:flags\":[1,2]}}}";
+        Files.write(file.toPath(), legacy.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        Map<String, Faction> loaded = store.load();
+        JSONFaction faction = (JSONFaction) loaded.get("10");
+        DefenseChecks checks = faction.getDefenseChecks();
+        assertTrue(checks.isEmpty());
+        String id = "eb64e1b6-4737-4b13-a425-3b4db45d2f49";
+        long now = GameTime.millis();
+        assertEquals(0, checks.confirm(CheckType.WALLS, id, 60000, 100, now));
+        store.save(loaded, true);
+        JsonObject saved = StorageTestSupport.readVersionedData(file).getAsJsonObject("10");
+        assertFalse(saved.has("defenseChecks"));
+        assertFalse(saved.has("DEFENSE_CHECKS"));
+        JsonObject features = saved.getAsJsonObject("featureData");
+        assertEquals(2, features.getAsJsonArray("other:flags").size());
+        assertEquals(1, features.getAsJsonObject("atlasfactions:defense-checks").getAsJsonArray("history").size());
+        DefenseChecks restored = ((JSONFaction) store.load().get("10")).getDefenseChecks();
+        assertEquals(id, restored.history().get(0).getMemberId());
+        assertEquals(CheckType.WALLS, restored.history().get(0).getType());
+        assertEquals(50000, restored.confirm(CheckType.WALLS, id, 60000, 100, now + 10000));
+        assertEquals(0, restored.confirm(CheckType.BUFFERS, id, 60000, 100, now + 10000));
+        assertEquals(1, checks.history().size());
+    }
+
+    @Test
+    void alertsRoundTripAlongsideUnknownFeaturesWithoutCooldownsOrLiveState() throws Exception {
+        File file = temporaryDirectory.resolve("alerts.json").toFile();
+        String content = "{\"10\":{\"featureData\":{\"other:quest\":4}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        Map<String, Faction> loaded = store.load();
+        JSONFaction faction = (JSONFaction) loaded.get("10");
+        Coordination state = faction.getCoordination();
+        UUID actor = UUID.randomUUID();
+        long now = GameTime.millis();
+        state.claim(Permission.PANIC, actor, 60000, now);
+        state.record(new Alert(Alert.Kind.ALERT, actor, "Alice", "Defend", now), 2);
+        state.record(new Alert(Alert.Kind.PANIC, actor, "Alice", "", now + 1), 2);
+        state.record(new Alert(Alert.Kind.RAID, null, null, "", now + 2), 2);
+        store.save(loaded, true);
+        JsonObject saved = StorageTestSupport.readVersionedData(file).getAsJsonObject("10");
+        assertFalse(saved.has("coordination"));
+        JsonObject features = saved.getAsJsonObject("featureData");
+        assertEquals(4, features.get("other:quest").getAsInt());
+        JsonObject panic = features.getAsJsonArray("atlasfactions:alerts").get(1).getAsJsonObject();
+        assertEquals(5, panic.entrySet().size());
+        assertEquals("", panic.get("message").getAsString());
+        Coordination restored = ((JSONFaction) store.load().get("10")).getCoordination();
+        assertEquals(state.history(10), restored.history(10));
+        assertEquals(0, restored.claim(Permission.PANIC, actor, 60000, now));
+    }
+
+    @Test
+    void corruptedAlertHistoryCannotBeSilentlyAcceptedOrOverwritten() throws Exception {
+        File file = temporaryDirectory.resolve("invalid-alerts.json").toFile();
+        String content = "{\"10\":{\"featureData\":{\"atlasfactions:alerts\":[{\"kind\":\"RAID\","
+                + "\"timestamp\":100,\"message\":\"<red>injected\"}]}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        assertThrows(JsonStorageException.class, store::load);
+        assertEquals(content, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+    }
+
+    @Test
+    void corruptedChecksCannotSilentlyDiscardHistory() throws Exception {
+        File file = temporaryDirectory.resolve("invalid-checks.json").toFile();
+        String content = "{\"10\":{\"featureData\":{\"atlasfactions:defense-checks\":{\"history\":[null]}}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        assertThrows(JsonStorageException.class, store::load);
+        assertEquals(content, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
     }
 
     @Test

@@ -20,6 +20,11 @@ public enum ItemIcons implements ItemKey {
     DASHBOARD_FILL("dashboard.fill"),
     ACTIVITY_ENTRY("dashboard.stats.activity"),
     CONTRIBUTIONS_ENTRY("dashboard.stats.contributions"),
+    CHECK_HISTORY_ENTRY("dashboard.stats.check-history"),
+    CHECK_RANKING_ENTRY("dashboard.stats.check-ranking"),
+    CHECK_HISTORY_EMPTY("dashboard.stats.no-checks"),
+    ALERT_ENTRY("dashboard.stats.alert"),
+    ALERT_HISTORY_EMPTY("dashboard.stats.no-alerts"),
     STATS_EMPTY("dashboard.stats.empty"),
 
     CONFIRM_DISBAND("confirm-items.disband"),

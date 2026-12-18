@@ -26,6 +26,11 @@ public interface TaskScheduler extends AutoCloseable {
     TaskHandle runForEntityRepeating(String name, Entity entity, long delayTicks,
                                      long periodTicks, Runnable task);
 
+    /** Whether plugin shutdown can synchronously restore state on every online player. */
+    default boolean ownsEntitiesOnShutdown() {
+        return false;
+    }
+
     boolean isOwnedByCurrentThread(Location location);
 
     boolean isOwnedByCurrentThread(Entity entity);

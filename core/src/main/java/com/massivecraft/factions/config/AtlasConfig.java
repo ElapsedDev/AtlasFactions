@@ -4,6 +4,8 @@ import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.config.adapter.ConfigAdapter;
 import com.massivecraft.factions.config.annotation.ConfigValue;
 import com.massivecraft.factions.config.settings.ActivitySettings;
+import com.massivecraft.factions.config.settings.CheckSettings;
+import com.massivecraft.factions.config.settings.CoordinationSettings;
 import com.massivecraft.factions.config.settings.FactionSettings;
 import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.config.settings.FlySettings;
@@ -49,6 +51,10 @@ public final class AtlasConfig {
     private static final String[] FACTION_SECTIONS = {
             "faction-settings",
             "member-stats",
+            "checks",
+            "wall-checks",
+            "buffer-checks",
+            "coordination",
             "commands",
             "anti-sethome",
             "chest-settings",
@@ -102,6 +108,12 @@ public final class AtlasConfig {
 
     @Getter
     private volatile ActivitySettings activity = new ActivitySettings();
+
+    @Getter
+    private volatile CheckSettings checks = new CheckSettings();
+
+    @Getter
+    private volatile CoordinationSettings coordination = new CoordinationSettings();
 
     @Getter
     private volatile FlySettings fly = new FlySettings();
@@ -174,6 +186,18 @@ public final class AtlasConfig {
             } catch (RuntimeException invalid) {
                 throw new ConfigLoadException(FACTIONS_CONFIG, "member-stats", invalid);
             }
+            CheckSettings loadedChecks = load(new CheckSettings());
+            try {
+                loadedChecks.validate();
+            } catch (IllegalArgumentException invalid) {
+                throw new ConfigLoadException(FACTIONS_CONFIG, "checks", invalid);
+            }
+            CoordinationSettings loadedCoordination = load(new CoordinationSettings());
+            try {
+                loadedCoordination.validate(owner.getTaskScheduler().ownsEntitiesOnShutdown());
+            } catch (IllegalArgumentException invalid) {
+                throw new ConfigLoadException(FACTIONS_CONFIG, "coordination", invalid);
+            }
             FlySettings loadedFly = load(new FlySettings());
             RaidSettings loadedRaid = load(new RaidSettings());
             FactionTopSettings loadedFactionTop = load(new FactionTopSettings());
@@ -203,6 +227,8 @@ public final class AtlasConfig {
             this.upgrade = loadedUpgrade;
             this.menu = loadedMenu;
             this.activity = loadedActivity;
+            this.checks = loadedChecks;
+            this.coordination = loadedCoordination;
             if (instance == this) owner.refreshActivity(loadedActivity);
         } catch (RuntimeException failure) {
             changedConfigurations.clear();
@@ -439,11 +465,90 @@ public final class AtlasConfig {
             }
         }
 
+        if (fileName.equals(FACTIONS_CONFIG)) {
+            validateDefenseSettings(target, bundled);
+            changed |= separateCheckMetrics(target);
+            changed |= upgradeDefenseHelp(target, bundled);
+        }
+        if (fileName.equals(MENUS_CONFIG) && !target.isSet("dashboard.checks")) {
+            String key = "dashboard.stats.contributions.lore";
+            List<String> lore = bundled.getStringList(key);
+            if (!lore.isEmpty() && target.getStringList(key).equals(lore.subList(0, lore.size() - 1))) {
+                target.set(key, lore);
+            }
+            String back = "dashboard.stats.buttons.back.title";
+            if ("&eFaction menu".equals(target.getString(back))) target.set(back, bundled.getString(back));
+        }
         for (String section : sections) {
             changed |= copyPath(bundled, target, section, false);
         }
 
         if (changed) changedConfigurations.add(fileName);
+    }
+
+    // Validate before merging defaults. A scalar in place of a section would otherwise be overwritten.
+    private void validateDefenseSettings(FileConfiguration target, FileConfiguration bundled) {
+        if (target.isSet("commands") && !target.isConfigurationSection("commands")) {
+            throw new ConfigLoadException(FACTIONS_CONFIG, "commands", new IllegalArgumentException("Expected a section."));
+        }
+        for (String path : new String[]{"coordination", "checks", "wall-checks", "buffer-checks",
+                "commands.check", "commands.checks", "member-stats.check-tracking"}) {
+            validateSettingType(target, bundled, path);
+        }
+    }
+
+    private void validateSettingType(FileConfiguration target, FileConfiguration bundled, String path) {
+        Object value = target.get(path);
+        if (value == null) return;
+        Object expected = bundled.get(path);
+        Class<?> type = expected instanceof ConfigurationSection ? ConfigurationSection.class : expected.getClass();
+        if (!type.isInstance(value)) {
+            throw new ConfigLoadException(FACTIONS_CONFIG, path,
+                    new IllegalArgumentException("Expected " + type.getSimpleName() + " at " + path));
+        }
+        if (expected instanceof ConfigurationSection) {
+            for (String key : ((ConfigurationSection) expected).getKeys(false)) {
+                validateSettingType(target, bundled, path + "." + key);
+            }
+        }
+    }
+
+    // Move counters written by earlier defense builds out of the enum list understood by older loaders.
+    private boolean separateCheckMetrics(FileConfiguration target) {
+        String key = "member-stats.metrics";
+        String tracking = "member-stats.check-tracking";
+        List<String> metrics = target.getStringList(key);
+        boolean walls = metrics.removeIf(name -> "wall-checks".equalsIgnoreCase(name.replace('_', '-')));
+        boolean buffers = metrics.removeIf(name -> "buffer-checks".equalsIgnoreCase(name.replace('_', '-')));
+        if (!walls && !buffers) {
+            // A preview installation with both names removed has explicitly opted out.
+            if (!target.isSet("wall-checks") || target.isSet(tracking) || !target.isList(key)) return false;
+            target.set(tracking, "none");
+            return true;
+        }
+        target.set(key, metrics);
+        if ("auto".equalsIgnoreCase(target.getString(tracking, "auto"))) {
+            String mode = walls ? "walls" : "buffers";
+            target.set(tracking, walls && buffers ? "both" : mode);
+        }
+        return true;
+    }
+
+    private boolean upgradeDefenseHelp(FileConfiguration target, FileConfiguration bundled) {
+        String pages = "help-settings.custom.";
+        if (!target.isSet(pages + "1") || target.isSet(pages + "10")) return false;
+        // Update only the original nine stock pages. A custom help book belongs to its owner.
+        for (int i = 1; i <= 9; i++) {
+            List<String> previous = bundled.getStringList(pages + i);
+            previous.set(0, previous.get(0).replace("/10 ", "/9 "));
+            List<String> actual = target.getStringList(pages + i);
+            if (previous.equals(actual)) continue;
+            if (i != 3) return false;
+            previous.removeIf(line -> line.startsWith("&b/f check ") || line.startsWith("&b/f checks "));
+            if (!previous.equals(actual)) return false;
+        }
+        for (int i = 1; i <= 10; i++) target.set(pages + i, bundled.getStringList(pages + i));
+        return true;
     }
 
     private boolean hasAnyPath(FileConfiguration config, String[] paths) {
@@ -477,14 +582,17 @@ public final class AtlasConfig {
             changed = true;
         }
 
-        // Configured phase thresholds and offers are complete lists. Merging individual
-        // defaults could extend a custom timer or supply a missing price or command.
+        // Merging defaults into complete lists could extend a timer or restore a removed offer or preset.
         boolean customPhases = !overwrite && path.equals("raidtimer-settings") && target.isSet(path + ".phases");
         boolean customOffers = !overwrite && path.equals("shop-settings") && target.isSet(path + ".items");
+        boolean customHelp = !overwrite && path.equals("help-settings") && target.isSet(path + ".custom");
+        boolean customPresets = !overwrite && path.equals("coordination") && target.isSet(path + ".presets");
         for (Map.Entry<String, Object> entry : section.getValues(true).entrySet()) {
             if (entry.getValue() instanceof ConfigurationSection) continue;
             if (customPhases && entry.getKey().startsWith("phases.")) continue;
             if (customOffers && entry.getKey().startsWith("items.")) continue;
+            if (customHelp && entry.getKey().startsWith("custom.")) continue;
+            if (customPresets && entry.getKey().startsWith("presets.")) continue;
 
             String childPath = path + '.' + entry.getKey();
             if (!overwrite && target.get(childPath, null) != null) continue;

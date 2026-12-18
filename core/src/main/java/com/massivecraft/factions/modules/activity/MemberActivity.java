@@ -64,10 +64,14 @@ public final class MemberActivity {
     }
 
     public static void record(Faction faction, String memberId, boolean alt, ActivityMetric metric, double amount) {
+        record(faction, memberId, alt, metric, amount, GameTime.millis());
+    }
+
+    public static void record(Faction faction, String memberId, boolean alt, ActivityMetric metric, double amount, long now) {
         if (!(faction instanceof MemoryFaction) || !faction.isNormal()) return;
         ActivitySettings settings = AtlasConfig.getInstance().getActivity();
         if (!settings.tracks(metric) || (alt && !settings.isIncludeAlts())) return;
-        stats(faction, memberId, settings).record(settings, GameTime.millis(), metric, amount);
+        stats(faction, memberId, settings).record(settings, now, metric, amount);
     }
 
     public static Map<String, BigDecimal> snapshot(FPlayer player, ActivityPeriod period, long now) {

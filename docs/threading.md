@@ -91,6 +91,27 @@ use concurrent containers. Their collection methods create snapshots. These choi
 and snapshot work without exposing the maps, but compound faction/player mutations still require
 their explicit owner or lock. The create-once UUID path is covered by a concurrent lookup test.
 
+## Faction alerts and navigation
+
+The sender captures the world name and block coordinates on the player's entity owner.
+Each faction synchronizes its own cooldowns, marker changes and history snapshots. Delivery
+runs outside that lock on each recipient's entity scheduler. It rechecks the active settings,
+membership, permissions and personal preferences before sending. A newer marker supersedes
+a queued notice for the previous marker. Concurrent member and alt sets allow a player to
+leave during recipient selection. Buffer checks scan a snapshot of the base before querying
+land ownership. The region lock is released before any board lookup.
+
+A reminder stays pending until a current recipient accepts it for delivery or the audience
+is empty or ineligible. A newer batch or a successful check invalidates old callbacks.
+Pending batches stay out of JSON. Only the region that commits a raid opening announces it.
+
+Navigation shares the existing once-per-second position update. Distance, direction, action
+bars and compass changes run on the viewer's entity owner, including when the viewer stands
+still. The plugin restores a compass only while it still points to the target it applied.
+Only schedulers that own all players during disable can enable compass overrides. Folia
+keeps action-bar and chat guidance available without changing compass targets.
+The JSON writer receives the alert history snapshot without live locations or player objects.
+
 ## Player-head lookups
 
 Player-head rendering never performs remote work on a server, region, or entity owner. A cache

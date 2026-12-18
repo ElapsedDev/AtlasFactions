@@ -8,6 +8,7 @@ import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.message.AtlasMessage;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
@@ -191,9 +192,8 @@ public class MemoryBoard extends Board {
     @Override
     public synchronized void removeAt(FLocation flocation) {
         Faction faction = getFactionAt(flocation);
-        if (faction != null && faction.getBaseRegion() != null) {
-            faction.getBaseRegion().removeClaim(flocation);
-        }
+        Region base = faction == null ? null : faction.getBaseRegion();
+        if (base != null) base.removeClaim(flocation);
         Iterator<FactionWarp> it = faction == null
                 ? Collections.<FactionWarp>emptyList().iterator()
                 : faction.getWarps().values().iterator();

@@ -68,7 +68,150 @@ dashboard:
       material: REDSTONE
       title: "&eSettings"
       lore: ["&7Change personal preferences"]
+    check:
+      slot: 22
+      material: BRICK
+      title: "&eDefense checks"
+      lore: ["&7Check walls and buffers, review recent checks"]
+    defense:
+      slot: 31
+      material: COMPASS
+      title: "&eDefense dashboard"
+      lore: ["&7Checks, raids, alerts and rally points"]
+  defense:
+    title: "&8Faction defense"
+    rows: 4
+    buttons:
+      walls:
+        slot: 10
+        material: BRICK
+        title: "&eWalls &7· <state>"
+        lore: ["&7Last check &f<player> &7· <elapsed>", "&7Time left &f<remaining>", "&7Confirm a wall check"]
+      buffers:
+        slot: 11
+        material: GRASS
+        title: "&eBuffers &7· <state>"
+        lore: ["&7Last check &f<player> &7· <elapsed>", "&7Time left &f<remaining>", "&7Confirm a buffer check"]
+      shield:
+        slot: 12
+        material: IRON_CHESTPLATE
+        title: "&eShield &7· <state>"
+        lore: ["&7Review protection hours"]
+      raid:
+        slot: 13
+        material: IRON_SWORD
+        title: "&eRaid status"
+        lore: ["&7Defending &f<defending>", "&7Attacking &f<attacking>"]
+      rally:
+        slot: 14
+        material: COMPASS
+        title: "&eRally point"
+        lore: ["&f<position>", "&7<direction> &f<remaining>"]
+      alerts:
+        slot: 15
+        material: PAPER
+        title: "&eRecent alerts"
+        lore: ["&7<latest>", "&f<message>", "&7Browse faction alerts"]
+      settings:
+        slot: 16
+        material: REDSTONE
+        title: "&eNotification settings"
+      history:
+        slot: 19
+        material: BOOK
+        title: "&eCheck history"
+      rankings:
+        slot: 20
+        material: GOLD_INGOT
+        title: "&eCheck rankings"
+      rally-set:
+        slot: 22
+        material: BEACON
+        title: "&eSet rally here"
+      rally-clear:
+        slot: 23
+        material: BARRIER
+        title: "&eClear rally"
+      ping:
+        slot: 24
+        material: ARROW
+        title: "&ePing my location"
+      back:
+        slot: 31
+        material: NETHER_STAR
+        title: "&eFaction menu"
+  alert-settings:
+    title: "&8Notifications and navigation"
+    rows: 3
+    buttons:
+      alerts:
+        slot: 10
+        material: PAPER
+        title: "&eFaction alerts &7· <status>"
+      panic:
+        slot: 11
+        material: REDSTONE
+        title: "&eEmergency alerts &7· <status>"
+      locations:
+        slot: 12
+        material: MAP
+        title: "&eLocation messages &7· <status>"
+      titles:
+        slot: 13
+        material: NAME_TAG
+        title: "&eTitles &7· <status>"
+      sounds:
+        slot: 14
+        material: NOTE_BLOCK
+        title: "&eSounds &7· <status>"
+      navigation:
+        slot: 15
+        material: ARROW
+        title: "&eNavigation bar &7· <status>"
+      compass:
+        slot: 16
+        material: COMPASS
+        title: "&eCompass tracking &7· <status>"
+      back:
+        slot: 22
+        material: NETHER_STAR
+        title: "&eDefense dashboard"
+  checks:
+    title: "&8Defense checks"
+    rows: 3
+    buttons:
+      walls:
+        slot: 10
+        material: BRICK
+        title: "&eWalls &7· <state>"
+        lore:
+          - "&7Last check &f<player> &7· <elapsed>"
+          - "&7Time left &f<remaining>"
+          - "&7Confirm a wall check"
+      buffers:
+        slot: 12
+        material: GRASS
+        title: "&eBuffers &7· <state>"
+        lore:
+          - "&7Last check &f<player> &7· <elapsed>"
+          - "&7Time left &f<remaining>"
+          - "&7Confirm a buffer check"
+      history:
+        slot: 14
+        material: BOOK
+        title: "&eCheck history"
+      rankings:
+        slot: 16
+        material: GOLD_INGOT
+        title: "&eCheck rankings"
+      back:
+        slot: 22
+        material: ARROW
+        title: "&eFaction menu"
   stats:
+    alerts-title: "&8Faction alerts"
+    history-title: "&8Check history"
+    rankings-title: "&8Check rankings"
     rows: 6
     activity-title: "&8Member activity"
     contributions-title: "&8Contributions"
@@ -94,6 +237,37 @@ dashboard:
       spawners: "Spawners placed"
       missions: "Mission progress"
       raid-hits: "Raid hits"
+      wall-checks: "Wall checks"
+      buffer-checks: "Buffer checks"
+      checks-total: "Total checks"
+      walls: "walls"
+      buffers: "buffers"
+      paused: "&7Paused"
+      overdue: "&cOverdue"
+      pending: "&aScheduled"
+      soon: "&eDue soon"
+      never: "No checks yet"
+      unavailable: "Unavailable"
+      ago: "<elapsed> ago"
+      check-back: "&eDefense checks"
+      defense-back: "&eDefense dashboard"
+      enabled: "&aEnabled"
+      muted: "&cDisabled"
+      active: "&aActive"
+      inactive: "Inactive"
+      no-rally: "No active rally point"
+      no-alerts: "No alerts yet"
+      rally: "Rally"
+      ping: "Ping"
+      alert: "Alert"
+      panic: "Emergency"
+      raid: "Raid"
+      raid-source: "Server"
+      panic-message: "Requested help"
+      raid-message: "Raid started"
+      latest: "<type> · <player> · <elapsed>"
+      raid-timer: "<faction> · <remaining>"
+      menu-back: "&eFaction menu"
     activity:
       material: PAPER
       title: "&e<player> &7· <role>"
@@ -115,6 +289,27 @@ dashboard:
         - "&7Spawners placed &f<spawners>"
         - "&7Mission progress &f<missions>"
         - "&7Raid hits &f<raid-hits>"
+        - "&7Walls &f<wall-checks> &8/ &7Buffers &f<buffer-checks>"
+    alert:
+      material: PAPER
+      title: "&e<type> &7· <player>"
+      lore: ["&f<message>", "&7<timestamp>", "&7<elapsed>"]
+    no-alerts:
+      material: BOOK
+      title: "&7No alerts yet"
+    check-history:
+      material: PAPER
+      title: "&e<player> &7· <type>"
+      lore: ["&7<timestamp>", "&7<elapsed>"]
+    check-ranking:
+      material: BOOK
+      title: "&e<player> &7· <role>"
+      lore:
+        - "&6<period> &7· Checks &f<checks-total>"
+        - "&7Walls &f<wall-checks> &8/ &7Buffers &f<buffer-checks>"
+    no-checks:
+      material: PAPER
+      title: "&7No recorded checks"
     empty:
       material: PAPER
       title: "&7No members to display"
@@ -132,7 +327,7 @@ dashboard:
       back:
         slot: 4
         material: NETHER_STAR
-        title: "&eFaction menu"
+        title: "<back>"
         lore: ["&7Page <page> of <pages>"]
       sort:
         slot: 6

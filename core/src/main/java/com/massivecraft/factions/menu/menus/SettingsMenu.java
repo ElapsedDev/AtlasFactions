@@ -14,6 +14,13 @@ public final class SettingsMenu {
         LOGIN_MONITOR,
         CLAIM_CHANGES,
         FLY,
-        FRIENDLY_FIRE
+        FRIENDLY_FIRE,
+        MUTE_ALERTS,
+        MUTE_PANIC,
+        MUTE_LOCATIONS,
+        MUTE_TITLES,
+        MUTE_SOUNDS,
+        HIDE_NAVIGATION,
+        TRACK_COMPASS
     }
 }

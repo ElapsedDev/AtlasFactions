@@ -16,6 +16,8 @@ import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.MemberActivity;
+import com.massivecraft.factions.modules.coordination.FactionNotices;
+import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.FactionPhase;
 import com.massivecraft.factions.structure.RaidTimer;
 import org.bukkit.Location;
@@ -148,9 +150,17 @@ public class FactionsExplosionListener implements Listener {
         }
         int defaultPhase = raidSettings.getDefaultPhase();
         if (defaultPhase <= 0 || raider.isCurrentlyRaiding()) return;
-        raidee.startRaidTimer(raider);
+        boolean opened;
+        if (raidee instanceof MemoryFaction) {
+            opened = ((MemoryFaction) raidee).tryStartRaidTimer(raider);
+        } else {
+            raidee.startRaidTimer(raider);
+            opened = raider.getRaiding() == raidee;
+        }
         if (raider.getRaiding() != raidee) return;
         recordRaidHit(raider, (TNTPrimed) event.getEntity());
+        if (!opened) return;
+        FactionNotices.raidStarted(raidee);
         FactionPhase configuredPhase = raidSettings.getPhases().get(defaultPhase);
         String phaseName = configuredPhase == null ? Integer.toString(defaultPhase) : configuredPhase.getName();
         Refactor faction = new Refactor("<faction>", raider.getTag());

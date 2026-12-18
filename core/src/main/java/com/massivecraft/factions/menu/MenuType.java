@@ -30,5 +30,11 @@ public enum MenuType {
     CORNER,
     DASHBOARD,
     ACTIVITY,
-    CONTRIBUTIONS
+    CONTRIBUTIONS,
+    CHECK,
+    CHECK_HISTORY,
+    CHECK_RANKINGS,
+    DEFENSE,
+    ALERTS,
+    ALERT_SETTINGS
 }

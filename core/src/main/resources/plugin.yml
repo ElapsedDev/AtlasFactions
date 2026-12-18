@@ -130,6 +130,20 @@ permissions:
       factions.menu: true
       factions.activity: true
       factions.contributions: true
+      factions.check: true
+      factions.check.walls: true
+      factions.check.buffers: true
+      factions.checks: true
+      factions.checks.top: true
+      factions.alert: true
+      factions.panic: true
+      factions.alerts: true
+      factions.alerts.settings: true
+      factions.rally: true
+      factions.rally.set: true
+      factions.rally.clear: true
+      factions.ping: true
+      factions.defense: true
       factions.territorytitles: true
       factions.alts: true
       factions.tntfill: true
@@ -147,6 +161,34 @@ permissions:
     description: View faction activity and playtime
   factions.contributions:
     description: View member contributions subject to the configured faction role
+  factions.check:
+    description: Open the defense check panel and receive check reminders
+  factions.check.walls:
+    description: Confirm a wall check
+  factions.check.buffers:
+    description: Confirm a buffer check
+  factions.checks:
+    description: Browse faction and member check history
+  factions.checks.top:
+    description: Compare faction members by completed checks
+  factions.alert:
+    description: Send a faction alert
+  factions.panic:
+    description: Send an emergency alert with your position
+  factions.alerts:
+    description: Receive faction alerts and review recent alerts
+  factions.alerts.settings:
+    description: Choose personal notifications and navigation
+  factions.rally:
+    description: View the faction rally point and receive location updates
+  factions.rally.set:
+    description: Set the faction rally point
+  factions.rally.clear:
+    description: Clear the faction rally point
+  factions.ping:
+    description: Share a temporary location with your faction
+  factions.defense:
+    description: Open the faction defense dashboard
   factions.status:
     description: View faction status
   factions.shop:

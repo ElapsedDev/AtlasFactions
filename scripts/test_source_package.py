@@ -18,8 +18,9 @@ class SourcePackageTest(unittest.TestCase):
 
     def test_dashboard_documentation_is_included(self):
         with ZipFile(SOURCE_ZIP) as archive:
-            path = "docs/features/faction-dashboard.md"
-            self.assertEqual(archive.read("AtlasFactions/" + path), (ROOT / path).read_bytes())
+            for page in ("faction-dashboard", "defense-checks", "coordination"):
+                path = "docs/features/" + page + ".md"
+                self.assertEqual(archive.read("AtlasFactions/" + path), (ROOT / path).read_bytes())
 
     def test_printable_guide_describes_the_dashboard_and_list_commands(self):
         with ZipFile(SOURCE_ZIP) as archive:
@@ -30,6 +31,9 @@ class SourcePackageTest(unittest.TestCase):
         output = subprocess.check_output(["pdftotext", "-enc", "UTF-8", "-", "-"], input=handbook)
         text = " ".join(output.decode("utf-8").split())
         for phrase in ("/f menu", "/f activity", "/f playtime", "/f contributions",
+                       "/f check walls", "/f check buffers", "/f checks [player]", "/f checks top",
+                       "/f defense", "/f alert <message>", "/f panic", "/f alerts settings",
+                       "/f rally set", "/f rally clear", "/f ping", "check-tracking", "Folia uses the action bar",
                        "/f invite list", "factions.showinvites", "/f alt list", "ALT_LIST", "ALT_KICK"):
             self.assertTrue(phrase in text, f"Missing from the printable guide: {phrase}")
         for phrase in ("has no list output", "handler has no output"):

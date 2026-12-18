@@ -5,6 +5,7 @@ import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.relation.Relation;
 import lombok.AccessLevel;
@@ -52,6 +53,20 @@ public final class CommandRestrictions {
             }
         }
         return permanent ? new CommandRestrictions(true, Collections.emptySet(), null) : NONE;
+    }
+
+    public boolean allows(String alias, String path) {
+        if (this == NONE) return true;
+        String root = FactionsPlugin.getInstance().getReferenceCommand();
+        if (denial("f " + path) != null || denial(root + " " + path) != null) return false;
+        return "f".equalsIgnoreCase(alias) || root.equalsIgnoreCase(alias) || denial(alias + " " + path) == null;
+    }
+
+    static boolean allows(CommandContext context, String path) {
+        CommandRestrictions restrictions = forPlayer(context.player, context.fPlayer);
+        if (restrictions == NONE) return true;
+        if (!context.args.isEmpty()) path += " " + String.join(" ", context.args);
+        return restrictions.allows(context.alias, path);
     }
 
     public TL denial(String command) {

@@ -73,11 +73,78 @@ member-stats:
   activity-role: "recruit"
   contributions-role: "moderator"
   metrics: [playtime, kills, deaths, money-in, money-out, tnt-in, tnt-out, exp-in, exp-out, spawners, missions, raid-hits]
+  # auto tracks both checks with the default metrics list. Other options: both, walls, buffers, none.
+  check-tracking: auto
+
+checks:
+  role: "recruit"
+  history-role: "recruit"
+  rankings-role: "recruit"
+  rankings-enabled: true
+  history-limit: 100
+
+# Set reminder-minutes to 0 to silence early warnings. Cooldowns apply faction-wide.
+wall-checks:
+  enabled: true
+  interval-minutes: 15
+  reminder-minutes: 5
+  cooldown-seconds: 60
+  notify-overdue: true
+  require-location: true
+  pause-during-grace: true
+  pause-during-shield: true
+
+buffer-checks:
+  enabled: true
+  interval-minutes: 30
+  reminder-minutes: 5
+  cooldown-seconds: 60
+  notify-overdue: true
+  require-location: true
+  radius-chunks: 10
+  pause-during-grace: true
+  pause-during-shield: true
+
+coordination:
+  enabled: true
+  include-alts: false
+  history-limit: 50
+  max-length: 120
+  custom-messages: true
+  # Use /f alert #walls or add other plain-text presets here.
+  presets:
+    walls: "Check the walls now!"
+    buffers: "Check the buffers now!"
+    defend: "Return to base and defend!"
+  raid-start-alerts: false
+  titles: true
+  # Optional sound names for your server version, e.g. block.note_block.pling
+  alert-sound: ""
+  panic-sound: ""
+  rally-seconds: 300
+  ping-seconds: 15
+  clickable-coordinates: true
+  action-bar: true
+  # Members must opt in under /f alerts settings. Folia uses action-bar guidance only.
+  compass: false
+  # Minimum faction roles in addition to the matching factions.* permissions.
+  commands:
+    alert: {enabled: true, role: "moderator", cooldown-seconds: 15}
+    panic: {enabled: true, role: "normal", cooldown-seconds: 60}
+    alerts: {enabled: true, role: "recruit"}
+    alerts-settings: {enabled: true, role: "recruit"}
+    rally: {enabled: true, role: "recruit"}
+    rally-set: {enabled: true, role: "moderator", cooldown-seconds: 15}
+    rally-clear: {enabled: true, role: "moderator"}
+    ping: {enabled: true, role: "normal", cooldown-seconds: 10}
+    defense: {enabled: true, role: "recruit"}
 
 commands:
   menu: true
   activity: true
   contributions: true
+  check: true
+  checks: true
   alt: true
   money-vault: true
   exp-vault: true
@@ -280,7 +347,7 @@ help-settings:
     - ''
   custom:
     '1':
-      - '&6_______.[ &2Help for command "f" &7[<] &61/9 &b[>] &6]._______'
+      - '&6_______.[ &2Help for command "f" &7[<] &61/10 &b[>] &6]._______'
       - '&b/f create &3[name] &eCreate your own faction.'
       - '&b/f menu &eOpen your faction dashboard.'
       - '&b/f who &3[name] &eShow faction information.'
@@ -292,7 +359,7 @@ help-settings:
       - '&b/f sethome &eSet your faction home.'
       - '&b/f setbaseregion &eSet your base region.'
     '2':
-      - '&6_______.[ &2Help for command "f" &b[<] &62/9 &b[>] &6]._______'
+      - '&6_______.[ &2Help for command "f" &b[<] &62/10 &b[>] &6]._______'
       - '&b/f leave &eInvite a player to your faction.'
       - '&b/f invite &3[name] &eShow faction information.'
       - '&b/f claim &eClaim a land for your faction.'
@@ -302,11 +369,13 @@ help-settings:
       - '&b/f coleader &3[name] &eSet player to coleader role in faction.'
       - '&b/f admin &3[name] &eSet player role to leader in faction.'
     '3':
-      - '&6_______.[ &2Help for command "f" &b[<] &63/9 &b[>] &6]._______'
+      - '&6_______.[ &2Help for command "f" &b[<] &63/10 &b[>] &6]._______'
       - '&b/f desc &3[desc] &eChange your faction description.'
       - '&b/f status &eView the status of your faction.'
       - '&b/f activity &eView member activity and playtime.'
       - '&b/f contributions &eCompare member contributions.'
+      - '&b/f check &eCheck walls and buffers.'
+      - '&b/f checks &eReview defense history and rankings.'
       - '&b/f title &3[name] [title] &eChange the in-game title of a member.'
       - '&b/f sc &eView the surrounding chunks near you.'
       - '&b/f disband &eDisband your faction.'
@@ -314,7 +383,7 @@ help-settings:
       - '&b/f demote &3[name] &eDemote a player in your faction.'
       - '&b/f perms &eChange faction perms in a GUI.'
     '4':
-      - '&6_______.[ &2Help for command "f" &b[<] &64/9 &b[>] &6]._______'
+      - '&6_______.[ &2Help for command "f" &b[<] &64/10 &b[>] &6]._______'
       - '&b/f vault &eView your faction vault.'
       - '&b/f money &eExplore faction money commands.'
       - '&b/f exp &eExplore exp money commands.'
@@ -324,7 +393,7 @@ help-settings:
       - '&b/f mission &eOpens up Missions GUI.'
       - '&b/f tt &eToggle territory titles.'
     '5':
-      - '&6_______.[ &2Help for command "f" &b[<] &65/9 &b[>] &6]._______'
+      - '&6_______.[ &2Help for command "f" &b[<] &65/10 &b[>] &6]._______'
       - '&b/f drain &3[player/all] &eDrain faction balances.'
       - '&b/f spawner &eToggle spawner notifactions.'
       - '&b/f shield &eChange faction shield time.'
@@ -334,7 +403,7 @@ help-settings:
       - '&b/f settings &eChange personal settings.'
       - '&b/f chat &eChoose between faction & public chat.'
     '6':
-      - '&6_______.[ &2Help for command "f" &b[<] &66/9 &b[>] &6]._______'
+      - '&6_______.[ &2Help for command "f" &b[<] &66/10 &b[>] &6]._______'
       - '&b/f ownerlist &eView owner(s) land in that area.'
       - '&b/f show &eShow a factions info.'
       - '&b/f ninja &eEnable and disable stealth.'
@@ -343,7 +412,7 @@ help-settings:
       - '&b/f showinvites &eShow all current faction invites.'
       - '&b/f ver &eView the faction version.'
     '7':
-      - '&6_______.[ &2Help for command "f" &b[<] &67/9 &b[>] &6]._______'
+      - '&6_______.[ &2Help for command "f" &b[<] &67/10 &b[>] &6]._______'
       - '&b/f warp &3[warp] &eTeleport to a faction warp.'
       - '&b/f setwarp &3[name] &eSet a faction warp.'
       - '&b/f delwarp &3[warp] &eDelete a faction warp.'
@@ -352,7 +421,7 @@ help-settings:
       - '&b/f defaultrole &3[role] &eSet faction default role.'
       - '&b/f mapheight &3[height] &eChange the /f map size.'
     '8':
-      - '&6_______.[ &2Help for command "f" &b[<] &68/9 &b[>] &6]._______'
+      - '&6_______.[ &2Help for command "f" &b[<] &68/10 &b[>] &6]._______'
       - '&b/f ban &3[name] &eBan a player from your faction.'
       - '&b/f unban &3[name] &eunban a player from your faction.'
       - '&b/f banlist &eView faction ban list.'
@@ -362,7 +431,7 @@ help-settings:
       - '&b/f chest &eOpen the faction chest.'
       - '&b/f particle &eSelect the particles for yourself.'
     '9':
-      - '&6_______.[ &2Help for command "f" &b[<] &69/9 &b[>] &6]._______'
+      - '&6_______.[ &2Help for command "f" &b[<] &69/10 &b[>] &6]._______'
       - '&b/f points &eView faction points.'
       - '&b/f shop &eOpens the faction shop.'
       - '&b/f focus &3[name] &eFocus a player.'
@@ -370,3 +439,14 @@ help-settings:
       - '&b/f fly &3[on/off] &eEnter faction flight mode.'
       - '&b/f raid &eView current faction raids.'
       - '&b/f setpaypal &3[email] &eSet your faction paypal email.'
+    '10':
+      - '&6_______.[ &2Help for command "f" &b[<] &610/10 &7[>] &6]._______'
+      - '&b/f defense &eOpen the defense dashboard.'
+      - '&b/f alert &3[message or #preset] &eSend a faction alert.'
+      - '&b/f panic &eAsk for help at your position.'
+      - '&b/f alerts &eReview recent faction alerts.'
+      - '&b/f alerts settings &eChoose notifications and navigation aids.'
+      - '&b/f rally &eView the current rally point.'
+      - '&b/f rally set &eSet a rally point at your position.'
+      - '&b/f rally clear &eRemove the rally point.'
+      - '&b/f ping &eMark your position briefly.'

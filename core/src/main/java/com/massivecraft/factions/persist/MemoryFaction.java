@@ -23,6 +23,8 @@ import com.massivecraft.factions.message.AdvancedMessage;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberStats;
+import com.massivecraft.factions.modules.checks.DefenseChecks;
+import com.massivecraft.factions.modules.coordination.Coordination;
 import com.massivecraft.factions.modules.missions.Mission;
 import com.massivecraft.factions.modules.missions.MissionType;
 import com.massivecraft.factions.modules.permissions.Access;
@@ -73,6 +75,12 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
     @Getter
     private final transient Map<String, MemberStats> memberStats = new ConcurrentHashMap<>();
+
+    @Getter
+    protected transient DefenseChecks defenseChecks = new DefenseChecks();
+
+    @Getter
+    protected final transient Coordination coordination = new Coordination();
 
     // Integer
     @Getter @Setter
@@ -150,11 +158,11 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     @Getter @Setter
     protected Mission missionStatus;
     @Getter @Setter
-    protected Region baseRegion;
+    protected volatile Region baseRegion;
 
     // Hash Sets
-    protected transient Set<FPlayer> fplayers = new HashSet<>();
-    protected transient Set<FPlayer> alts = new HashSet<>();
+    protected transient Set<FPlayer> fplayers = ConcurrentHashMap.newKeySet();
+    protected transient Set<FPlayer> alts = ConcurrentHashMap.newKeySet();
     protected Set<String> altinvites = new HashSet<>();
     protected Set<String> invites = new HashSet<>();
     protected Set<FactionBanInfo> bans = new HashSet<>();
@@ -213,7 +221,6 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         powerBoost = old.powerBoost;
         relationWish = old.relationWish;
         claimOwnership = old.claimOwnership;
-        fplayers = new HashSet<>();
         invites = old.invites;
         announcements = old.announcements;
         defaultRole = Role.NORMAL;
@@ -314,7 +321,12 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     }
 
     public void startRaidTimer(Faction raider) {
-        if (isSystemFaction() || raider == null || raider.isSystemFaction() || raider == this) return;
+        tryStartRaidTimer(raider);
+    }
+
+    /** True only for the caller that committed both sides of the raid. */
+    public boolean tryStartRaidTimer(Faction raider) {
+        if (isSystemFaction() || raider == null || raider.isSystemFaction() || raider == this) return false;
 
         // Calculate outside the shared lock. Two regions can be starting raids against
         // different defenders with the same attacker, so commit both links together.
@@ -325,7 +337,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         synchronized (factions) {
             int initialPhase = AtlasConfig.getInstance().getRaid().getDefaultPhase();
             if (initialPhase <= 0 || raidTimerActive || raider.isCurrentlyRaiding()
-                    || factions.getFactionById(id) != this || factions.getFactionById(raider.getId()) != raider) return;
+                    || factions.getFactionById(id) != this || factions.getFactionById(raider.getId()) != raider) return false;
 
             raidValue = value != null && value.isVerified() && ValueData.get(id) == value
                     ? openingValue : FactionRaidAction.UNAVAILABLE;
@@ -335,6 +347,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
             raidTimerActive = true;
             raider.setRaiding(this);
             raider.setCurrentlyRaiding(true);
+            return true;
         }
     }
 
@@ -373,11 +386,8 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     }
 
     public boolean isInsideBaseRegion(FLocation fLocation) {
-        if (this.baseRegion == null) {
-            return false;
-        }
-
-        return this.baseRegion.isInside(fLocation);
+        Region base = baseRegion;
+        return base != null && base.isInside(fLocation);
     }
 
     public void clearBaseRegion() {

@@ -10,12 +10,17 @@ import lombok.Getter;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Locale;
 
 @Getter
 public final class ActivitySettings {
+
+    private static final List<String> DEFAULT_METRICS = Collections.unmodifiableList(Arrays.asList(
+            "playtime", "kills", "deaths", "money-in", "money-out", "tnt-in", "tnt-out", "exp-in", "exp-out",
+            "spawners", "missions", "raid-hits"));
 
     @ConfigValue(value = "commands.menu", file = "factions.yml")
     private boolean menuEnabled = true;
@@ -48,8 +53,10 @@ public final class ActivitySettings {
     private String contributionsRole = "moderator";
 
     @ConfigValue(value = "member-stats.metrics", file = "factions.yml")
-    private List<String> metrics = Arrays.asList("playtime", "kills", "deaths", "money-in", "money-out",
-            "tnt-in", "tnt-out", "exp-in", "exp-out", "spawners", "missions", "raid-hits");
+    private List<String> metrics = DEFAULT_METRICS;
+
+    @ConfigValue(value = "member-stats.check-tracking", file = "factions.yml")
+    private String checkTracking = "auto";
 
     private ZoneId zone = ZoneOffset.UTC;
     private ActivityPeriod period = ActivityPeriod.WEEKLY;
@@ -69,6 +76,29 @@ public final class ActivitySettings {
         tracked.clear();
         for (String key : metrics) {
             tracked.add(ActivityMetric.valueOf(key.replace('-', '_').toUpperCase(Locale.ROOT)));
+        }
+
+        // Older builds parse every metrics entry as an enum. Keep new counters out of that list.
+        String mode = checkTracking.toLowerCase(Locale.ROOT);
+        if ("auto".equals(mode)) {
+            if (!metrics.equals(DEFAULT_METRICS)) return;
+            mode = "both";
+        }
+        switch (mode) {
+            case "both":
+                tracked.add(ActivityMetric.WALL_CHECKS);
+                tracked.add(ActivityMetric.BUFFER_CHECKS);
+                break;
+            case "walls":
+                tracked.add(ActivityMetric.WALL_CHECKS);
+                break;
+            case "buffers":
+                tracked.add(ActivityMetric.BUFFER_CHECKS);
+                break;
+            case "none":
+                break;
+            default:
+                throw new IllegalArgumentException("Use auto, both, walls, buffers or none for check-tracking.");
         }
     }
 

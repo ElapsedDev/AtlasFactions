@@ -23,6 +23,8 @@ import java.util.Map;
 public class JSONFactionsStore implements FactionsStore {
 
     static final String MEMBER_STATS = "atlasfactions:member-stats";
+    static final String DEFENSE_CHECKS = "atlasfactions:defense-checks";
+    static final String ALERTS = "atlasfactions:alerts";
     private static final Type TYPE = new TypeToken<Map<String, JSONFaction>>() {}.getType();
 
     private final String fileKey;
@@ -70,7 +72,7 @@ public class JSONFactionsStore implements FactionsStore {
         long now = GameTime.millis();
         for (Map.Entry<String, Faction> e : data.entrySet()) {
             JSONFaction faction = (JSONFaction) e.getValue();
-            if (faction != null) faction.snapshotMemberStats(gson, now);
+            if (faction != null) faction.snapshotActivity(gson, now);
             out.put(e.getKey(), faction);
         }
 

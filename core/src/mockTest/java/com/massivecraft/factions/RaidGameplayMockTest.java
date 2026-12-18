@@ -10,8 +10,11 @@ import com.massivecraft.factions.listeners.FactionsExplosionListener;
 import com.massivecraft.factions.menu.menus.RaidControlMenu;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
+import com.massivecraft.factions.modules.coordination.Alert;
+import com.massivecraft.factions.modules.coordination.Coordination;
 import com.massivecraft.factions.modules.records.FactionAction;
 import com.massivecraft.factions.modules.records.FactionRaidAction;
+import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.FactionValue;
 import com.massivecraft.factions.structure.RaidTimer;
 import com.massivecraft.factions.tasks.RaidTimerControl;
@@ -47,6 +50,63 @@ class RaidGameplayMockTest extends GameplayTest {
         attacker = Factions.getInstance().createFaction();
         defender.setTag("River");
         attacker.setTag("Sky");
+    }
+
+    @Test
+    void optionalRaidAlertRequiresAnAcceptedOpeningAndNeverRepeatsOnRefresh() {
+        PlayerMock officer = player("Officer");
+        member(officer).setFaction(attacker, false);
+        Location base = officer.getLocation();
+        Board.getInstance().setFactionAt(defender, new FLocation(base));
+        defender.setBaseRegion(new Region());
+        defender.getBaseRegion().addClaim(new FLocation(base));
+        Coordination state = ((MemoryFaction) defender).getCoordination();
+        hit(officer, base, false);
+        assertTrue(defender.isRaidTimerActive());
+        assertTrue(state.history(1).isEmpty());
+        defender.endRaidTimer();
+        advance(Duration.ofMillis(AtlasConfig.getInstance().getRaid().getCooldown() + 1));
+        ConfigurationTestFiles.set(plugin, "factions.yml", "coordination.raid-start-alerts", true);
+        AtlasConfig.getInstance().reload();
+        hit(officer, base, true);
+        assertTrue(state.history(1).isEmpty());
+        hit(officer, base, false);
+        advance(Duration.ofSeconds(1));
+        hit(officer, base, false);
+        assertEquals(1, state.history(10).size());
+        assertEquals(Alert.Kind.RAID, state.history(1).get(0).getKind());
+        assertTrue(((MemoryFaction) attacker).getCoordination().history(1).isEmpty());
+    }
+
+    @Test
+    void competingOpeningsForTheSamePairAnnounceOnlyTheWinningStart() {
+        PlayerMock officer = player("Officer");
+        member(officer).setFaction(attacker, false);
+        Location base = officer.getLocation();
+        Board.getInstance().setFactionAt(defender, new FLocation(base));
+        defender.setBaseRegion(new Region());
+        defender.getBaseRegion().addClaim(new FLocation(base));
+        ConfigurationTestFiles.set(plugin, "factions.yml", "coordination.raid-start-alerts", true);
+        AtlasConfig.getInstance().reload();
+        FactionValue value = new FactionValue(defender) {
+            private boolean competing;
+
+            @Override
+            public long calculate() {
+                // Let a second region finish between eligibility and the first timer commit.
+                if (!competing) {
+                    competing = true;
+                    hit(officer, base, false);
+                }
+                return 500;
+            }
+        };
+        value.setLastCheckTimeStamp(GameTime.millis());
+        ValueData.put(defender.getId(), value);
+        hit(officer, base, false);
+        assertEquals(defender, attacker.getRaiding());
+        assertEquals(1, ((MemoryFaction) defender).getCoordination().history(10).size());
+        assertEquals(2, raidHits(officer));
     }
 
     @Test

@@ -2,6 +2,22 @@
 
 ## Community source release candidate
 
+- Add faction alerts, presets, panic messages and optional raid warnings. Members can review
+  recent alerts and choose their own notification settings.
+- Add timed rally points and location pings with cross-world guidance and opt-in compass
+  tracking. Live markers expire and stay out of faction saves.
+- Add `/f defense` to the faction menu with live checks, shield and raid status, the current
+  rally point, recent alerts and permission-aware shortcuts.
+- Add `/f check` for independent wall and buffer checks with optional location verification,
+  reminders, overdue notices and configurable pauses during grace and active shields.
+- Add `/f checks [player]` for recent history and `/f checks top` for daily, weekly and seasonal
+  rankings. Show completed checks in `/f contributions` and link the panel from `/f menu`.
+- Apply defense command restrictions to both command roots, open menus and reminders. List
+  the coordination commands on `/f help 10` and distinguish accepted requests from delivery.
+- Retry interrupted reminders and announce each raid opening once. Protect recipient selection
+  and base scans from concurrent changes. Use action-bar guidance on Folia without overriding compasses.
+- Validate defense and coordination settings before applying defaults. Keep check tracking
+  separate from the legacy metrics list so earlier builds can still load it.
 - Add `/f menu` with configurable shortcuts that recheck permissions, territory rules and permanent
   faction restrictions when opened. Apply wilderness and ally command restrictions even when
   all other deny lists are empty.

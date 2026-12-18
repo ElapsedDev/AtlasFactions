@@ -253,6 +253,7 @@ public class FactionsPlugin extends JavaPlugin {
             );
         }
         positionCheckUpdate = new PositionCheckUpdate();
+        lifecycle.register("compass targets", positionCheckUpdate::shutdownNavigation);
         taskScheduler.runGlobalRepeating("position-check", 20L, 20L, positionCheckUpdate);
         taskScheduler.runGlobalRepeating("raid-timer-control", 20L, 20L, new RaidTimerControl());
         taskScheduler.runGlobalRepeating("raid-claim-control", 20L, 20L, new RaidClaimControlTask());
@@ -266,6 +267,12 @@ public class FactionsPlugin extends JavaPlugin {
         if (baseCommand == null) return;
         baseCommand.cmdActivity.updateRole(settings);
         baseCommand.cmdContributions.updateRole(settings);
+        baseCommand.cmdCheck.updateRole(settings);
+        baseCommand.cmdCheckWalls.requirements.role = baseCommand.cmdCheck.requirements.role;
+        baseCommand.cmdCheckBuffers.requirements.role = baseCommand.cmdCheck.requirements.role;
+        baseCommand.cmdChecks.updateRole(settings);
+        baseCommand.cmdChecksTop.updateRole(settings);
+        baseCommand.updateCoordinationRoles(AtlasConfig.getInstance().getCoordination());
         getServer().getOnlinePlayers().forEach(player ->
                 MemberActivity.start(FPlayers.getInstance().getByPlayer(player), settings));
     }
@@ -378,7 +385,10 @@ public class FactionsPlugin extends JavaPlugin {
         Menu.clearPlayer(playerId);
         FactionRegionListener.clearPlayer(playerId);
 
-        if (positionCheckUpdate != null) positionCheckUpdate.clearPlayer(playerId);
+        if (positionCheckUpdate != null) {
+            if (player != null) positionCheckUpdate.restoreCompass(player);
+            positionCheckUpdate.clearPlayer(playerId);
+        }
         if (baseCommand != null) baseCommand.cmdSeeChunk.removePlayer(playerId);
     }
 
@@ -612,6 +622,11 @@ public class FactionsPlugin extends JavaPlugin {
         FileConfiguration config = YamlConfiguration.loadConfiguration(file);
 
         int count = 0;
+
+        String alertFeedback = TL.COMMAND_ALERT_SENT.getPath();
+        if ("&aYour faction was notified.".equals(config.getString(alertFeedback))) {
+            config.set(alertFeedback, TL.COMMAND_ALERT_SENT.getDefault());
+        }
 
         for (TL messages : TL.values()) {
 

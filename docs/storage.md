@@ -125,6 +125,17 @@ in milliseconds. Saving includes elapsed online time up to the snapshot. Live se
 times stay in memory so a restart cannot credit server downtime. Existing format 1 files
 without this entry load with no recorded totals.
 
+The optional `featureData["atlasfactions:defense-checks"]` entry keeps independent wall and
+buffer clocks, pause times, last confirmations, notification flags and a bounded history of
+member UUIDs, check types and timestamps. Check counts share the member statistics buckets.
+Saving captures the history and its corresponding credit together. No player locations are stored.
+
+The optional `featureData["atlasfactions:alerts"]` array holds recent faction alerts, newest
+first. Entries include the kind, timestamp, typed or preset message and, for player actions,
+the sender's UUID and name. Panic coordinates, rally points, pings, compass targets and
+notification cooldowns stay in memory. Personal preferences use the existing player settings
+map. Older records start with notifications enabled and compass tracking off.
+
 Missing `featureData` receives an empty object. Record copy paths deep-copy it. The container is an
 internal persistence detail and does not expose Gson through the public core API. Unknown fields
 placed elsewhere are not guaranteed to survive an older build's save.

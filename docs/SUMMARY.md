@@ -23,6 +23,8 @@
 ## Raiding and defense
 
 * [Base regions and shields](features/base-regions-and-shields.md)
+* [Wall and buffer checks](features/defense-checks.md)
+* [Alerts and rally points](features/coordination.md)
 * [Raid claims](features/raid-claims.md)
 * [Raid timers and grace](features/raid-timers-and-grace.md)
 * [TNT vault](features/tnt-vault.md)

@@ -1,6 +1,7 @@
 package com.massivecraft.factions.commands;
 
 import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.config.settings.CoordinationSettings;
 import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.commands.admin.*;
@@ -38,6 +39,7 @@ import com.massivecraft.factions.commands.warps.CmdSetFWarp;
 import com.massivecraft.factions.integration.blockhistory.BlockHistoryHook;
 import com.massivecraft.factions.menu.MenuType;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.structure.Permission;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
@@ -55,6 +57,32 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
             TL.COMMAND_ACTIVITY_DESCRIPTION, "activity", "playtime");
     public final CmdDashboard cmdContributions = new CmdDashboard(Permission.CONTRIBUTIONS, MenuType.CONTRIBUTIONS,
             TL.COMMAND_CONTRIBUTIONS_DESCRIPTION, "contributions");
+    public final CmdDashboard cmdCheck = new CmdDashboard(Permission.CHECK, MenuType.CHECK,
+            TL.COMMAND_CHECK_DESCRIPTION, "check");
+    public final CmdConfirmCheck cmdCheckWalls = new CmdConfirmCheck(CheckType.WALLS, Permission.CHECK_WALLS);
+    public final CmdConfirmCheck cmdCheckBuffers = new CmdConfirmCheck(CheckType.BUFFERS, Permission.CHECK_BUFFERS);
+    public final CmdDashboard cmdChecks = new CmdDashboard(Permission.CHECKS, MenuType.CHECK_HISTORY,
+            TL.COMMAND_CHECKS_DESCRIPTION, "checks");
+    public final CmdDashboard cmdChecksTop = new CmdDashboard(Permission.CHECKS_TOP, MenuType.CHECK_RANKINGS,
+            TL.COMMAND_CHECKS_TOP_DESCRIPTION, "top");
+    public final CmdCoordination cmdAlert = new CmdCoordination(Permission.ALERT,
+            TL.COMMAND_ALERT_DESCRIPTION, "alert");
+    public final CmdCoordination cmdPanic = new CmdCoordination(Permission.PANIC,
+            TL.COMMAND_PANIC_DESCRIPTION, "panic");
+    public final CmdDashboard cmdAlerts = new CmdDashboard(Permission.ALERTS, MenuType.ALERTS,
+            TL.COMMAND_ALERTS_DESCRIPTION, "alerts");
+    public final CmdDashboard cmdAlertsSettings = new CmdDashboard(Permission.ALERTS_SETTINGS, MenuType.ALERT_SETTINGS,
+            TL.COMMAND_ALERTS_SETTINGS_DESCRIPTION, "settings");
+    public final CmdCoordination cmdRally = new CmdCoordination(Permission.RALLY,
+            TL.COMMAND_RALLY_DESCRIPTION, "rally");
+    public final CmdCoordination cmdRallySet = new CmdCoordination(Permission.RALLY_SET,
+            TL.COMMAND_RALLY_SET_DESCRIPTION, "set");
+    public final CmdCoordination cmdRallyClear = new CmdCoordination(Permission.RALLY_CLEAR,
+            TL.COMMAND_RALLY_CLEAR_DESCRIPTION, "clear");
+    public final CmdCoordination cmdPing = new CmdCoordination(Permission.PING,
+            TL.COMMAND_PING_DESCRIPTION, "ping");
+    public final CmdDashboard cmdDefense = new CmdDashboard(Permission.DEFENSE, MenuType.DEFENSE,
+            TL.COMMAND_DEFENSE_DESCRIPTION, "defense");
 
     public CmdWild cmdWild = new CmdWild();
     public CmdShield cmdShield = new CmdShield();
@@ -188,6 +216,14 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
     public CmdExp cmdExp = new CmdExp();
     public CmdTnt cmdTnt = new CmdTnt();
 
+    public void updateCoordinationRoles(CoordinationSettings settings) {
+        for (FCommand command : Arrays.asList(cmdAlert, cmdPanic, cmdAlerts, cmdAlertsSettings, cmdRally,
+                cmdRallySet, cmdRallyClear, cmdPing, cmdDefense)) {
+            CoordinationSettings.Rule rule = settings.getRules().get(command.requirements.permission);
+            if (rule != null) command.requirements.role = rule.getRole();
+        }
+    }
+
     public FCmdRoot() {
         super();
 
@@ -212,6 +248,21 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
         this.addSubCommand(this.cmdMenu);
         this.addSubCommand(this.cmdActivity);
         this.addSubCommand(this.cmdContributions);
+        cmdCheck.addSubCommand(cmdCheckWalls);
+        cmdCheck.addSubCommand(cmdCheckBuffers);
+        cmdChecks.addSubCommand(cmdChecksTop);
+        this.addSubCommand(cmdCheck);
+        this.addSubCommand(cmdChecks);
+        updateCoordinationRoles(AtlasConfig.getInstance().getCoordination());
+        cmdAlerts.addSubCommand(cmdAlertsSettings);
+        cmdRally.addSubCommand(cmdRallySet);
+        cmdRally.addSubCommand(cmdRallyClear);
+        this.addSubCommand(cmdAlert);
+        this.addSubCommand(cmdAlerts);
+        this.addSubCommand(cmdPanic);
+        this.addSubCommand(cmdRally);
+        this.addSubCommand(cmdPing);
+        this.addSubCommand(cmdDefense);
         this.addSubCommand(this.cmdInventorySee);
         this.addSubCommand(this.cmdSettings);
         this.addSubCommand(this.cmdLogs);

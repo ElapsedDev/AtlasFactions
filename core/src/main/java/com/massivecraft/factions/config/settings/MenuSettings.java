@@ -2,6 +2,7 @@ package com.massivecraft.factions.config.settings;
 
 import com.massivecraft.factions.config.adapter.MenuAdapter;
 import com.massivecraft.factions.config.annotation.ConfigValue;
+import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.modules.permissions.PermissableAction;
 import com.massivecraft.factions.modules.records.FactionAction;
 import lombok.Getter;
@@ -22,6 +23,49 @@ public final class MenuSettings {
     @ConfigValue(value = "dashboard.shortcuts", file = "menus.yml",
             adapter = MenuAdapter.DashboardItems.class, writeDefault = false)
     private List<MenuEntry.Item> dashboardShortcuts = Collections.emptyList();
+
+    @ConfigValue(value = "dashboard.checks.title", file = "menus.yml")
+    private String checksTitle = "&8Defense checks";
+
+    @ConfigValue(value = "dashboard.checks.rows", file = "menus.yml")
+    private int checksRows = 3;
+
+    @ConfigValue(value = "dashboard.checks.buttons", file = "menus.yml",
+            adapter = MenuAdapter.DashboardItems.class, writeDefault = false)
+    private List<MenuEntry.Item> checksButtons = Collections.emptyList();
+
+    @ConfigValue(value = "dashboard.defense.title", file = "menus.yml")
+    private String defenseTitle = "&8Faction defense";
+
+    @ConfigValue(value = "dashboard.defense.rows", file = "menus.yml")
+    private int defenseRows = 4;
+
+    @ConfigValue(value = "dashboard.defense.buttons", file = "menus.yml",
+            adapter = MenuAdapter.DashboardItems.class, writeDefault = false)
+    private List<MenuEntry.Item> defenseButtons = Collections.emptyList();
+
+    @ConfigValue(value = "dashboard.alert-settings.title", file = "menus.yml")
+    private String alertSettingsTitle = "&8Notifications and navigation";
+
+    @ConfigValue(value = "dashboard.alert-settings.rows", file = "menus.yml")
+    private int alertSettingsRows = 3;
+
+    @ConfigValue(value = "dashboard.alert-settings.buttons", file = "menus.yml",
+            adapter = MenuAdapter.DashboardItems.class, writeDefault = false)
+    private List<MenuEntry.Item> alertSettingsButtons = Collections.emptyList();
+
+    @ConfigValue(value = "dashboard.stats.alerts-title", file = "menus.yml")
+    private String alertsTitle = "&8Faction alerts";
+
+    @ConfigValue(value = "dashboard.stats.history-title", file = "menus.yml")
+    private String checkHistoryTitle = "&8Check history";
+
+    @ConfigValue(value = "dashboard.stats.rankings-title", file = "menus.yml")
+    private String checkRankingsTitle = "&8Check rankings";
+
+    public String checkLabel(CheckType type) {
+        return statsLabels.getOrDefault(type.getCommand(), type.getCommand());
+    }
 
     @ConfigValue(value = "dashboard.stats.activity-title", file = "menus.yml")
     private String activityTitle = "&8Member activity";

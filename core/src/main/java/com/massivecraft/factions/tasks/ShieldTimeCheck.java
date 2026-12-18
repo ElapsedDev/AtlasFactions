@@ -13,6 +13,7 @@ public class ShieldTimeCheck implements Runnable {
             if (faction.isSystemFaction()) continue;
 
             faction.refreshShield();
+            CheckReminders.tick(faction);
         }
     }
 }

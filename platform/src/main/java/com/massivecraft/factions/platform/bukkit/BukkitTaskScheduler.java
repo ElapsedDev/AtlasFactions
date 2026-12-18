@@ -105,6 +105,11 @@ public final class BukkitTaskScheduler implements TaskScheduler {
     }
 
     @Override
+    public boolean ownsEntitiesOnShutdown() {
+        return true;
+    }
+
+    @Override
     public boolean isOwnedByCurrentThread(Location location) {
         if (location == null) throw new NullPointerException("location");
         return Bukkit.isPrimaryThread();

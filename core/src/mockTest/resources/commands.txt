@@ -3,6 +3,9 @@
 activity,playtime | activity | member | RECRUIT | - | 0..0 | locked
 admin,setadmin,leader,setleader | admin | any | LEADER | - | 1..1 | locked
 ahome | ahome | member | - | - | 1..1 | always
+alert | alert | member | MODERATOR | - | 1..* | locked
+alerts settings | alerts.settings | member | RECRUIT | - | 0..0 | locked
+alerts | alerts | member | RECRUIT | - | 0..0 | locked
 ally | relation | member | MODERATOR | - | 1..1 | locked
 alt close | alts | member | - | ALT_OPEN_CLOSE | 0..0 | locked
 alt invite | invite | member | - | ALT_INVITE | 1..1 | locked
@@ -19,6 +22,11 @@ banlist,bans,banl | ban | member | - | - | 0..1 | locked
 bypass | bypass | player | - | - | 0..1 | locked
 chat,c | chat | member | - | - | 0..1 | locked
 chatspy,cs | chatspy | player | - | - | 0..1 | locked
+check buffers | check.buffers | member | RECRUIT | - | 0..0 | locked
+check walls | check.walls | member | RECRUIT | - | 0..0 | locked
+check | check | member | RECRUIT | - | 0..0 | locked
+checks top | checks.top | member | RECRUIT | - | 0..0 | locked
+checks | checks | member | RECRUIT | - | 0..1 | locked
 chest | chest | member | - | CHEST | 0..1 | locked
 claim | claim | player | - | CLAIM | 0..2 | locked
 claimat | claimat | member | - | CLAIM | 3..4 | locked
@@ -30,6 +38,7 @@ coords,coord | coords | member | - | - | 0..0 | locked
 corners,corner | corner | player | - | - | 0..0 | locked
 create | create | player | - | - | 1..1 | locked
 defaultrole,defaultrank,default,def | defaultrank | member | - | DEFAULT_RANK | 1..1 | locked
+defense | defense | member | RECRUIT | - | 0..0 | locked
 deinvite,deinv | deinvite | member | - | INVITE | 0..1 | locked
 delwarp,dw,deletewarp | setwarp | member | - | - | 1..1 | locked
 demote | promote | member | - | PROMOTE | 1..1 | locked
@@ -81,10 +90,12 @@ ninja,stealth | stealth | member | - | - | 0..0 | locked
 open | open | member | - | OPEN | 0..1 | locked
 owner | owner | member | - | CLAIM | 0..1 | locked
 ownerlist | ownerlist | member | - | - | 0..0 | locked
+panic | panic | member | NORMAL | - | 0..0 | locked
 particle,particles | particles | member | - | - | 0..0 | locked
 perm,perms,permission,permissions | permissions | member | - | PERMISSION | 0..0 | locked
 permanent | setpermanent | any | - | - | 1..1 | locked
 permanentpower | setpermanentpower | any | - | - | 2..2 | locked
+ping | ping | member | NORMAL | - | 0..0 | locked
 pm,mp,modifypower,modpower | modifypower | any | - | - | 2..2 | locked
 points balance,bal,b | vault | member | - | - | 0..1 | locked
 points clear,cl | points.manage | any | - | - | 1..1 | locked
@@ -99,6 +110,9 @@ r,rule,rules | rules | member | - | - | 0..* | locked
 raid,raidtimer | raidtimer | member | - | - | 0..0 | locked
 raidclaim,raidclaims,rclaims,rc | raidclaim | member | - | RAID_CLAIM | 0..0 | locked
 raidinfo | raidtimer | player | - | - | 1..1 | locked
+rally clear | rally.clear | member | MODERATOR | - | 0..0 | locked
+rally set | rally.set | member | MODERATOR | - | 0..0 | locked
+rally | rally | member | RECRUIT | - | 0..0 | locked
 rcontrol,raidcontrol | bypass | player | - | - | 0..0 | locked
 reload | reload | any | - | - | 0..0 | locked
 reserve | reserve | any | - | - | 2..2 | locked

@@ -4,6 +4,8 @@ import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.GameTime;
+import com.massivecraft.factions.commands.CmdConfirmCheck;
+import com.massivecraft.factions.commands.CmdCoordination;
 import com.massivecraft.factions.commands.CmdDashboard;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRestrictions;
@@ -19,9 +21,11 @@ import com.massivecraft.factions.item.ItemLibrary;
 import com.massivecraft.factions.menu.Menu;
 import com.massivecraft.factions.menu.MenuType;
 import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
+import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.util.HeadBuilder;
 import com.massivecraft.factions.util.Times;
 import org.bukkit.entity.Player;
@@ -29,17 +33,20 @@ import org.bukkit.inventory.ItemStack;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Function;
 
 public final class DashboardMenu extends Menu {
 
     private final Faction faction;
     private final CmdDashboard command;
+    private final String historyMemberId;
     private final MenuSettings layout = AtlasConfig.getInstance().getMenu();
     private final ActivitySettings settings = AtlasConfig.getInstance().getActivity();
     private final ItemLibrary items = ItemLibrary.getInstance();
@@ -48,10 +55,34 @@ public final class DashboardMenu extends Menu {
     private int sort;
     private int page;
 
+    public static void open(CommandContext context, CmdDashboard command, MenuType view) {
+        String memberId = null;
+        if (view == MenuType.CHECK_HISTORY && !context.args.isEmpty()) {
+            String name = context.argAsString(0);
+            for (FPlayer member : visibleMembers(context)) {
+                if (member.getName().equalsIgnoreCase(name)) {
+                    memberId = member.getId();
+                    break;
+                }
+            }
+            if (memberId == null) {
+                TL.COMMAND_CHECKS_UNKNOWN.send(context.player);
+                return;
+            }
+        }
+        new DashboardMenu(context, command, view, memberId).displayMenu();
+    }
+
     public DashboardMenu(CommandContext context, CmdDashboard command, MenuType view) {
+        this(context, command, view, null);
+    }
+
+    private DashboardMenu(CommandContext context, CmdDashboard command, MenuType view, String memberId) {
         super(context.player, title(view), rows(view), view);
         this.command = command;
         this.faction = context.faction;
+        this.historyMemberId = memberId;
+        if (view == MenuType.CHECK_RANKINGS) sorts.add("checks-total");
         for (ActivityMetric metric : ActivityMetric.values()) {
             if (shows(metric) && settings.tracks(metric)) sorts.add(metric.key());
         }
@@ -63,22 +94,34 @@ public final class DashboardMenu extends Menu {
     private static String title(MenuType view) {
         MenuSettings menu = AtlasConfig.getInstance().getMenu();
         if (view == MenuType.DASHBOARD) return menu.getDashboardTitle();
+        if (view == MenuType.DEFENSE) return menu.getDefenseTitle();
+        if (view == MenuType.ALERTS) return menu.getAlertsTitle();
+        if (view == MenuType.ALERT_SETTINGS) return menu.getAlertSettingsTitle();
+        if (view == MenuType.CHECK) return menu.getChecksTitle();
+        if (view == MenuType.CHECK_HISTORY) return menu.getCheckHistoryTitle();
+        if (view == MenuType.CHECK_RANKINGS) return menu.getCheckRankingsTitle();
         return view == MenuType.ACTIVITY ? menu.getActivityTitle() : menu.getContributionsTitle();
     }
 
     private static int rows(MenuType view) {
         MenuSettings menu = AtlasConfig.getInstance().getMenu();
+        if (view == MenuType.CHECK) return Math.min(6, Math.max(1, menu.getChecksRows()));
+        if (view == MenuType.DEFENSE) return Math.min(6, Math.max(1, menu.getDefenseRows()));
+        if (view == MenuType.ALERT_SETTINGS) return Math.min(6, Math.max(1, menu.getAlertSettingsRows()));
         int rows = view == MenuType.DASHBOARD ? Math.max(1, menu.getDashboardRows()) : Math.max(2, menu.getStatsRows());
         return Math.min(6, rows);
     }
 
     private boolean shows(ActivityMetric metric) {
+        if (getType() == MenuType.CHECK_RANKINGS) {
+            return metric == ActivityMetric.WALL_CHECKS || metric == ActivityMetric.BUFFER_CHECKS;
+        }
         return metric.isContribution() == (getType() == MenuType.CONTRIBUTIONS);
     }
 
     private boolean authorized(CommandContext context) {
         return context.faction == faction && layout == AtlasConfig.getInstance().getMenu()
-                && !FactionsPlugin.getInstance().isLocked() && command.available()
+                && !FactionsPlugin.getInstance().isLocked() && command.available(context)
                 && command.requirements.computeRequirements(context, false);
     }
 
@@ -103,10 +146,73 @@ public final class DashboardMenu extends Menu {
         getInventory().clear();
         if (getType() == MenuType.DASHBOARD) {
             shortcuts(context);
+        } else if (getType() == MenuType.ALERTS || getType() == MenuType.ALERT_SETTINGS) {
+            alerts(context);
+        } else if (getType() == MenuType.CHECK || getType() == MenuType.CHECK_HISTORY || getType() == MenuType.DEFENSE) {
+            checks(context);
         } else {
             ranking(context);
         }
         fillEmpty(items.create(ItemIcons.DASHBOARD_FILL));
+    }
+
+    private void checks(CommandContext context) {
+        if (!(faction instanceof MemoryFaction)) return;
+        CheckDisplay display = new CheckDisplay((MemoryFaction) faction, visibleMembers(context));
+        if (getType() == MenuType.CHECK_HISTORY) {
+            history(context, display.history(historyMemberId), display::entry, ItemIcons.CHECK_HISTORY_EMPTY);
+            return;
+        }
+        CommandRestrictions restrictions = CommandRestrictions.forPlayer(context.player, context.fPlayer);
+        CoordinationDisplay defense = getType() == MenuType.DEFENSE ? new CoordinationDisplay(context) : null;
+        for (MenuEntry.Item button : defense == null ? layout.getChecksButtons() : layout.getDefenseButtons()) {
+            int slot = button.getSlot();
+            if (slot < 0 || slot >= getInventory().getSize() || hasExecutor(slot)) continue;
+            String target = defense == null ? display.command(button.getId()) : defense.command(button.getId(), display);
+            if (target == null || !canOpen(target, context, restrictions)) continue;
+            ItemStack item = defense == null ? display.button(button) : defense.button(button, display);
+            setItem(slot, item, event -> navigate(target));
+        }
+    }
+
+    private void alerts(CommandContext context) {
+        if (!(faction instanceof MemoryFaction)) return;
+        CoordinationDisplay display = new CoordinationDisplay(context);
+        if (getType() == MenuType.ALERTS) {
+            history(context, display.history(), display::entry, ItemIcons.ALERT_HISTORY_EMPTY);
+            return;
+        }
+        CommandRestrictions restrictions = CommandRestrictions.forPlayer(context.player, context.fPlayer);
+        for (MenuEntry.Item button : layout.getAlertSettingsButtons()) {
+            int slot = button.getSlot();
+            if (slot < 0 || slot >= getInventory().getSize() || hasExecutor(slot)) continue;
+            if ("back".equals(button.getId()) && canOpen("defense", context, restrictions)) {
+                setItem(slot, items.create(button), event -> navigate("defense"));
+                continue;
+            }
+            SettingsMenu.FactionSettings setting = display.preference(button.getId());
+            if (setting == null) continue;
+            setItem(slot, display.preferenceButton(button, setting), event -> afterClick(context.player, () -> {
+                CommandContext current = new CommandContext(context.player, new ArrayList<>(), "f");
+                if (authorized(current) && canOpen("alerts settings", current,
+                        CommandRestrictions.forPlayer(current.player, current.fPlayer))) {
+                    current.fPlayer.toggleSetting(setting);
+                }
+                refresh();
+            }));
+        }
+    }
+
+    private <T> void history(CommandContext context, List<T> entries, Function<T, ItemStack> render, ItemIcons empty) {
+        int size = getInventory().getSize() - 9;
+        int last = Math.max(0, (entries.size() - 1) / size);
+        page = Math.min(page, last);
+        int start = page * size;
+        for (int i = start; i < Math.min(start + size, entries.size()); i++) {
+            setItem(i - start, render.apply(entries.get(i)));
+        }
+        if (entries.isEmpty()) setItem(size / 2, items.create(empty));
+        footer(context, size, last);
     }
 
     private void shortcuts(CommandContext context) {
@@ -135,6 +241,19 @@ public final class DashboardMenu extends Menu {
             case "menu": return root.cmdMenu;
             case "activity": return root.cmdActivity;
             case "contributions": return root.cmdContributions;
+            case "check": return root.cmdCheck;
+            case "check walls": return root.cmdCheckWalls;
+            case "check buffers": return root.cmdCheckBuffers;
+            case "checks": return root.cmdChecks;
+            case "checks top": return root.cmdChecksTop;
+            case "defense": return root.cmdDefense;
+            case "alerts": return root.cmdAlerts;
+            case "alerts settings": return root.cmdAlertsSettings;
+            case "rally": return root.cmdRally;
+            case "rally set": return root.cmdRallySet;
+            case "rally clear": return root.cmdRallyClear;
+            case "ping": return root.cmdPing;
+            case "raid": return root.cmdRaid;
             case "mission": return root.cmdMission;
             case "upgrades": return config.isUpgradesCommand() ? root.cmdUpgrades : null;
             case "shop": return config.isFactionShopCommand() ? root.cmdShop : null;
@@ -149,9 +268,10 @@ public final class DashboardMenu extends Menu {
 
     private boolean canOpen(String id, CommandContext context, CommandRestrictions restrictions) {
         FCommand target = destination(id);
-        return target != null && (!(target instanceof CmdDashboard) || ((CmdDashboard) target).available())
-                && restrictions.denial(context.alias + " " + id) == null
-                && restrictions.denial(FactionsPlugin.getInstance().getReferenceCommand() + " " + id) == null
+        return target != null && (!(target instanceof CmdDashboard) || ((CmdDashboard) target).available(context))
+                && (!(target instanceof CmdCoordination) || ((CmdCoordination) target).available(context))
+                && (!(target instanceof CmdConfirmCheck) || ((CmdConfirmCheck) target).available())
+                && restrictions.allows(context.alias, id)
                 && target.requirements.computeRequirements(context, false);
     }
 
@@ -172,25 +292,45 @@ public final class DashboardMenu extends Menu {
                 refresh();
                 return;
             }
-            context.args.add(id);
+            Collections.addAll(context.args, id.split(" "));
             FactionsPlugin.getInstance().getBaseCommand().execute(context);
+            if (Menu.getMenu(viewer) == this) refresh();
         });
     }
 
-    private void ranking(CommandContext context) {
-        long now = GameTime.millis();
-        Set<FPlayer> roster = faction.getFPlayers();
-        boolean includeAlts = settings.isIncludeAlts() && AtlasConfig.getInstance().getFaction().isAltCommand()
+    private static boolean canViewAlts(CommandContext context) {
+        return AtlasConfig.getInstance().getActivity().isIncludeAlts() && AtlasConfig.getInstance().getFaction().isAltCommand()
                 && FactionsPlugin.getInstance().getBaseCommand().cmdAlts.cmdAltList.requirements
                         .computeRequirements(context, false);
+    }
+
+    private static List<FPlayer> visibleMembers(CommandContext context) {
+        Faction faction = context.faction;
+        Set<FPlayer> roster = faction.getFPlayers();
+        boolean includeAlts = canViewAlts(context);
         if (includeAlts) roster.addAll(faction.getAltPlayers());
         List<FPlayer> members = new ArrayList<>();
-        Map<FPlayer, Map<String, BigDecimal>> scores = new HashMap<>();
         for (FPlayer member : roster) {
             if (member.isOnline() && !member.isOnlineAndVisibleTo(context.player)) continue;
             if (member.getFaction() != faction || (member.isAlt() && !includeAlts)) continue;
             members.add(member);
-            scores.put(member, MemberActivity.snapshot(faction, member.getId(), period, now));
+        }
+        return members;
+    }
+
+    private void ranking(CommandContext context) {
+        long now = GameTime.millis();
+        List<FPlayer> members = visibleMembers(context);
+        boolean includeAlts = canViewAlts(context);
+        Map<FPlayer, Map<String, BigDecimal>> scores = new HashMap<>();
+        for (FPlayer member : members) {
+            Map<String, BigDecimal> values = MemberActivity.snapshot(faction, member.getId(), period, now);
+            if (getType() == MenuType.CHECK_RANKINGS) {
+                values = new HashMap<>(values);
+                values.put("checks-total", values.getOrDefault("wall-checks", BigDecimal.ZERO)
+                        .add(values.getOrDefault("buffer-checks", BigDecimal.ZERO)));
+            }
+            scores.put(member, values);
         }
         String key = sorts.get(sort);
         Comparator<FPlayer> byName = Comparator.comparing(FPlayer::getName, String.CASE_INSENSITIVE_ORDER)
@@ -230,11 +370,17 @@ public final class DashboardMenu extends Menu {
             values.add(new Refactor("<" + metric.key() + ">", settings.tracks(metric) ? text : label("disabled")));
         }
         ItemIcons icon = getType() == MenuType.ACTIVITY ? ItemIcons.ACTIVITY_ENTRY : ItemIcons.CONTRIBUTIONS_ENTRY;
+        if (getType() == MenuType.CHECK_RANKINGS) {
+            icon = ItemIcons.CHECK_RANKING_ENTRY;
+            values.add(new Refactor("<checks-total>", scores.get("checks-total").stripTrailingZeros().toPlainString()));
+        }
         ItemStack base = layout.isStatsPlayerHeads() ? HeadBuilder.getInstance().getCustomPlayerSkull(name) : null;
         return items.create(icon, base, values.toArray(new Refactor[0]));
     }
 
     private void footer(CommandContext context, int start, int last) {
+        boolean history = getType() == MenuType.CHECK_HISTORY || getType() == MenuType.ALERTS;
+        String back = backDestination();
         for (MenuEntry.Item button : layout.getStatsButtons()) {
             int slot = start + button.getSlot();
             if (button.getSlot() < 0 || button.getSlot() > 8 || hasExecutor(slot)) continue;
@@ -250,10 +396,11 @@ public final class DashboardMenu extends Menu {
                     click = event -> changePage(page + 1);
                     break;
                 case "back":
-                    if (!canOpen("menu", context, CommandRestrictions.forPlayer(context.player, context.fPlayer))) continue;
-                    click = event -> navigate("menu");
+                    if (!canOpen(back, context, CommandRestrictions.forPlayer(context.player, context.fPlayer))) continue;
+                    click = event -> navigate(back);
                     break;
                 case "period":
+                    if (history) continue;
                     click = event -> {
                         ActivityPeriod[] periods = ActivityPeriod.values();
                         period = periods[(period.ordinal() + 1) % periods.length];
@@ -261,6 +408,7 @@ public final class DashboardMenu extends Menu {
                     };
                     break;
                 case "sort":
+                    if (history) continue;
                     click = event -> {
                         sort = (sort + 1) % sorts.size();
                         changePage(0);
@@ -271,8 +419,14 @@ public final class DashboardMenu extends Menu {
             }
             setItem(slot, items.create(button, new Refactor("<period>", periodLabel()),
                     new Refactor("<sort>", label(sorts.get(sort))), new Refactor("<page>", page + 1),
-                    new Refactor("<pages>", last + 1)), click);
+                    new Refactor("<pages>", last + 1), new Refactor("<back>", label(back + "-back"))), click);
         }
+    }
+
+    private String backDestination() {
+        if (getType() == MenuType.ALERTS) return "defense";
+        if (getType() == MenuType.CHECK_HISTORY || getType() == MenuType.CHECK_RANKINGS) return "check";
+        return "menu";
     }
 
     private void changePage(int next) {

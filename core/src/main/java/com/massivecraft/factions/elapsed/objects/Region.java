@@ -18,44 +18,52 @@ public class Region {
 		return claims;
 	}
 
+	public synchronized boolean isEmpty() {
+		return claims.isEmpty();
+	}
+
+	public synchronized Set<com.massivecraft.factions.objects.ChunkCoordinates> snapshotClaims() {
+		return new HashSet<>(claims);
+	}
+
 //    @Getter
 //    private ChunkCoordinates min, max;
 //
 //    private transient ChunkCoordinates corner1, corner2;
 
-	public boolean isInside(com.massivecraft.factions.objects.ChunkCoordinates location) {
+	public synchronized boolean isInside(com.massivecraft.factions.objects.ChunkCoordinates location) {
 		return this.claims.contains(location);
 		//        return location.getX() <= max.getX() && location.getX() >= min.getX() && location.getZ() <= max.getZ() && location.getZ() >= min.getZ() && location.getWorld().equals(max.getWorld());
 	}
 
-	public boolean isInside(FLocation location) {
+	public synchronized boolean isInside(FLocation location) {
 		return this.claims.contains(new com.massivecraft.factions.objects.ChunkCoordinates((int) location.getX(), (int) location.getZ(), location.getWorldName()));
 //        return location.getX() <= max.getX() && location.getX() >= min.getX() && location.getZ() <= max.getZ() && location.getZ() >= min.getZ() && location.getWorldName().equals(max.getWorld());
 	}
 
-	public boolean isInside(Location location) {
+	public synchronized boolean isInside(Location location) {
 		return this.claims.contains(new com.massivecraft.factions.objects.ChunkCoordinates((int) location.getX(), (int) location.getZ(), location.getWorld().getName()));
 		//        return location.getX() <= max.getX() && location.getX() >= min.getX() && location.getZ() <= max.getZ() && location.getZ() >= min.getZ() && location.getWorld().equals(max.getWorld());
 	}
 
 
-	public void removeClaim(FLocation location) {
+	public synchronized void removeClaim(FLocation location) {
 		this.claims.remove(new com.massivecraft.factions.objects.ChunkCoordinates((int) location.getX(), (int) location.getZ(), location.getWorldName()));
 	}
 
-	public void removeClaim(com.massivecraft.factions.objects.ChunkCoordinates chunk) {
+	public synchronized void removeClaim(com.massivecraft.factions.objects.ChunkCoordinates chunk) {
 		this.claims.remove(chunk);
 	}
 
-	public void addClaim(com.massivecraft.factions.objects.ChunkCoordinates chunk) {
+	public synchronized void addClaim(com.massivecraft.factions.objects.ChunkCoordinates chunk) {
 		this.claims.add(chunk);
 	}
 
-	public void addClaim(FLocation location) {
+	public synchronized void addClaim(FLocation location) {
 		this.claims.add(new com.massivecraft.factions.objects.ChunkCoordinates((int) location.getX(), (int) location.getZ(), location.getWorldName()));
 	}
 
-	public void reset() {
+	public synchronized void reset() {
 		this.claims.clear();
 	}
 

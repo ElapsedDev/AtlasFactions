@@ -46,6 +46,18 @@ cover faction transfers during ranking and mission progress, changes to alt stat
 events, saves and menu refreshes across day and week boundaries. The JSON suite checks that
 saved totals survive a restart alongside unrelated feature data without restoring open sessions.
 
+Run `./gradlew :core:mockTest --tests '*DefenseChecksTest'` to exercise location checks, shared
+cooldowns, missed deadlines, pause rules, menu access, configuration upgrades and rankings.
+`JSONFactionsStoreTest` covers check history, restart cooldowns and malformed records.
+
+Run `./gradlew :core:mockTest --tests '*CoordinationTest' --tests '*RaidGameplayMockTest'`
+to check alert recipients, presets, cooldowns, raid openings, navigation, compass restoration,
+menu restrictions and reloads. These cases force a roster change during recipient selection
+and two competing raid openings for the same pair. They simulate a scheduler without ownership
+at shutdown. Repeat those scenarios on a live Folia server before release. The storage tests also cover bounded alert history and reject
+malformed entries. On a live server, check coordinate suggestions, titles, sound names and
+action-bar rendering with two players in the same world and then in different worlds.
+
 The focused tasks overlap. Run `./gradlew :core:mockTest --tests '*TerritoryTest'` to replay a
 single class. Open `core/build/reports/tests/<task>/index.html` for the test names, timings and
 failures. The standard `checkModern`, `check` and `testAll` tasks already include `mockTest`.

@@ -5,6 +5,7 @@ Open `/f menu` to see your faction's online count, points and available shortcut
 | Command | Bukkit permission | Default access |
 | --- | --- | --- |
 | `/f menu` | `factions.menu` | Faction members |
+| [`/f defense`](coordination.md) | `factions.defense` | Recruit and above |
 | `/f activity`, `/f playtime` | `factions.activity` | Recruit and above |
 | `/f contributions` | `factions.contributions` | Moderator and above |
 
@@ -21,6 +22,7 @@ The bottom row lets you change the period, cycle through sort options, move betw
 | Spawners | Successful spawner block placements in the member's own claims, excluding admin bypass. Removing a spawner leaves the placement count intact. |
 | Mission progress | Units credited toward active missions. If three units remain and a player contributes ten, they receive credit for three. |
 | Raid hits | Accepted hits that start or refresh a raid in the target base, attributed to a player from the attacking faction. An explosion attributed only to land ownership gives no individual credit. |
+| Wall and buffer checks | [Successful checks](defense-checks.md) count separately. Use `/f checks top` to compare combined or individual check counts. |
 
 Each faction keeps its own totals. Only current members appear. Rejoining the same faction resumes its totals for the current period. A hidden online player is omitted from a viewer's list. The plugin starts counting when tracking is enabled. Existing server statistics and old audit entries are excluded.
 
@@ -35,6 +37,7 @@ Edit `factions.yml` and run `/f reload`. Reopen the menu after a reload.
 | `member-stats.activity-role`, `member-stats.contributions-role` | Minimum faction role. Choose `recruit`, `normal`, `moderator`, `coleader` or `leader`. |
 | `member-stats.include-alts` | Defaults to false. When enabled, showing alt entries also requires the alt command and access to `/f alt list`. |
 | `member-stats.metrics` | Remove a metric from the bundled list to stop collecting and ranking it. Its placeholder displays the disabled label. |
+| `member-stats.check-tracking` | Choose `both`, `walls`, `buffers` or `none`. The default `auto` tracks both checks only with the original metrics list. |
 | `member-stats.time-zone` | Calendar time zone, default `UTC`. Days start at local midnight and weeks start on Monday. |
 | `member-stats.default-period` | Start on `daily`, `weekly` (default) or `season`. |
 | `member-stats.season` | Set a unique ID for each new map or season. Changing the ID starts fresh totals across all three periods as each member is updated. Back up your data first if you need past results. |
