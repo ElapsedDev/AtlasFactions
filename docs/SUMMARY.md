@@ -51,6 +51,7 @@
 
 ## Server and developer reference
 
+* [AtlasGateway and webhooks](gateway.md)
 * [Configuration](configuration.md)
 * [Integrations](integrations.md)
 * [Storage](storage.md)

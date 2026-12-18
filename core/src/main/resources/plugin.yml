@@ -155,6 +155,12 @@ permissions:
       factions.shop: true
       factions.status: true
       factions.stealth: true
+  factions.api:
+    description: Allow a faction leader to approve and revoke API keys
+    default: false
+  factions.api.hooks:
+    description: Allow a faction leader to approve webhook management keys
+    default: false
   factions.menu:
     description: Open the faction dashboard
   factions.activity:

@@ -4,6 +4,8 @@ import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.CheckSettings;
+import com.massivecraft.factions.gateway.GatewayBridge;
+import com.massivecraft.factions.gateway.GatewayEvent;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberActivity;
@@ -60,6 +62,11 @@ public final class CmdConfirmCheck extends FCommand {
             if (cooldown == 0) {
                 MemberActivity.record(context.faction, id, context.fPlayer.isAlt(), type.getMetric(), 1, now);
             }
+        }
+        if (cooldown == 0) {
+            GatewayEvent event = type == CheckType.WALLS ? GatewayEvent.WALLS_CHECKED : GatewayEvent.BUFFERS_CHECKED;
+            GatewayBridge.publish(context.faction, event, context.player.getName(),
+                    "Next check in " + rules.getInterval() / 60000 + " min");
         }
         TL result = cooldown == 0 ? TL.COMMAND_CHECK_ACCEPTED : TL.COMMAND_CHECK_COOLDOWN;
         long duration = cooldown == 0 ? rules.getInterval() : ((cooldown + 999) / 1000) * 1000;

@@ -9,6 +9,8 @@ import com.massivecraft.factions.commands.CommandRestrictions;
 import com.massivecraft.factions.commands.FCommand;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.CoordinationSettings;
+import com.massivecraft.factions.gateway.GatewayBridge;
+import com.massivecraft.factions.gateway.GatewayEvent;
 import com.massivecraft.factions.menu.menus.SettingsMenu.FactionSettings;
 import com.massivecraft.factions.message.AdvancedMessage;
 import com.massivecraft.factions.message.AtlasMessage;
@@ -40,6 +42,8 @@ public final class FactionNotices {
     public static void alert(MemoryFaction faction, CoordinationSettings settings, Alert alert, Waypoint position) {
         boolean panic = alert.getKind() == Alert.Kind.PANIC;
         boolean raid = alert.getKind() == Alert.Kind.RAID;
+        GatewayBridge.publish(faction, GatewayEvent.valueOf(alert.getKind().name()), alert.getName(),
+                panic ? coordinates(position) : alert.getMessage());
         deliver(faction, settings, context -> {
             if (!allowed(context, FactionsPlugin.getInstance().getBaseCommand().cmdAlerts)
                     || context.fPlayer.getSetting(panic ? FactionSettings.MUTE_PANIC : FactionSettings.MUTE_ALERTS)) return;
@@ -66,6 +70,9 @@ public final class FactionNotices {
 
     public static void location(MemoryFaction faction, CoordinationSettings settings, Permission action,
                                 String name, Waypoint point) {
+        GatewayEvent event = action == Permission.PING ? GatewayEvent.PING
+                : point == null ? GatewayEvent.RALLY_CLEARED : GatewayEvent.RALLY_SET;
+        GatewayBridge.publish(faction, event, name, coordinates(point));
         deliver(faction, settings, context -> {
             if (!canNavigate(context) || context.fPlayer.getSetting(FactionSettings.MUTE_LOCATIONS)) return;
             long now = GameTime.millis();
@@ -80,6 +87,11 @@ public final class FactionNotices {
                         actor, new Refactor("<time>", Times.getDurationBreakdown(point.getExpiresAt() - now)));
             }
         });
+    }
+
+    private static String coordinates(Waypoint point) {
+        if (point == null || !AtlasConfig.getInstance().getPlugin().isGatewayCoordinates()) return "";
+        return point.getWorld() + " " + point.getX() + " " + point.getY() + " " + point.getZ();
     }
 
     public static boolean canNavigate(CommandContext context) {

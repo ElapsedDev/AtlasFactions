@@ -6,6 +6,8 @@ import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.ActivitySettings;
+import com.massivecraft.factions.gateway.GatewayBridge;
+import com.massivecraft.factions.gateway.GatewayEvent;
 import com.massivecraft.factions.modules.records.FactionBankAction;
 import com.massivecraft.factions.persist.MemoryFaction;
 
@@ -54,8 +56,9 @@ public final class MemberActivity {
             default:
                 return;
         }
-        record(faction, member.getId(), member.isAlt(), metric,
-                action.getPreciseAmount() == null ? action.getAmount() : action.getPreciseAmount());
+        double amount = action.getPreciseAmount() == null ? action.getAmount() : action.getPreciseAmount();
+        GatewayBridge.publish(faction, GatewayEvent.BANK, member.getId(), metric.key() + " " + amount);
+        record(faction, member.getId(), member.isAlt(), metric, amount);
     }
 
     public static void record(FPlayer player, ActivityMetric metric, double amount) {

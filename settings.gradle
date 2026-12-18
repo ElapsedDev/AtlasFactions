@@ -29,6 +29,7 @@ rootProject.name = 'AtlasFactions'
 
 def atlasBuildProjects = [
         ':commons',
+        ':gateway',
         ':core',
         ':platform',
         ':platform:folia',

@@ -1,0 +1,29 @@
+plugins {
+    id 'java'
+    alias(libs.plugins.shadow)
+}
+
+dependencies {
+    implementation project(':commons')
+    implementation libs.gateway.gson
+    runtimeOnly libs.sqlite
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.named('shadowJar') {
+    archiveBaseName.set('AtlasGateway')
+    archiveClassifier.set('')
+    destinationDirectory.set(rootProject.layout.buildDirectory.dir('libs'))
+    manifest { attributes 'Main-Class': 'com.massivecraft.atlasgateway.AtlasGateway' }
+    from(rootProject.file('LICENSE')) { into 'META-INF/AtlasGateway' }
+    from(rootProject.file('notices')) { into 'META-INF/AtlasGateway/notices' }
+    mergeServiceFiles()
+    exclude 'META-INF/versions/**/module-info.class', 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA'
+}
+
+tasks.named('assemble') {
+    dependsOn tasks.named('shadowJar')
+}

@@ -16,6 +16,18 @@ class SourcePackageTest(unittest.TestCase):
             path = "core/src/mockTest/resources/commands.txt"
             self.assertEqual(archive.read("AtlasFactions/" + path), (ROOT / path).read_bytes())
 
+    def test_gateway_sources_and_deployment_files_are_included(self):
+        with ZipFile(SOURCE_ZIP) as archive:
+            for name in ("docs/gateway.md", "gateway/build.gradle", "gateway/deploy/compose.yaml",
+                         "gateway/deploy/egg-atlasgateway.json",
+                         "gateway/src/main/java/com/massivecraft/atlasgateway/AtlasGateway.java",
+                         "gateway/src/test/java/com/massivecraft/atlasgateway/GatewayHttpTest.java"):
+                self.assertEqual(archive.read("AtlasFactions/" + name), (ROOT / name).read_bytes())
+            for name in archive.namelist():
+                self.assertNotIn(Path(name).name, ("gateway.properties", "tls-password.txt"))
+                self.assertFalse(Path(name).name.startswith("gateway.db"))
+                self.assertNotIn(Path(name).suffix, (".key", ".p12"))
+
     def test_dashboard_documentation_is_included(self):
         with ZipFile(SOURCE_ZIP) as archive:
             for page in ("faction-dashboard", "defense-checks", "coordination"):

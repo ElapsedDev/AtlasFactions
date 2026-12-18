@@ -5,6 +5,8 @@ commodore = "1.3"
 essentialsx-current = "2.21.2"
 folia-minimum = "1.19.4-R0.1-SNAPSHOT"
 gson = "2.2.4"
+gateway-gson = "2.14.0"
+sqlite = "3.54.1.0"
 guava-legacy = "17.0"
 junit = "5.13.4"
 lombok = "1.18.36"
@@ -31,6 +33,8 @@ commodore = { module = "me.lucko:commodore", version.ref = "commodore" }
 essentialsx-current = { module = "net.essentialsx:EssentialsX", version.ref = "essentialsx-current" }
 folia-minimum-api = { module = "dev.folia:folia-api", version.ref = "folia-minimum" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
+gateway-gson = { module = "com.google.code.gson:gson", version.ref = "gateway-gson" }
+sqlite = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }
 guava-legacy = { module = "com.google.guava:guava", version.ref = "guava-legacy" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }

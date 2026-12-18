@@ -6,7 +6,8 @@ The root project coordinates the build and contains no plugin source.
 
 | Project | Responsibility | Bytecode |
 | --- | --- | ---: |
-| `:commons` | Dependency-free utilities | Java 8 |
+| `:commons` | Dependency-free utilities and shared sync signatures | Java 8 |
+| `:gateway` | Optional standalone HTTP service and webhook delivery | Java 17 |
 | `:core` | Gameplay, managers, commands, listeners, menus, configuration, and contracts | Java 8 |
 | `:platform` | Bukkit scheduler and synchronous chunk baseline | Java 8 |
 | `:platform:paper-v1_17` | Paper async chunks and player profiles | Java 17 |
@@ -67,7 +68,8 @@ Useful focused tasks:
   configured once in the root build.
 - Each child build file declares only its own dependencies and specialized tasks.
 - Local integration JAR checksums live in `gradle/local-dependencies.lock`.
-- Only distribution projects apply Shadow and relocate runtime libraries.
+- Distribution projects relocate plugin libraries. The independent gateway JAR bundles Gson and SQLite JDBC.
+- Build just the gateway with `./gradlew :gateway:build`.
 
 The build supports Gradle's configuration cache:
 
@@ -77,13 +79,15 @@ The build supports Gradle's configuration cache:
 
 ## Artifacts
 
-Verified plugin outputs are written to:
+Release outputs are written to:
 
 ```text
 build/libs/AtlasFactions-Legacy-<version>.jar
 build/libs/AtlasFactions-Legacy-<version>.jar.sha256
 build/libs/AtlasFactions-Modern-<version>.jar
 build/libs/AtlasFactions-Modern-<version>.jar.sha256
+build/libs/AtlasGateway-<version>.jar
+build/libs/AtlasGateway-<version>.jar.sha256
 ```
 
 The artifact gates verify plugin metadata, service descriptors, provider isolation, relocated

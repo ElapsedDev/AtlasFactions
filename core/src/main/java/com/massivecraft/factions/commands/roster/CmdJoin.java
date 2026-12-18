@@ -8,6 +8,7 @@ import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.modules.records.FactionAction;
 import com.massivecraft.factions.modules.records.FactionRotationAction;
 import com.massivecraft.factions.event.FPlayerJoinEvent;
+import com.massivecraft.factions.persist.MemoryFPlayer;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
 import com.massivecraft.factions.message.Refactor;
@@ -157,7 +158,7 @@ public class CmdJoin extends FCommand {
         }
 
         faction.deinvite(fplayer);
-        context.fPlayer.setRole(faction.getDefaultRole());
+        MemoryFPlayer.assignInitialRole(fplayer, faction.getDefaultRole());
 
         if (Conf.logFactionJoin) {
             if (samePlayer) {

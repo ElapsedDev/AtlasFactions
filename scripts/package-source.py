@@ -7,9 +7,9 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "build/public/AtlasFactions-source.zip"
-MODULES = ("commons", "core", "platform", "compatibility", "nms", "storage", "integrations", "distribution")
+MODULES = ("commons", "core", "gateway", "platform", "compatibility", "nms", "storage", "integrations", "distribution")
 DOCS = ("README", "STYLE", "SUMMARY", "architecture", "build-system", "compatibility", "configuration", "core-api",
-        "dependencies", "failure-policy", "features", "integrations", "release", "roadmap", "storage", "tags", "testing", "threading")
+        "dependencies", "failure-policy", "features", "gateway", "integrations", "release", "roadmap", "storage", "tags", "testing", "threading")
 FEATURE_PAGES = (
     "faction-dashboard", "faction-profiles", "faction-roster", "invitations-and-bans", "alternate-accounts",
     "ranks-and-permissions", "diplomacy", "faction-chat-and-rules", "land-claims-and-power",
@@ -22,6 +22,7 @@ FEATURE_PAGES = (
 )
 ROOT_FILES = (".gitbook.yaml", ".github/workflows/verify.yml", ".gitattributes", ".gitignore", "README.md", "CHANGELOG.md", "LICENSE", "build.gradle",
               "settings.gradle", "gradlew", "gradlew.bat", "gradle/libs.versions.toml",
+              "gateway/deploy/compose.yaml", "gateway/deploy/egg-atlasgateway.json",
               "gradle/local-dependencies.lock", "gradle/wrapper/gradle-wrapper.jar",
               "gradle/wrapper/gradle-wrapper.properties", "scripts/package-source.py", "scripts/test_source_package.py")
 CONFIG_FILES = ("config.yml", "messages.yml", "factions.yml", "menus.yml", "plugin.yml")

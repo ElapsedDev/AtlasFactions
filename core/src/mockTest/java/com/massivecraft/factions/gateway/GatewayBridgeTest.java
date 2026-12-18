@@ -1,0 +1,462 @@
+package com.massivecraft.factions.gateway;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonObject;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.GameplayTest;
+import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.config.ConfigurationTestFiles;
+import com.massivecraft.factions.modules.activity.MemberActivity;
+import com.massivecraft.factions.modules.records.FactionBankAction;
+import com.massivecraft.factions.persist.MemoryFaction;
+import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.structure.Role;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.io.File;
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class GatewayBridgeTest extends GameplayTest {
+
+    @TempDir Path directory;
+    private final Gson gson = new Gson();
+    private final HttpClient http = HttpClient.newHttpClient();
+    private URI base;
+
+    @Test
+    void deploymentOverridesAreAbsentFromTheTestJvm() {
+        for (String name : List.of("ATLAS_GATEWAY_KEY", "ATLAS_BIND", "ATLAS_PORT", "ATLAS_PRIVATE_PROXY",
+                "ATLAS_TLS_PASSWORD")) {
+            assertFalse(System.getenv().containsKey(name), name);
+        }
+    }
+
+    @Test
+    void disabledByDefaultAndRefusesRemotePlaintextOrEmbeddedCredentials() {
+        assertFalse(plugin.getGateway().enabled());
+        assertThrows(IllegalArgumentException.class, () -> GatewayTransport.endpoint("http://example.org"));
+        assertThrows(IllegalArgumentException.class, () -> GatewayTransport.endpoint("https://key@example.org"));
+        assertThrows(IllegalArgumentException.class, () -> GatewayTransport.endpoint("http://127.0.0.1.example.org"));
+        assertEquals("https://example.org/internal/v1/sync", GatewayTransport.endpoint("https://example.org").toString());
+    }
+
+    @Test
+    void aChangeOfLeaderInvalidatesTheOldReferenceAndStatsArePrivateByDefault() {
+        PlayerMock leader = player("Alice", Permission.CREATE);
+        Faction faction = create(leader, "Ember");
+        String ref = GatewaySnapshot.reference(faction);
+        assertTrue(((MemoryFaction) faction).getDefenseChecks().isEmpty());
+        assertFalse(GatewaySnapshot.capture(ref, false).containsKey("contributions"));
+        assertTrue(((MemoryFaction) faction).getDefenseChecks().isEmpty());
+        member(leader).setRole(Role.NORMAL);
+        assertNull(GatewaySnapshot.capture(ref, false));
+    }
+
+    @Test
+    void pairsWithPackagedGatewaySyncsChecksAndInvalidatesRevokedCredentials() throws Exception {
+        int port;
+        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            port = socket.getLocalPort();
+        }
+        base = URI.create("http://127.0.0.1:" + port);
+        Files.writeString(directory.resolve("gateway.properties"), "port=" + port + "\n");
+        ProcessBuilder process = new ProcessBuilder(new File(System.getProperty("java.home"), "bin/java").getPath(),
+                "-jar", System.getProperty("gateway.jar")).directory(directory.toFile()).redirectErrorStream(true);
+        Process gateway = process.start();
+        try {
+            JsonObject key = start(gateway);
+            String token = key.get("token").getAsString();
+            String fingerprint = key.get("fingerprint").getAsString();
+            assertEquals(401, read(token).statusCode());
+            Files.copy(directory.resolve("gateway.key"), plugin.getDataFolder().toPath().resolve("gateway.key"));
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.enabled", true);
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.url", base.toString());
+            ConfigurationTestFiles.set(plugin, "factions.yml", "wall-checks.require-location", false);
+            AtlasConfig.getInstance().reload();
+            plugin.reconfigureTasks();
+
+            PlayerMock leader = player("Alice", Permission.CREATE, Permission.API, Permission.CHECK_WALLS);
+            Faction faction = create(leader, "Ember");
+            PlayerMock recruit = player("Bob", Permission.API);
+            member(recruit).setFaction(faction, false);
+            member(recruit).setRole(Role.RECRUIT);
+            dispatch(recruit, "api read " + fingerprint);
+            dispatch(leader, "api hooks " + fingerprint);
+            await(() -> plugin.getGateway().connected());
+            assertEquals(401, read(token).statusCode());
+            dispatch(leader, "api read " + fingerprint);
+            await(() -> read(token).statusCode() == 200);
+            assertFalse(messages(leader).contains(token));
+            assertEquals("Ember", snapshot(token).get("tag").getAsString());
+            dispatch(leader, "check walls");
+            await(() -> snapshot(token).getAsJsonObject("walls").has("lastCheck"));
+            long checked = snapshot(token).getAsJsonObject("walls").get("lastCheck").getAsLong();
+            dispatch(leader, "check walls");
+            ticks(10);
+            assertEquals(checked, snapshot(token).getAsJsonObject("walls").get("lastCheck").getAsLong());
+            dispatch(leader, "api revoke");
+            await(() -> read(token).statusCode() == 401);
+
+            JsonObject next = start(gateway);
+            String replacement = next.get("token").getAsString();
+            dispatch(leader, "api read " + next.get("fingerprint").getAsString());
+            await(() -> read(replacement).statusCode() == 200);
+            // No scheduler tick between the two transfers. The final reference alone is unchanged.
+            member(leader).setRole(Role.COLEADER);
+            member(recruit).setRole(Role.LEADER);
+            member(recruit).setRole(Role.RECRUIT);
+            member(leader).setRole(Role.LEADER);
+            await(() -> read(replacement).statusCode() == 401);
+            gateway.destroy();
+            assertTrue(gateway.waitFor(10, TimeUnit.SECONDS));
+            await(() -> !plugin.getGateway().connected());
+            assertEquals("Ember", member(leader).getFaction().getTag());
+        } finally {
+            gateway.destroyForcibly();
+            gateway.waitFor(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void buffersEventsUntilFirstAuthenticatedLinkDiscoveryAndFiltersOtherFactions() throws Exception {
+        Faction linked = create(player("Alice", Permission.CREATE), "Ember");
+        Faction other = create(player("Bob", Permission.CREATE), "Frost");
+        String ref = GatewaySnapshot.reference(linked);
+        List<String> events = new CopyOnWriteArrayList<>();
+        HttpServer receiver = receiver();
+        receiver.createContext("/internal/v1/sync", exchange -> {
+            JsonObject body = gson.fromJson(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8),
+                    JsonObject.class);
+            body.getAsJsonArray("events").forEach(event -> events.add(event.getAsJsonObject().get("ref").getAsString()));
+            reply(exchange, List.of(ref));
+        });
+        receiver.start();
+        try {
+            configure(receiver);
+            GatewayBridge.publish(linked, GatewayEvent.WALLS_CHECKED, "Alice", "");
+            GatewayBridge.publish(other, GatewayEvent.ALERT, "Bob", "");
+            await(() -> plugin.getGateway().connected());
+            await(() -> !events.isEmpty());
+            assertEquals(List.of(ref), events);
+        } finally {
+            receiver.stop(0);
+        }
+    }
+
+    @Test
+    void pendingApprovalsBufferUntilConfirmedAndDiscardRejectedEvents() throws Exception {
+        PlayerMock leader = player("Alice", Permission.CREATE, Permission.API, Permission.API_HOOKS);
+        PlayerMock other = player("Bob", Permission.CREATE, Permission.API, Permission.API_HOOKS);
+        Faction accepted = create(leader, "Ember");
+        Faction rejected = create(other, "Frost");
+        String ref = GatewaySnapshot.reference(accepted);
+        List<String> delivered = new CopyOnWriteArrayList<>();
+        CountDownLatch approved = new CountDownLatch(1);
+        AtomicBoolean linked = new AtomicBoolean();
+        HttpServer receiver = receiver();
+        receiver.createContext("/internal/v1/sync", exchange -> {
+            JsonObject body = readBatch(exchange);
+            if (!body.getAsJsonArray("grants").isEmpty()) {
+                linked.set(true);
+                approved.countDown();
+            }
+            body.getAsJsonArray("events").forEach(item -> delivered.add(item.getAsJsonObject().get("ref").getAsString()));
+            reply(exchange, linked.get() ? List.of(ref) : List.of());
+        });
+        receiver.start();
+        try {
+            configure(receiver);
+            await(() -> plugin.getGateway().connected());
+            dispatch(leader, "api hooks " + GatewayAuth.fingerprint("accepted"));
+            dispatch(other, "api hooks " + GatewayAuth.fingerprint("rejected"));
+            // Let the server commit the approvals without polling the response on the next game tick.
+            for (int i = 0; i < 50 && approved.getCount() != 0; i++) {
+                ticks(5);
+                approved.await(50, TimeUnit.MILLISECONDS);
+            }
+            assertEquals(0, approved.getCount());
+            GatewayBridge.publish(accepted, GatewayEvent.ALERT, "Alice", "ready");
+            GatewayBridge.publish(rejected, GatewayEvent.ALERT, "Bob", "private");
+            await(() -> !delivered.isEmpty());
+            assertEquals(List.of(ref), delivered);
+        } finally {
+            receiver.stop(0);
+        }
+    }
+
+    @Test
+    void rateLimitedPageResumesBeforeAlreadyAcceptedPagesWithFreshState() throws Exception {
+        Faction first = create(player("Alice", Permission.CREATE), "Ember");
+        Faction second = create(player("Bob", Permission.CREATE), "Frost");
+        String alpha = GatewaySnapshot.reference(first);
+        String beta = GatewaySnapshot.reference(second);
+        first.setDescription("a".repeat(2300000));
+        second.setDescription("b".repeat(2300000));
+        List<String> pages = new CopyOnWriteArrayList<>();
+        List<String> tags = new CopyOnWriteArrayList<>();
+        HttpServer receiver = receiver();
+        receiver.createContext("/internal/v1/sync", exchange -> {
+            JsonObject snapshots = readBatch(exchange).getAsJsonObject("snapshots");
+            if (!snapshots.isEmpty()) {
+                String ref = snapshots.keySet().iterator().next();
+                tags.add(snapshots.getAsJsonObject(ref).get("tag").getAsString());
+                pages.add(ref);
+                if (pages.size() == 2) {
+                    exchange.getResponseHeaders().add("Retry-After", "1");
+                    exchange.sendResponseHeaders(429, -1);
+                    exchange.close();
+                    return;
+                }
+            }
+            reply(exchange, List.of(alpha, beta));
+        });
+        receiver.start();
+        try {
+            configure(receiver);
+            await(() -> pages.size() >= 2);
+            Faction delayed = pages.get(1).equals(alpha) ? first : second;
+            delayed.setTag("Dusk");
+            await(() -> pages.size() >= 3);
+            assertFalse(pages.get(0).equals(pages.get(1)));
+            assertEquals(pages.get(1), pages.get(2));
+            assertEquals("Dusk", tags.get(2));
+        } finally {
+            receiver.stop(0);
+        }
+    }
+
+    private JsonObject readBatch(HttpExchange exchange) throws IOException {
+        return gson.fromJson(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8), JsonObject.class);
+    }
+
+    @Test
+    void largeSyncPreservesFactionsAndSendsControlRequestsOnlyOnce() throws Exception {
+        List<JsonObject> received = new CopyOnWriteArrayList<>();
+        HttpServer receiver = receiver();
+        receiver.createContext("/internal/v1/sync", exchange -> {
+            byte[] bytes = exchange.getRequestBody().readAllBytes();
+            if (bytes.length > 4194304) {
+                exchange.sendResponseHeaders(413, -1);
+                exchange.close();
+                return;
+            }
+            received.add(gson.fromJson(new String(bytes, StandardCharsets.UTF_8), JsonObject.class));
+            reply(exchange, List.of("1:alpha", "2:beta"));
+        });
+        receiver.start();
+        try {
+            GatewayTransport transport = configure(receiver);
+            String stats = "x".repeat(2300000);
+            GatewayBatch batch = new GatewayBatch(
+                    Map.of("1:alpha", Map.of("contributions", stats), "2:beta", Map.of("contributions", stats)),
+                    List.of(Map.of("ref", "1:alpha", "scope", "revoke")),
+                    List.of(Map.of("ref", "2:beta", "type", "ALERT")), List.of());
+            assertNotNull(transport.exchange(batch));
+            assertEquals(2, received.size());
+            assertEquals(1, received.stream().mapToInt(item -> item.getAsJsonArray("grants").size()).sum());
+            assertEquals(1, received.stream().mapToInt(item -> item.getAsJsonArray("events").size()).sum());
+            for (JsonObject item : received) {
+                assertEquals(batch.capturedAt, item.get("capturedAt").getAsLong());
+                JsonObject snapshots = item.getAsJsonObject("snapshots");
+                assertEquals(1, snapshots.size());
+                item.getAsJsonArray("events").forEach(event ->
+                        assertTrue(snapshots.has(event.getAsJsonObject().get("ref").getAsString())));
+                item.getAsJsonArray("grants").forEach(grant ->
+                        assertTrue(snapshots.has(grant.getAsJsonObject().get("ref").getAsString())));
+            }
+
+            received.clear();
+            GatewayBatch largeRoster = new GatewayBatch(
+                    Map.of("1:alpha", Map.of("tag", "Alpha", "contributions", stats + stats)),
+                    batch.grants, List.of(), List.of());
+            assertTrue(transport.exchange(largeRoster).reducedSnapshot);
+            JsonObject snapshot = received.get(0).getAsJsonObject("snapshots").getAsJsonObject("1:alpha");
+            assertEquals("Alpha", snapshot.get("tag").getAsString());
+            assertFalse(snapshot.has("contributions"));
+            assertEquals(1, received.get(0).getAsJsonArray("grants").size());
+        } finally {
+            receiver.stop(0);
+        }
+    }
+
+    @Test
+    void responseProgressCannotExtendTheTotalSyncDeadline() throws Exception {
+        HttpServer receiver = receiver();
+        receiver.createContext("/internal/v1/sync", exchange -> {
+            exchange.getRequestBody().readAllBytes();
+            byte[] body = signedReply(exchange, List.of());
+            exchange.sendResponseHeaders(200, body.length);
+            try {
+                for (byte value : body) {
+                    exchange.getResponseBody().write(value);
+                    exchange.getResponseBody().flush();
+                    Thread.sleep(250);
+                }
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+            } finally {
+                exchange.close();
+            }
+        });
+        receiver.start();
+        try {
+            GatewayTransport transport = configure(receiver);
+            long start = System.nanoTime();
+            assertNull(transport.exchange(new GatewayBatch(Map.of(), List.of(), List.of(), List.of())));
+            assertTrue(System.nanoTime() - start < TimeUnit.MILLISECONDS.toNanos(2500));
+        } finally {
+            receiver.stop(0);
+        }
+    }
+
+    private HttpServer receiver() throws Exception {
+        return HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+    }
+
+    private GatewayTransport configure(HttpServer receiver) throws Exception {
+        Files.writeString(plugin.getDataFolder().toPath().resolve("gateway.key"), GatewayAuth.fingerprint("mock sync"));
+        ConfigurationTestFiles.set(plugin, "config.yml", "gateway.enabled", true);
+        ConfigurationTestFiles.set(plugin, "config.yml", "gateway.timeout-ms", 1500);
+        ConfigurationTestFiles.set(plugin, "config.yml", "gateway.url", "http://127.0.0.1:" + receiver.getAddress().getPort());
+        AtlasConfig.getInstance().reload();
+        plugin.reconfigureTasks();
+        return new GatewayTransport(AtlasConfig.getInstance().getPlugin(), plugin.getDataFolder(), plugin.getManagedExecutors());
+    }
+
+    private byte[] signedReply(HttpExchange exchange, List<String> refs) {
+        byte[] body = gson.toJson(Map.of("refs", refs)).getBytes(StandardCharsets.UTF_8);
+        long stamp = Long.parseLong(exchange.getRequestHeaders().getFirst("X-Atlas-Timestamp"));
+        exchange.getResponseHeaders().add("X-Atlas-Signature",
+                GatewayAuth.sign(GatewayAuth.fingerprint("mock sync"), "reply", stamp, body));
+        return body;
+    }
+
+    private void reply(HttpExchange exchange, List<String> refs) throws IOException {
+        byte[] body = signedReply(exchange, refs);
+        exchange.sendResponseHeaders(200, body.length);
+        exchange.getResponseBody().write(body);
+        exchange.close();
+    }
+
+    @Test
+    void publishesCommittedEventsOnlyAndWithholdsCoordinates() throws Exception {
+        PlayerMock leader = player("Alice", Permission.CREATE, Permission.CHECK_WALLS, Permission.CHECK_BUFFERS,
+                Permission.ALERT, Permission.PING, Permission.RALLY_SET, Permission.RALLY_CLEAR);
+        Faction faction = create(leader, "Ember");
+        String ref = GatewaySnapshot.reference(faction);
+        List<String> recorded = new CopyOnWriteArrayList<>();
+        List<String> locations = new CopyOnWriteArrayList<>();
+        HttpServer receiver = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        receiver.createContext("/internal/v1/sync", exchange -> {
+            byte[] request = exchange.getRequestBody().readAllBytes();
+            JsonObject body = gson.fromJson(new String(request, StandardCharsets.UTF_8), JsonObject.class);
+            body.getAsJsonArray("events").forEach(element -> {
+                JsonObject event = element.getAsJsonObject();
+                String type = event.get("type").getAsString();
+                if (type.equals("PING") || type.equals("RALLY_SET")) locations.add(event.get("detail").getAsString());
+                recorded.add(type);
+            });
+            reply(exchange, List.of(ref));
+        });
+        receiver.start();
+        try {
+            ConfigurationTestFiles.set(plugin, "factions.yml", "wall-checks.require-location", false);
+            ConfigurationTestFiles.set(plugin, "factions.yml", "buffer-checks.require-location", false);
+            configure(receiver);
+            await(() -> plugin.getGateway().connected());
+            dispatch(leader, "check walls");
+            dispatch(leader, "check walls");
+            dispatch(leader, "check buffers");
+            dispatch(leader, "alert #unknown");
+            dispatch(leader, "alert Take cover");
+            dispatch(leader, "ping");
+            dispatch(leader, "rally set");
+            MemberActivity.bank(faction, new FactionBankAction(leader, 5, true, FactionBankAction.Type.MONEY));
+            PlayerMock recruit = player("Bob", Permission.JOIN, Permission.JOIN_ANY);
+            dispatch(recruit, "join Ember");
+            assertEquals(Role.RECRUIT, member(recruit).getRole());
+            member(recruit).setRole(Role.MODERATOR);
+            member(recruit).setRole(Role.RECRUIT);
+            member(recruit).resetFactionData();
+            advance(Duration.ofMinutes(31));
+            ticks(45);
+            await(() -> recorded.contains("BUFFERS_OVERDUE"));
+            for (String type : new String[] {"WALLS_CHECKED", "BUFFERS_CHECKED", "WALLS_OVERDUE", "BUFFERS_OVERDUE",
+                    "ALERT", "PING", "RALLY_SET", "BANK", "MEMBER_JOINED", "PROMOTED", "DEMOTED", "MEMBER_LEFT"}) {
+                assertEquals(1, Collections.frequency(recorded, type), type);
+            }
+            assertEquals(Arrays.asList("", ""), locations);
+        } finally {
+            receiver.stop(0);
+        }
+    }
+
+    private JsonObject start(Process gateway) throws Exception {
+        for (int i = 0; i < 200; i++) {
+            if (!gateway.isAlive()) throw new AssertionError("Gateway stopped during startup");
+            try {
+                HttpRequest request = HttpRequest.newBuilder(base.resolve("/v1/keys"))
+                        .POST(HttpRequest.BodyPublishers.noBody()).timeout(Duration.ofSeconds(2)).build();
+                HttpResponse<String> result = http.send(request, HttpResponse.BodyHandlers.ofString());
+                assertEquals(201, result.statusCode());
+                return gson.fromJson(result.body(), JsonObject.class);
+            } catch (java.net.ConnectException startup) {
+                Thread.sleep(50);
+            }
+        }
+        throw new AssertionError("Gateway startup timed out");
+    }
+
+    private HttpResponse<String> read(String token) throws Exception {
+        HttpRequest request = HttpRequest.newBuilder(base.resolve("/v1/faction"))
+                .timeout(Duration.ofSeconds(2)).header("Authorization", "Bearer " + token).build();
+        return http.send(request, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private JsonObject snapshot(String token) throws Exception {
+        return gson.fromJson(read(token).body(), JsonObject.class);
+    }
+
+    private void await(Condition condition) throws Exception {
+        for (int i = 0; i < 100; i++) {
+            ticks(5);
+            Thread.sleep(25);
+            if (condition.ready()) return;
+        }
+        throw new AssertionError("Gateway did not reach expected state");
+    }
+
+    private interface Condition {
+        boolean ready() throws Exception;
+    }
+}

@@ -88,6 +88,14 @@ public final class DefenseChecks {
         return type == CheckType.WALLS ? walls : buffers;
     }
 
+    /** Read one countdown without starting a timer, changing reminder state or copying the history. */
+    public synchronized Status preview(CheckType type, CheckSettings.Rules rules, boolean paused, long now) {
+        CheckClock clock = new CheckClock();
+        clock.copyFrom(timer(type));
+        clock.update(paused, now);
+        return new Status(clock.last, clock.remaining(rules, now), paused);
+    }
+
     public synchronized Status status(CheckType type, CheckSettings.Rules rules, boolean paused, long now) {
         CheckClock timer = timer(type);
         timer.update(paused, now);

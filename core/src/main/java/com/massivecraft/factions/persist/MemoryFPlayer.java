@@ -16,6 +16,8 @@ import com.massivecraft.factions.event.FPlayerStoppedFlying;
 import com.massivecraft.factions.event.FactionDisbandEvent;
 import com.massivecraft.factions.event.FactionDisbandEvent.PlayerDisbandReason;
 import com.massivecraft.factions.event.PowerRegenEvent;
+import com.massivecraft.factions.gateway.GatewayBridge;
+import com.massivecraft.factions.gateway.GatewayEvent;
 import com.massivecraft.factions.integration.economy.EconomyHook;
 import com.massivecraft.factions.integration.essentials.EssentialsHook;
 import com.massivecraft.factions.integration.regions.RegionHook;
@@ -256,6 +258,7 @@ public abstract class MemoryFPlayer implements FPlayer {
     public void setFaction(Faction faction, boolean alt) {
         if (loggedIn) MemberActivity.stop(this);
         Faction oldFaction = this.getFaction();
+        if (role == Role.LEADER && (oldFaction != faction || alt)) GatewayBridge.leaderDeparted(oldFaction, id);
         if (oldFaction != null) {
             if (this.isAlt()) {
                 oldFaction.removeAltPlayer(this);
@@ -266,6 +269,10 @@ public abstract class MemoryFPlayer implements FPlayer {
         this.isAlt = alt;
         this.factionId = faction.getId();
         registerInRoster(faction);
+        if (oldFaction != faction) {
+            GatewayBridge.publish(oldFaction, GatewayEvent.MEMBER_LEFT, name, "");
+            GatewayBridge.publish(faction, GatewayEvent.MEMBER_JOINED, name, "");
+        }
         if (loggedIn) MemberActivity.start(this, AtlasConfig.getInstance().getActivity());
     }
 
@@ -295,6 +302,19 @@ public abstract class MemoryFPlayer implements FPlayer {
     }
 
     public void setRole(Role role) {
+        changeRole(role, true);
+    }
+
+    /** Joining assigns a starting rank, while still firing the cancellable role change event. */
+    public static void assignInitialRole(FPlayer player, Role role) {
+        if (player instanceof MemoryFPlayer) {
+            ((MemoryFPlayer) player).changeRole(role, false);
+        } else {
+            player.setRole(role);
+        }
+    }
+
+    private void changeRole(Role role, boolean announce) {
         if (this.role == role) {
             return;
         }
@@ -303,7 +323,13 @@ public abstract class MemoryFPlayer implements FPlayer {
         Bukkit.getPluginManager().callEvent(event);
 
         if (!event.isCancelled()) {
+            Role previous = this.role;
             this.role = event.getTo();
+            if (previous == Role.LEADER && this.role != previous) GatewayBridge.leaderDeparted(getFaction(), id);
+            if (announce && previous != null && this.role != null && this.role != previous) {
+                GatewayEvent change = this.role.value > previous.value ? GatewayEvent.PROMOTED : GatewayEvent.DEMOTED;
+                GatewayBridge.publish(getFaction(), change, name, this.role.name());
+            }
         }
     }
 
@@ -413,10 +439,12 @@ public abstract class MemoryFPlayer implements FPlayer {
         // clean up any territory ownership in old faction, if there is one
         if (factionId != null && Factions.getInstance().isValidFactionId(this.getFactionId())) {
             Faction currentFaction = this.getFaction();
+            if (role == Role.LEADER) GatewayBridge.leaderDeparted(currentFaction, id);
             if (isAlt()) currentFaction.removeAltPlayer(this);
             currentFaction.removeFPlayer(this);
             if (currentFaction.isNormal()) {
                 currentFaction.clearClaimOwnership(this);
+                GatewayBridge.publish(currentFaction, GatewayEvent.MEMBER_LEFT, name, "");
             }
         }
 

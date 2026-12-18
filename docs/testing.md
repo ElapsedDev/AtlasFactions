@@ -341,3 +341,17 @@ Spigot 1.16.5 has passed the automated Legacy startup, health, save, JSON-envelo
 shutdown smoke sequence. That closes the basic smoke row only; representative gameplay and the
 remaining Legacy and Modern anchors still require recorded successful runs. The harness can test
 either distribution through `atlas.pluginJar`.
+
+## AtlasGateway
+
+Run `./gradlew :gateway:test` for request authentication, replay checks, scope enforcement,
+SQLite restart and delivery tests. Run `./gradlew :core:mockTest --tests '*GatewayBridgeTest'`
+for plugin command, privacy, event and connection coverage. These tests start a packaged gateway
+process and temporary loopback listeners. They cover long-outage key revocation, rate limits before
+storage access, file-only configuration, signing, subscription timing, joins, link discovery, request
+deadlines and oversized snapshots. They also exercise leadership handbacks, delayed snapshots,
+partial sync recovery, pending approvals, bounded request history and malformed deliveries.
+The test JVM strips gateway deployment overrides. No external
+service or Discord credentials are required.
+The full gate runs both groups. A production TLS proxy, Pterodactyl deployment, Discord channel and
+real Minecraft server still need operator acceptance testing.

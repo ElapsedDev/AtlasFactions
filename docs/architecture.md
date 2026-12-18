@@ -32,6 +32,7 @@ AtlasFactions will:
 ```text
 AtlasFactions
 ├── commons
+├── gateway
 ├── core
 ├── platform
 │   ├── folia
@@ -65,7 +66,11 @@ AtlasFactions
     └── modern
 ```
 
-MySQL and Redis are optional future infrastructure and are not current projects.
+[AtlasGateway](gateway.md) runs in its own JVM and depends only on Commons among the project modules.
+The plugin sends detached snapshots to one paired gateway. Only the plugin owns the gameplay JSON.
+Gateway SQLite stores credentials, subscriptions, replay protection and outbound delivery jobs.
+
+MySQL and Redis remain optional future infrastructure.
 
 ### Current foundation
 
@@ -73,6 +78,7 @@ The current build contains these buildable projects:
 
 ```text
 :commons
+:gateway
 :core
 :platform
 :platform:folia

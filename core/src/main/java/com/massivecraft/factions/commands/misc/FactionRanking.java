@@ -2,10 +2,13 @@ package com.massivecraft.factions.commands.misc;
 
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.databases.ValueData;
+import com.massivecraft.factions.gateway.GatewayBridge;
+import com.massivecraft.factions.gateway.GatewayEvent;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.structure.FactionValue;
@@ -44,9 +47,32 @@ final class FactionRanking implements Runnable {
             positions.put(position, Factions.getInstance().getFactionById(id).getTag());
         }
         ValueData.replacePositions(positions);
+        publishRanking(ranked, verified);
         if (settings.isBroadcastChanges()) announceChanges(settings, ranked, verified);
         previousOrder = order;
         previousVerified = verified;
+    }
+
+    private void publishRanking(List<Entry> ranked, Map<String, Integer> verified) {
+        FactionsPlugin plugin = FactionsPlugin.getInstance();
+        if (plugin == null || !plugin.getGateway().enabled()) return;
+        int limit = Math.min(100, AtlasConfig.getInstance().getPlugin().getGatewayTop());
+        List<Map<String, Object>> entries = new ArrayList<>();
+        for (Entry entry : ranked) {
+            Faction faction = Factions.getInstance().getFactionById(entry.getId());
+            Integer previous = previousVerified.get(entry.getId());
+            Integer current = verified.get(entry.getId());
+            if (previous != null && current != null && !previous.equals(current)) {
+                GatewayBridge.publish(faction, GatewayEvent.TOP_CHANGED, "", previous + " -> " + current);
+            }
+            if (entries.size() >= limit) continue;
+            Map<String, Object> row = new HashMap<>();
+            row.put("tag", faction.getTag());
+            row.put("score", entry.getScore());
+            row.put("verified", current != null);
+            entries.add(row);
+        }
+        plugin.getGateway().ranking(entries);
     }
 
     private void announceChanges(FactionTopSettings settings, List<Entry> ranked, Map<String, Integer> verified) {

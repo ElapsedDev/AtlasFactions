@@ -245,6 +245,7 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
         this.addSubCommand(this.cmdFtop);
         this.addSubCommand(this.cmdPTop);
         this.addSubCommand(this.cmdMission);
+        this.addSubCommand(new CmdApi());
         this.addSubCommand(this.cmdMenu);
         this.addSubCommand(this.cmdActivity);
         this.addSubCommand(this.cmdContributions);

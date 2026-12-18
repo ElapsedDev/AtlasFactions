@@ -16,6 +16,7 @@ alt open | alts | member | - | ALT_OPEN_CLOSE | 0..0 | locked
 alt revoke | alts | member | - | ALT_INVITE | 1..1 | locked
 alt,alts | alts | member | - | - | 0..0 | locked
 ann,announce,broadcast | announce | member | - | - | 1..* | locked
+api | api | member | LEADER | - | 0..2 | locked
 autoclaim | autoclaim | player | - | CLAIM | 0..1 | locked
 ban | ban | member | - | BAN | 1..1 | locked
 banlist,bans,banl | ban | member | - | - | 0..1 | locked

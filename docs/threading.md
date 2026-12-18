@@ -171,3 +171,23 @@ Every new asynchronous path must document:
 - How errors and cancellation are handled.
 - Where the result is applied.
 - How stale results and shutdown are handled.
+
+## AtlasGateway
+
+When enabled, accepted gameplay actions append detached event fields to a bounded in-memory queue.
+One repeating global task captures faction state for approved identities and checks completion of
+the previous sync. Only completed futures are joined. The existing bounded IO lane loads the private
+key, serializes the batch and sends signed requests one page at a time. A managed deadline executor
+disconnects stalled requests independently of the I/O lane. Reload and disable stop the producer,
+request disconnection off the game thread and discard the pending result.
+
+An empty signed exchange establishes the gateway clock before the first capture. Events stay in the
+bounded queue during discovery and approval until the gateway confirms the linked identities.
+Each page keeps the snapshot, grants and events for one faction together and carries the original
+capture time. The global task acknowledges only signed, successful pages. After a partial failure it
+recaptures the remaining factions before retrying. A stale page triggers a clock refresh.
+No network callback performs a Bukkit lookup.
+
+The gateway uses its own bounded HTTP worker pool. Its SQLite transactions never perform network
+calls. A separate delivery worker sends one job at a time, preserving order per subscription.
+See [AtlasGateway](gateway.md) for limits and recovery.

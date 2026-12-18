@@ -10,6 +10,8 @@ import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -26,6 +28,7 @@ public final class ManagedExecutors implements AsyncExecutor.Provider, AutoClose
     private final Logger logger;
     private final Map<AsyncExecutor.Lane, ThreadPoolExecutor> executors;
     private final AtomicBoolean accepting;
+    private final ScheduledThreadPoolExecutor deadlines;
 
     public ManagedExecutors(Logger logger) {
         this(
@@ -47,6 +50,9 @@ public final class ManagedExecutors implements AsyncExecutor.Provider, AutoClose
         this.logger = Objects.requireNonNull(logger, "logger");
         this.executors = new EnumMap<>(AsyncExecutor.Lane.class);
         this.accepting = new AtomicBoolean(true);
+        // A blocked I/O lane must not prevent its own timeouts from running.
+        deadlines = new ScheduledThreadPoolExecutor(1, new NamedThreadFactory("atlas-deadline", logger));
+        deadlines.setRemoveOnCancelPolicy(true);
 
         executors.put(
                 AsyncExecutor.Lane.WORKER,
@@ -91,6 +97,10 @@ public final class ManagedExecutors implements AsyncExecutor.Provider, AutoClose
         return result;
     }
 
+    public ScheduledFuture<?> scheduleTimeout(Runnable action, int delayMillis) {
+        return deadlines.schedule(action, delayMillis, TimeUnit.MILLISECONDS);
+    }
+
     public boolean isAccepting() {
         return accepting.get();
     }
@@ -102,6 +112,7 @@ public final class ManagedExecutors implements AsyncExecutor.Provider, AutoClose
     @Override
     public void close() {
         accepting.set(false);
+        deadlines.shutdown();
 
         for (ThreadPoolExecutor executor : executors.values()) {
             executor.shutdown();

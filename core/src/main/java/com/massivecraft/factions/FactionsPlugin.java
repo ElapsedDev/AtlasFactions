@@ -13,6 +13,7 @@ import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.config.settings.FlySettings;
 import com.massivecraft.factions.concurrent.ManagedExecutors;
 import com.massivecraft.factions.databases.*;
+import com.massivecraft.factions.gateway.GatewayBridge;
 import com.massivecraft.factions.integration.blockhistory.BlockHistoryHook;
 import com.massivecraft.factions.integration.combat.CombatHook;
 import com.massivecraft.factions.integration.economy.EconomyHook;
@@ -106,6 +107,9 @@ public class FactionsPlugin extends JavaPlugin {
 
     @Getter
     private TaskScheduler taskScheduler;
+
+    @Getter
+    private final GatewayBridge gateway = new GatewayBridge(this);
 
     @Getter
     private volatile FlyParticles flyParticles;
@@ -231,6 +235,7 @@ public class FactionsPlugin extends JavaPlugin {
     public void initializeTasks() {
         lifecycle.register("runtime state", this::shutdownRuntimeState);
         lifecycle.register("scheduled tasks", taskScheduler::cancelAll);
+        lifecycle.register("gateway sync", gateway::close);
         lifecycle.register("player visual state", this::shutdownPlayerVisualState);
 
         taskScheduler.runGlobalRepeating("shield-time-check", 20L, 20L, new ShieldTimeCheck());
@@ -278,6 +283,7 @@ public class FactionsPlugin extends JavaPlugin {
     }
 
     public synchronized void reconfigureTasks() {
+        gateway.configure();
         FactionTopSettings factionTop = AtlasConfig.getInstance().getFactionTop();
         FlySettings fly = AtlasConfig.getInstance().getFly();
         FactionSettings faction = AtlasConfig.getInstance().getFaction();

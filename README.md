@@ -16,6 +16,12 @@ Start with [Faction roster](docs/features/faction-roster.md) to recruit your tea
 | Storage and progression | [Faction chest and vaults](docs/features/faction-chest-and-vaults.md) · [Faction bank](docs/features/faction-bank.md) · [Experience vault](docs/features/experience-vault.md) · [Faction points](docs/features/faction-points.md) · [Faction Shop](docs/features/faction-shop.md) · [Faction upgrades](docs/features/faction-upgrades.md) · [Faction missions](docs/features/faction-missions.md) · [Faction Top](docs/features/faction-top.md) |
 | Administration and compatibility | [Faction logs and inspection](docs/features/faction-logs-and-inspection.md) · [Faction strikes](docs/features/faction-strikes.md) · [Staff commands](docs/features/staff-commands.md) · [Faction payout contact](docs/features/faction-payout-contact.md) · [Faction Disguise](docs/features/faction-disguise.md) |
 
+## Optional API and notifications
+
+[Set up AtlasGateway](docs/gateway.md) to share Faction Top, defense status and contributions with your own
+integrations. Faction leaders can approve keys and subscribe Discord channels or operator-approved services
+to notifications. The gateway runs separately. Existing servers can leave it disabled.
+
 ## Build a plugin
 
 Start with JDK 21 and the included Gradle wrapper. The first build needs internet access to the repositories in settings.gradle. Gradle selects the Java toolchains for each module.
@@ -23,6 +29,7 @@ Start with JDK 21 and the included Gradle wrapper. The first build needs interne
 | Server target | Build command | Extra build inputs |
 | --- | --- | --- |
 | Spigot/Paper 1.17.1 and newer targets, including version-specific Folia code | `./gradlew verifyModernArtifact` | Public Maven dependencies |
+| Standalone AtlasGateway | `./gradlew :gateway:build` | Public Maven dependencies |
 | Spigot 1.8.8, 1.12.2 or 1.16.5 | `./gradlew verifyLegacyArtifact` | All three exact Spigot implementations installed with BuildTools |
 
 Use `gradlew.bat` on Windows. Run `./gradlew mockTest` for [local command, permission and gameplay tests](docs/testing.md#command-and-gameplay-tests). Run `./gradlew checkModern` to include unit, configuration and artifact checks. The existing GitHub Actions workflow runs `checkModern` on pushes and pull requests.

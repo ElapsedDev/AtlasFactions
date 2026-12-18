@@ -57,6 +57,16 @@ class MembershipTest extends GameplayTest {
     }
 
     @Test
+    void movingAnotherPlayerAssignsTheStartingRoleToTheJoiningMember() {
+        leader.addAttachment(plugin, Permission.JOIN.node, true);
+        leader.addAttachment(plugin, Permission.JOIN_ANY.node, true);
+        dispatch(leader, "join Ember Bob");
+        assertEquals(faction, member(guest).getFaction(), () -> messages(leader));
+        assertEquals(Role.RECRUIT, member(guest).getRole());
+        assertEquals(Role.LEADER, member(leader).getRole());
+    }
+
+    @Test
     void cancelledJoinPreservesTheInviteAndBothMembershipLists() {
         inviteGuest();
         server.getPluginManager().registerEvents(new Listener() {

@@ -34,3 +34,11 @@ hs_err_pid*.log
 .DS_Store
 .env
 .env.*
+gateway.properties
+gateway.key
+webhook-*.key
+tls-password.txt
+gateway.db*
+/gateway/deploy/data/
+/gateway/deploy/AtlasGateway.jar
+*.p12

@@ -1,0 +1,20 @@
+services:
+  gateway:
+    image: eclipse-temurin:21-jre
+    working_dir: /data
+    user: "${ATLAS_UID:-1000}:${ATLAS_GID:-1000}"
+    command: ["java", "-XX:MaxRAMPercentage=65", "-jar", "/app/AtlasGateway.jar"]
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    environment:
+      ATLAS_BIND: "0.0.0.0"
+      ATLAS_PORT: "8787"
+      ATLAS_PRIVATE_PROXY: "true"
+    ports:
+      - "127.0.0.1:8787:8787"
+    volumes:
+      - ./AtlasGateway.jar:/app/AtlasGateway.jar:ro
+      - ./data:/data

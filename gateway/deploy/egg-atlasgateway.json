@@ -1,0 +1,29 @@
+{
+    "meta": {
+        "version": "PTDL_v2",
+        "update_url": null
+    },
+    "name": "AtlasGateway",
+    "author": "atlasfactions@example.invalid",
+    "description": "Upload AtlasGateway.jar before starting. Restrict the allocation to your HTTPS proxy and enable private-proxy or set tls-store to a PKCS12 file and upload tls-password.txt beside the JAR for direct HTTPS.",
+    "features": [],
+    "docker_images": {
+        "Java 21": "ghcr.io/pterodactyl/yolks:java_21"
+    },
+    "file_denylist": [],
+    "startup": "java -XX:MaxRAMPercentage=65 -jar AtlasGateway.jar",
+    "config": {
+        "files": "{\"gateway.properties\":{\"parser\":\"properties\",\"find\":{\"port\":\"{{server.build.default.port}}\",\"bind\":\"0.0.0.0\"}}}",
+        "startup": "{\"done\":\"AtlasGateway listening on port\"}",
+        "logs": "{}",
+        "stop": "^C"
+    },
+    "scripts": {
+        "installation": {
+            "script": "#!/bin/sh\nset -eu\ncd /mnt/server\numask 077\nif [ ! -e gateway.properties ]; then\n    printf 'bind=0.0.0.0\\nport=%s\\nprivate-proxy=false\\n' \"$SERVER_PORT\" > gateway.properties\nfi\n",
+            "container": "alpine:3.22",
+            "entrypoint": "sh"
+        }
+    },
+    "variables": []
+}

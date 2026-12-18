@@ -35,6 +35,7 @@ def trackedLocalDependencies = fileTree(localDependencyDirectory) {
 }
 
 def modernBytecodeProjects = [
+        ':gateway',
         ':platform:folia',
         ':platform:paper-v1_17',
         ':platform:paper-v1_18',
@@ -97,6 +98,9 @@ subprojects {
 
         tasks.withType(Test).configureEach {
             useJUnitPlatform()
+            // Loopback tests and the packaged test gateway must never inherit deployment settings.
+            environment.keySet().removeAll(['ATLAS_GATEWAY_KEY', 'ATLAS_BIND', 'ATLAS_PORT',
+                                            'ATLAS_PRIVATE_PROXY', 'ATLAS_TLS_PASSWORD'])
             failFast = true
             systemProperty 'atlas.project.version', rootProject.version.toString()
 
@@ -166,6 +170,7 @@ gradle.projectsEvaluated {
 
 def allowedProjectDependencies = [
         ':commons'             : [] as Set,
+        ':gateway'             : [':commons'] as Set,
         ':core'                : [':commons'] as Set,
         ':platform'            : [':core'] as Set,
         ':platform:folia'      : [':core', ':platform'] as Set,
@@ -1323,7 +1328,7 @@ tasks.register('checkModern') {
     group = 'verification'
     dependsOn 'verifyModernArtifact', 'verifyProjectGraph', 'verifyJavaTargets', 'verifyForkBoundaries',
             'verifyIntegrationBoundaries', 'verifyLocalDependencies'
-    dependsOn ':commons:check', ':core:check', ':storage:json:check', ':platform:check', ':compatibility:modern:check'
+    dependsOn ':commons:check', ':core:check', ':gateway:check', ':storage:json:check', ':platform:check', ':compatibility:modern:check'
     dependsOn requiredProjects.findAll { it.startsWith(':platform:') || it.startsWith(':integrations:') }
             .collect { it + ':check' }
 }
@@ -1343,14 +1348,20 @@ tasks.register('buildAll') {
 }
 
 tasks.register('writeReleaseChecksums') {
-    description = 'Writes SHA-256 checksums for the verified Legacy and Modern plugin artifacts.'
+    description = 'Writes SHA-256 checksums for the verified plugins and gateway.'
     group = 'verification'
     dependsOn 'verifyLegacyArtifact', 'verifyModernArtifact'
     inputs.files legacyArtifact, modernArtifact
     outputs.files legacyChecksumArtifact, modernChecksumArtifact
+    dependsOn ':gateway:check', ':gateway:shadowJar'
+    def gateway = layout.buildDirectory.file("libs/AtlasGateway-${atlasVersion}.jar")
+    def gatewayChecksum = layout.buildDirectory.file("libs/AtlasGateway-${atlasVersion}.jar.sha256")
+    inputs.file gateway
+    outputs.file gatewayChecksum
 
     doLast {
         [
+                [gateway.get().asFile, gatewayChecksum.get().asFile],
                 [legacyArtifact.get().asFile, legacyChecksumArtifact.get().asFile],
                 [modernArtifact.get().asFile, modernChecksumArtifact.get().asFile]
         ].each { files ->
@@ -1386,7 +1397,7 @@ tasks.register('compileJava') {
 tasks.register('test') {
     description = 'Runs every pure JUnit test layer.'
     group = 'verification'
-    dependsOn ':commons:test', ':core:test', ':storage:json:test'
+    dependsOn ':commons:test', ':core:test', ':storage:json:test', ':gateway:test'
 }
 
 tasks.register('mockTest') {

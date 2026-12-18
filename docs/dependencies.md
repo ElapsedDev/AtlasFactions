@@ -4,6 +4,12 @@ The wrapper runs on JDK 21. Gradle uses Java 8 and 21 toolchains to produce Java
 
 Public versions are pinned in [the version catalog](../gradle/libs.versions.toml). Repository addresses are in [settings.gradle](../settings.gradle). Both distributions relocate XSeries, Commons IO and Commons Lang. Bukkit, Paper, Folia, NMS, optional plugins and test libraries are provided separately.
 
+## AtlasGateway
+
+Only the standalone gateway bundles SQLite JDBC and a separate Gson version for strict JSON parsing.
+The plugin continues to use the server's Gson. SQLite JDBC includes platform-native libraries and
+needs a writable temporary directory where the JVM can load native code. See [attribution](../notices/README.md).
+
 ## Legacy NMS
 
 Install the three exact Spigot implementations into Maven local using the official BuildTools and a JDK supported by the target revision. Start each build in its own directory. After all three finish, run the Legacy artifact check at the repository root. [Spigot BuildTools instructions](https://www.spigotmc.org/wiki/buildtools/)

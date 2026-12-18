@@ -9,6 +9,7 @@ import com.massivecraft.factions.commands.FCommand;
 import com.massivecraft.factions.modules.records.FactionAction;
 import com.massivecraft.factions.modules.records.FactionRotationAction;
 import com.massivecraft.factions.event.FPlayerJoinEvent;
+import com.massivecraft.factions.persist.MemoryFPlayer;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
 import com.massivecraft.factions.message.Refactor;
@@ -75,7 +76,7 @@ public class CmdAltJoin extends FCommand {
         context.fPlayer.resetFactionData();
 
         context.fPlayer.setFaction(faction, true);
-        context.fPlayer.setRole(faction.getDefaultRole());
+        MemoryFPlayer.assignInitialRole(context.fPlayer, faction.getDefaultRole());
         faction.deinvite(context.fPlayer);
         Records.getInstance().addRecord(faction, FactionAction.ROTATION, new FactionRotationAction(null, context.player, FactionRotationAction.RotationReason.INVITATION, FactionRotationAction.RotationGroup.ALT));
     }

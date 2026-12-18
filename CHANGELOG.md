@@ -2,6 +2,21 @@
 
 ## Community source release candidate
 
+- Add optional AtlasGateway with a separate Java runtime, authenticated faction snapshots,
+  configurable Faction Top access and SQLite-backed webhook delivery.
+- Add leader-approved, expiring API keys and `/f api` status and revocation. Keep membership
+  statistics and coordinates opt-in and preserve existing gameplay JSON.
+- Support Discord notifications and signed developer webhooks for defense, coordination,
+  membership, bank activity and ranking changes. Include Compose and Pterodactyl setup files.
+- Keep developer signing keys private to the operator and receiver. Support file-only pairing and
+  TLS setup on hosting panels. Protect revoked keys across retries and allow offline self-revocation.
+- Limit requests before authentication, split large updates by faction and enforce sync deadlines.
+  Buffer events during link discovery, exclude older events from new subscriptions and avoid
+  reporting initial member ranks as promotions or demotions.
+- Revoke faction keys across leadership transfers and reject stale snapshots based on capture time.
+  Resume interrupted syncs from the remaining factions and buffer events while approvals are pending.
+  Bound request retry history, validate webhook ports and isolate malformed deliveries.
+
 - Add faction alerts, presets, panic messages and optional raid warnings. Members can review
   recent alerts and choose their own notification settings.
 - Add timed rally points and location pings with cross-world guidance and opt-in compass

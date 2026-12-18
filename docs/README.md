@@ -7,6 +7,7 @@ in parallel baseline or completed-phase documents.
 ## Start here
 
 - [Feature handbook](features.md) — individual command modules, menu controls, and server settings. [Browse the sidebar](SUMMARY.md). [Printable PDF](AtlasFactions-Feature-Guide.pdf)
+- [AtlasGateway](gateway.md) — setup, API keys, developer reference and Discord notifications.
 - [Architecture](architecture.md) — module ownership and dependency direction.
 - [Build system](build-system.md) — projects, Java targets, commands, and verification gates.
 - [Configuration](configuration.md) — YAML ownership, memory-backed settings, defaults, and reloads.

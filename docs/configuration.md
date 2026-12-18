@@ -76,3 +76,9 @@ default `config.yml`. If a new top-level section is introduced, add it to the ma
 category list so legacy import and the transitional in-memory view remain complete.
 
 The damage listener applies its normal rules in every world. Servers that want a world-specific PvP exception can configure `worldsIgnorePvP` in `conf.json`. The old hard-coded Arenas exception has been removed.
+
+## AtlasGateway
+
+The optional `gateway` section in `config.yml` controls outbound synchronization. Store the
+pairing key separately in `gateway.key` or supply `ATLAS_GATEWAY_KEY` to both processes.
+See [gateway setup](gateway.md) for network settings, permissions and webhook configuration.

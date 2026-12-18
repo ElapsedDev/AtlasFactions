@@ -34,6 +34,8 @@ build/libs/AtlasFactions-Legacy-<version>.jar
 build/libs/AtlasFactions-Legacy-<version>.jar.sha256
 build/libs/AtlasFactions-Modern-<version>.jar
 build/libs/AtlasFactions-Modern-<version>.jar.sha256
+build/libs/AtlasGateway-<version>.jar
+build/libs/AtlasGateway-<version>.jar.sha256
 ```
 
 The checksum files use the standard `SHA-256  filename` form and can travel beside release

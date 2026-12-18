@@ -6,3 +6,14 @@ plugin-name: "AtlasFactions"
 
 storage:
   backend: json
+
+# Optional outbound connection. Copy the gateway's private gateway.key into this directory.
+gateway:
+  enabled: false
+  url: "http://127.0.0.1:8787"
+  interval-ticks: 5
+  timeout-ms: 3000
+  event-queue: 1000
+  member-stats: false
+  coordinates: false
+  top-entries: 10

@@ -256,6 +256,10 @@ tasks.register('verifyLegacyApiSurface', JavaCompile) {
 
 tasks.register('mockTest', Test) {
     description = 'Runs modern Bukkit-facing tests with MockBukkit.'
+    dependsOn ':gateway:shadowJar'
+    def gateway = rootProject.layout.buildDirectory.file("libs/AtlasGateway-${platformVersion}.jar")
+    inputs.file gateway
+    systemProperty 'gateway.jar', gateway.get().asFile.absolutePath
     group = 'verification'
     testClassesDirs = sourceSets.mockTest.output.classesDirs
     classpath = sourceSets.mockTest.runtimeClasspath

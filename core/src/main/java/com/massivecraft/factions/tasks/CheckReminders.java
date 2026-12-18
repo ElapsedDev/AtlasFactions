@@ -8,6 +8,8 @@ import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRestrictions;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.CheckSettings;
+import com.massivecraft.factions.gateway.GatewayBridge;
+import com.massivecraft.factions.gateway.GatewayEvent;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.checks.CheckType;
@@ -18,6 +20,7 @@ import org.bukkit.entity.Player;
 
 import java.util.Collections;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 final class CheckReminders {
@@ -44,9 +47,15 @@ final class CheckReminders {
         if (notice == null) return;
 
         FactionsPlugin plugin = FactionsPlugin.getInstance();
+        AtomicBoolean announced = new AtomicBoolean();
+        Runnable overdue = () -> {
+            if (notice.getRemaining() != 0 || !announced.compareAndSet(false, true)) return;
+            GatewayBridge.publish(faction, type == CheckType.WALLS ? GatewayEvent.WALLS_OVERDUE
+                    : GatewayEvent.BUFFERS_OVERDUE, "", "");
+        };
         Set<FPlayer> recipients = faction.getFPlayersWhereOnline(true);
         if (recipients.isEmpty()) {
-            checks.acknowledge(type, notice);
+            if (checks.acknowledge(type, notice)) overdue.run();
             return;
         }
         AtomicInteger remaining = new AtomicInteger(recipients.size());
@@ -64,10 +73,11 @@ final class CheckReminders {
                         || !plugin.getBaseCommand().cmdCheck.requirements.computeRequirements(context, false)
                         || !CommandRestrictions.forPlayer(player, context.fPlayer).allows(context.alias, path)) {
                     // An entirely ineligible audience should not trigger a retry every second.
-                    if (remaining.decrementAndGet() == 0) checks.acknowledge(type, notice);
+                    if (remaining.decrementAndGet() == 0 && checks.acknowledge(type, notice)) overdue.run();
                     return;
                 }
                 if (!checks.acknowledge(type, notice)) return;
+                overdue.run();
                 TL message = notice.getRemaining() == 0 ? TL.COMMAND_CHECK_OVERDUE : TL.COMMAND_CHECK_REMINDER;
                 message.send(player, new Refactor("<type>", config.getMenu().checkLabel(type)),
                         new Refactor("<command>", type.getCommand()),
