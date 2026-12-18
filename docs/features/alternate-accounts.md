@@ -4,6 +4,7 @@ The alt system lets a faction invite and manage alternate accounts separately. T
 
 | Command | What it does |
 | --- | --- |
+| `/f alt` | Show help for available alt commands. |
 | `/f alt open`, `/f alt close` | Switch between open and invitation-based alt joining. |
 | `/f alt invite <player>`, `/f alt revoke <player>` | Issue or revoke an alt invitation. |
 | `/f alt join <faction>`, `/f alt kick <player>` | Join as an alt or remove an alt. |

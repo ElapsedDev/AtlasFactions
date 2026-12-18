@@ -1,0 +1,138 @@
+import assert from 'node:assert/strict'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import test from 'node:test'
+import {
+    checkExample, checkGatewayDefaults, commandPaths, commandTable, compare, gatewayRoutes,
+    permissionTable, placeholders, routes
+} from './inventory.mjs'
+import { checkYaml, commandExamples, inventoryPage } from './guides.mjs'
+import { checkSite } from './links.mjs'
+
+test('preserves child aliases, permission suffixes and restrictions', () => {
+    const commands = routes('money,bank | bank | member | - | - | 0..0 | locked\n' +
+        'money deposit,d | bank | member | - | BANK_DEPOSIT | 1..1 | locked')
+    const guides = new Map([['money', 'bank.md'], ['money deposit', 'bank.md']])
+    assert.equal(commandPaths(commands).get('bank d'), 'money deposit')
+    assert.match(commandTable(commands, guides), /\[`\/f money deposit`\]\(bank.md\) \| `d` \| `1\.\.1` \| member \| Faction `BANK_DEPOSIT` · tab `factions.bank`/)
+    guides.delete('money deposit')
+    assert.throws(() => commandTable(commands, guides), /Add a guide/)
+    assert.throws(() => routes('money | bank'), /Unrecognized/)
+})
+
+test('action routes distinguish tab and console nodes from player access', () => {
+    const commands = routes('disband | disband | any | LEADER | DISBAND | 0..1 | locked\n' +
+        'menu | menu | member | RECRUIT | - | 0..0 | locked')
+    const table = commandTable(commands, new Map([['disband', 'staff.md'], ['menu', 'dashboard.md']]))
+    assert.match(table, /Faction `DISBAND` · fallback leader · tab \+ console `factions.disband`/)
+    assert.match(table, /Bukkit `factions.menu` · recruit/)
+})
+
+test('only the actual route receives guide coverage, including nested aliases', () => {
+    const commands = routes('money,bank | bank | member | - | - | 0..0 | locked\n' +
+        'money deposit,d | bank | member | - | BANK_DEPOSIT | 1..1 | locked')
+    const examples = commandExamples(commands)
+    const child = examples('`/factions bank d 100`')
+    assert.deepEqual([...child], ['money deposit'])
+    assert.throws(() => commandTable(commands, new Map([...child].map(name => [name, 'bank.md']))), /for \/f money$/)
+    assert.deepEqual([...examples('`/f bank`')], ['money'])
+    assert.throws(() => examples('`/f bank d`'), /arguments/)
+})
+
+test('guide rows reject misspelled children and swapped or missing permission cells', () => {
+    const examples = commandExamples(routes('check | check | member | RECRUIT | - | 0..0 | locked\n' +
+        'check walls | check.walls | member | RECRUIT | - | 0..0 | locked\n' +
+        'check buffers | check.buffers | member | RECRUIT | - | 0..0 | locked'))
+    const row = '| Command | Bukkit permission |\n| [`/f check walls`](guide.md) | `factions.check.walls` |'
+    assert.deepEqual([...examples(row)], ['check walls'])
+    assert.throws(() => examples('`/f check wallz`'), /subcommand/)
+    assert.throws(() => examples(row.replace('.walls', '.buffers')), /Expected factions.check.walls/)
+    assert.throws(() => examples(row.replace('`factions.check.walls`', '')), /Expected factions.check.walls/)
+    assert.throws(() => examples('| `/f check walls` | Requires `factions.check.buffers`. |'), /Expected factions.check.walls/)
+    assert.deepEqual([...examples('`/f check` and `/f check walls`')], ['check', 'check walls'])
+})
+
+test('sync can replace removed commands and permissions without hiding stale prose', () => {
+    const examples = commandExamples(routes('travel | travel | player | - | - | 0..0 | locked'))
+    const before = 'See `/f travel`\n<!-- inventory -->\n`/f wild` | `factions.wild`\n<!-- end inventory -->\nEnd'
+    const page = inventoryPage(before, 'commands.md')
+    assert.deepEqual([...examples(page.authored)], ['travel'])
+    const after = page.render('`/f travel` | `factions.travel`')
+    assert.equal(after, before.replace('`/f wild` | `factions.wild`', '\n`/f travel` | `factions.travel`\n'))
+    assert.equal(inventoryPage(after, 'commands.md').render('`/f travel` | `factions.travel`'), after)
+    assert.throws(() => examples(inventoryPage(before + ' `/f wild`', 'commands.md').authored), /Unknown command/)
+    assert.throws(() => inventoryPage(before + before, 'commands.md'), /markers/)
+})
+
+test('each Gateway onboarding path keeps key creation and approval with the leader', () => {
+    for (const file of ['gateway', 'gateway-client']) {
+        const guide = readFileSync('docs/' + file + '.md', 'utf8')
+        assert.match(guide, /leader[\s\S]*?`POST \/v1\/keys`[\s\S]*?`\/f api read <fingerprint>`/i)
+        assert.match(guide, /never approve someone else's fingerprint/i)
+        assert.doesNotMatch(guide, /give (?:the |your )?(?:faction )?leader the fingerprint/i)
+    }
+})
+
+test('YAML excerpts are validated against their declared file and nested section', () => {
+    const defaults = { 'menus.yml': { shop: {} }, 'factions.yml': { progression: { quests: [{ target: 1 }] } } }
+    checkYaml('# factions.yml > progression.quests\n- target: 12', defaults)
+    assert.throws(() => checkYaml('# menus.yml\nprogression: {}', defaults), /Unknown configuration key/)
+    assert.throws(() => checkYaml('# config.yml\nshop: {}', defaults), /source file/)
+    assert.throws(() => checkYaml('shop: {}', defaults), /source file/)
+    assert.throws(() => checkYaml('# factions.yml > progression.quest\n- target: 1', defaults), /Unknown path/)
+})
+
+test('explicit false, inherited and enum-only permissions stay distinct', () => {
+    const permissions = {
+        'factions.api': { default: false },
+        'factions.kit': { children: { 'factions.menu': true } }
+    }
+    const output = permissionTable([], permissions, 'MENU("menu"),\nAPI_HOOKS("api.hooks");')
+    assert.match(output, /`factions.api` \| false/)
+    assert.match(output, /`factions.menu` \| — \| `factions.kit` \| child, enum/)
+    assert.match(output, /`factions.api.hooks` \| — \| — \| enum/)
+})
+
+test('checks method and path, including the variable hook identifier', () => {
+    const operations = gatewayRoutes('method.equals("DELETE") && path.matches("/v1/hooks/[a-f0-9-]{36}")')
+    compare('routes', operations, ['DELETE /v1/hooks/<id>'])
+    assert.throws(() => compare('routes', operations, ['POST /v1/hooks/<id>']), /Missing.*DELETE.*unexpected.*POST/)
+    assert.throws(() => compare('events', [], []), /mismatch/)
+})
+
+test('keeps relational placeholders distinct from single-player and leaderboard values', () => {
+    const tokens = placeholders('getIdentifier() { return "test"; } case "relation": public String onRequest(' +
+        'placeholder.startsWith("faction_value_") placeholder.startsWith("faction_position_") case "level":' +
+        'private String resolveFactionValue( case "block": "faction_value_verified".equals(placeholder)')
+    compare('tokens', tokens, ['%rel_test_relation%', '%test_level%', '%test_faction_value_block%',
+        '%test_faction_position_1%', '%test_faction_value_verified%'])
+})
+
+test('verifies paired Gateway defaults and empty properties', () => {
+    const properties = '    enabled=true\n    allow=false\n    path='
+    const table = '| Property | Default | Purpose |\n| `enabled`, `allow` | true, false | Policy |\n| `path` | empty | File |'
+    checkGatewayDefaults(properties, table)
+    assert.throws(() => checkGatewayDefaults(properties, table.replace('true, false', 'false, true')), /defaults mismatch/)
+})
+
+test('examples reject unknown settings, invalid nested list fields and quoted booleans', () => {
+    const schema = { enabled: false, quests: [{ target: 5 }] }
+    checkExample({ quests: [{ target: 3 }] }, schema, 'progression')
+    assert.throws(() => checkExample({ enable: true }, schema, 'progression'), /Unknown.*enable/)
+    assert.throws(() => checkExample({ enabled: 'true' }, schema, 'progression'), /Wrong type/)
+    assert.throws(() => checkExample({ quests: [{ total: 1 }] }, schema, 'progression'), /Unknown.*total/)
+})
+
+test('checks relative, project-prefixed and fragment links on rendered HTML', t => {
+    const root = mkdtempSync(join(tmpdir(), 'atlas-pages-'))
+    t.after(() => rmSync(root, { recursive: true }))
+    const home = join(root, 'index.html')
+    writeFileSync(join(root, 'guide.html'), '<h2 id="setup">Setup</h2>')
+    writeFileSync(home, '<a href="/AtlasFactions/guide.html#setup">Guide</a>')
+    checkSite(root)
+    for (const link of ['<a href="guide.html#gone">', '<img src="unknown.svg">', '<a href="/guide.html">']) {
+        writeFileSync(home, link)
+        assert.throws(() => checkSite(root), /missing/)
+    }
+})

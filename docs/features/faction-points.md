@@ -4,6 +4,7 @@ Points belong to the faction. The shop spends these points, and server owners ca
 
 | Command | What it does |
 | --- | --- |
+| `/f points` | Show help for available points commands. |
 | `/f points balance [faction]` | Show a faction's point balance. |
 | `/f points give <faction> <amount>`, `/f points remove <faction> <amount>` | Award or deduct points with management access. |
 | `/f points clear <faction>` | Reset the point balance to zero. Faction strikes stay intact. |

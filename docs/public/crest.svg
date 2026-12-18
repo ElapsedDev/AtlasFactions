@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="36" viewBox="0 0 32 36" shape-rendering="crispEdges">
+  <title>AtlasFactions</title>
+  <path fill="#f97316" d="M0 0h8v4h4V0h8v4h4V0h8v23h-4v4h-4v4h-5v4h-6v-4H8v-4H4v-4H0z"/>
+  <path fill="#ffab52" d="M0 0h8v2H2v18H0zm12 0h8v2h-8zm12 0h8v2h-8z"/>
+  <path fill="#15110f" fill-rule="evenodd" d="M5 23v-5h3v-5h3V8h10v5h3v5h3v5h-6v-3H11v3zm9-7h4v-4h-4z"/>
+  <path fill="#fff5e5" d="M14 24h4v4h-4z"/>
+</svg>

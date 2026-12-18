@@ -13,6 +13,8 @@ existing keys and database. The gateway adds a small retry table automatically. 
 need the update to measure snapshot age from capture. Update AtlasGateway before enabling
 progression events. Older versions reject sync batches that contain `LEVEL_UP` or `QUEST_COMPLETED`.
 
+[Panel setup](#pterodactyl) · [API client](gateway-client.md) · [HTTP reference](#http-api) · [Webhooks](#discord-and-developer-notifications)
+
 ## First connection
 
 1. Build with `./gradlew :gateway:build` or use the gateway from a release. Copy
@@ -30,6 +32,7 @@ progression events. Older versions reject sync batches that contain `LEVEL_UP` o
    `/f api` for the sync status.
 
 ~~~yaml
+# config.yml
 gateway:
   enabled: true
   url: "http://127.0.0.1:8787"
@@ -49,12 +52,16 @@ Webhook subscriptions are independent of personal in-game mutes.
 
 ## Hosting
 
-**Same host.** Keep the loopback listener. Put a TLS reverse proxy or a Cloudflare Tunnel on the
+### Same host
+
+Keep the loopback listener. Put a TLS reverse proxy or a Cloudflare Tunnel on the
 gateway side. Route public HTTPS requests for `/v1/` to the gateway. Restrict `/internal/v1/sync`
 to the Minecraft server. Keep the two clocks within 30 seconds. For separate hosts, allow the
 plugin to reach that route over HTTPS. The plugin refuses redirects and remote plaintext HTTP.
 
-**Pterodactyl.** Ask the panel administrator to import the [egg](../gateway/deploy/egg-atlasgateway.json)
+### Pterodactyl
+
+Ask the panel administrator to import the [egg](https://github.com/ElapsedDev/AtlasFactions/blob/main/gateway/deploy/egg-atlasgateway.json)
 into a nest. Create a separate Java server with a port, CPU and memory limits, upload
 `AtlasGateway.jar`, and configure TLS before startup. The egg sets the bind address and allocation port.
 Each container has its own loopback interface. Use the HTTPS hostname from Minecraft.
@@ -70,7 +77,9 @@ Each container has its own loopback interface. Use the HTTPS hostname from Minec
 4. For Discord, continue to [Approve a key](#approve-a-key). For a custom developer receiver,
    configure its alias and share the generated receiver key only with that service's operator.
 
-**Docker Compose.** Place the JAR alongside [compose.yaml](../gateway/deploy/compose.yaml).
+### Docker Compose
+
+Place the JAR alongside [compose.yaml](https://github.com/ElapsedDev/AtlasFactions/blob/main/gateway/deploy/compose.yaml).
 Create a private writable data directory and run the following on a Linux host as the service user.
 
 ~~~sh
@@ -82,12 +91,16 @@ docker compose up -d
 The Compose example publishes port 8787 only on host loopback. Pair with `data/gateway.key`.
 Keep other containers off its network. Proxy public HTTPS to the host loopback port.
 
-**Direct HTTPS.** Set `tls-store` to a PKCS12 file containing the private key and certificate chain,
+### Direct HTTPS
+
+Set `tls-store` to a PKCS12 file containing the private key and certificate chain,
 save the password in a private one-line `tls-password.txt` beside the JAR, and choose the desired
 `bind` and `port`. Without TLS, the gateway refuses a non-loopback bind unless the owner explicitly
 enables `private-proxy`.
 
-**Optional overrides.** Hosts that support environment variables can override the corresponding
+### Optional overrides
+
+Hosts that support environment variables can override the corresponding
 files or properties with `ATLAS_GATEWAY_KEY`, `ATLAS_TLS_PASSWORD`, `ATLAS_BIND`, `ATLAS_PORT` and
 `ATLAS_PRIVATE_PROXY`. A custom pairing key must match in both processes. Use 32 random bytes
 encoded as unpadded base64url.
@@ -101,10 +114,14 @@ and [proxied ports](https://developers.cloudflare.com/fundamentals/reference/net
 
 ## Approve a key
 
-1. In a private API client, send `POST /v1/keys` with an empty body. Save the returned `token`
+The non-alt faction leader needs `factions.api` for reads and also `factions.api.hooks` for webhook management.
+**Never approve someone else's fingerprint.** Approval gives the token holder access to your faction.
+Keep the token and fingerprint private.
+
+1. As leader, use your own trusted private client to send `POST /v1/keys` with an empty body. Save the returned `token`
    securely. It has no access yet. The response also contains a case-sensitive `fingerprint`.
 2. In game, run `/f api read <fingerprint>` for faction reads or `/f api hooks <fingerprint>`
-   for reads and webhook management. Approve only fingerprints you generated yourself.
+   for reads and webhook management. Use the fingerprint from your own response.
    Never paste the token or webhook URL into a game command.
 3. Send `Authorization: Bearer <token>` on subsequent calls. Check `GET /v1/faction` after sync.
    Wait for a successful response before relying on the key. Each fingerprint binds once. Use a new key to change scope.
@@ -226,6 +243,10 @@ Restart the gateway after editing `gateway.properties`. Unknown settings stop st
 
 | Property | Default | Purpose |
 | --- | --- | --- |
+| `bind` | `127.0.0.1` | Listen on loopback unless the deployment requires another interface |
+| `port` | 8787 | Listener port |
+| `tls-store` | empty | PKCS12 file for direct HTTPS |
+| `private-proxy` | false | Allow plain HTTP behind a restricted TLS proxy |
 | `workers` | 8 | HTTP worker threads, 2–64 |
 | `requests-per-minute` | 120 | Per key, anonymous peer and failed authentication peer, 1–60,000 |
 | `peer-requests-per-minute` | 1200 | Total public requests per connecting address before authentication, 1–60,000 |

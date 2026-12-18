@@ -12,7 +12,7 @@ Run every server-free verification layer and the structural compatibility gates 
 bash ./gradlew check --console=plain
 ```
 
-Run the stricter release-candidate gate and write both artifact checksum files with:
+Run the stricter release-candidate gate to write checksums for Legacy, Modern and AtlasGateway.
 
 ```text
 bash ./gradlew clean releaseCheck --console=plain
@@ -27,6 +27,12 @@ stop after the first failure, and reject an otherwise successful run that contai
 
 Tests use temporary directories and synthetic data. They must not read or overwrite a developer's
 server data directory.
+
+## Wiki verification
+
+Run [the wiki checks](contributing.md#preview-the-wiki) independently with `npm run docs:check`.
+The existing verification workflow runs the wiki and Modern jobs separately. Both work locally
+without a GitHub account. Gradle requires no Node installation.
 
 ## Command and gameplay tests
 
@@ -65,10 +71,10 @@ failures. The standard `checkModern`, `check` and `testAll` tasks already includ
 ### Adding a command or changing a permission
 
 1. Review the command's aliases, arguments, allowed senders, permission node, faction action
-   and lock behavior against [the command list](../core/src/mockTest/resources/commands.txt).
+   and lock behavior against [the command list](https://github.com/ElapsedDev/AtlasFactions/blob/main/core/src/mockTest/resources/commands.txt).
    Edit the affected rows when the change is intentional. The tests read the live command
    tree and fail on unexpected changes to the list.
-2. Add a scenario under [mockTest](../core/src/mockTest/java/com/massivecraft/factions).
+2. Add a scenario under [mockTest](https://github.com/ElapsedDev/AtlasFactions/tree/main/core/src/mockTest/java/com/massivecraft/factions).
    Dispatch the command as a player with the required access. Assert the resulting state,
    message or inventory. For a denied or cancelled action, check that state stays unchanged.
 3. For a deadline, use `advance(Duration)` to move the gameplay clock instantly. Use `ticks(n)`

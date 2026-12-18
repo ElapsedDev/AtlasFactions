@@ -8,8 +8,15 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "build/public/AtlasFactions-source.zip"
 MODULES = ("commons", "core", "gateway", "platform", "compatibility", "nms", "storage", "integrations", "distribution")
-DOCS = ("README", "STYLE", "SUMMARY", "architecture", "build-system", "compatibility", "configuration", "core-api",
-        "dependencies", "failure-policy", "features", "gateway", "integrations", "release", "roadmap", "storage", "tags", "testing", "threading")
+DOCS = ("README", "STYLE", "SUMMARY", "architecture", "build-system", "commands", "compatibility", "configuration",
+        "contributing", "core-api", "dependencies", "developers", "failure-policy", "features", "gateway", "gateway-client",
+        "index", "install", "integrations", "menus", "permissions", "placeholders", "players", "release", "roadmap",
+        "storage", "tags", "testing", "threading", "troubleshooting")
+WIKI_FILES = ("package.json", "package-lock.json", "docs/.vitepress/config.mjs", "docs/.vitepress/theme/Handbook.vue",
+              "docs/.vitepress/theme/index.js", "docs/.vitepress/theme/style.css", "docs/assets/frontier.svg",
+              "docs/assets/install.svg", "docs/assets/features.svg", "docs/public/crest.svg",
+              "scripts/docs/checks.test.mjs", "scripts/docs/guides.mjs", "scripts/docs/inventory.mjs",
+              "scripts/docs/links.mjs", "scripts/docs/reference.mjs")
 FEATURE_PAGES = (
     "faction-dashboard", "faction-profiles", "faction-roster", "invitations-and-bans", "alternate-accounts",
     "ranks-and-permissions", "diplomacy", "faction-chat-and-rules", "land-claims-and-power",
@@ -31,6 +38,7 @@ STORES = ("board", "faction_actions", "factions", "manifest", "misc_data", "play
 
 def public_files():
     files = {ROOT / name for name in ROOT_FILES}
+    files.update(ROOT / name for name in WIKI_FILES)
     files.update(ROOT / "docs" / (name + ".md") for name in DOCS)
     files.update(ROOT / "docs/features" / (slug + ".md") for slug in FEATURE_PAGES)
     files.update(ROOT / "docs/features/menus" / name for name in ("shop-layout.png", "tnt-fill-layout.png"))

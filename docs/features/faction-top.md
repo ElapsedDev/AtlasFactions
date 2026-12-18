@@ -11,6 +11,7 @@ Use the rankings to see which faction has the highest measured value. Leaders ca
 The bundled rules count owned chunks inside the base region. Set block and spawner values under `factiontop-settings` in `factions.yml`. The bundled ranking shows ten entries per page. The scan submits up to 30 chunks per batch every five ticks and caps outstanding loads at the same number. The update interval below is 30 minutes.
 
 ```yaml
+# factions.yml
 factiontop-settings:
   entries: 10
   chunks-per-tick: 30

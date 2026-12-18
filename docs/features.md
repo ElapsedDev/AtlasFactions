@@ -1,6 +1,8 @@
 # Atlas Factions handbook
 
-Choose a module for its commands, menu controls, permissions, and settings. The walkthrough below uses a fresh server with the bundled rules. [Download the printable handbook](AtlasFactions-Feature-Guide.pdf)
+[New player walkthrough](players.md) · [Server setup](install.md) · [Commands](commands.md) · [Permissions](permissions.md)
+
+Choose a module for its commands, menu controls, permissions, and settings. The walkthrough below uses a fresh server with the bundled rules. [Download the printable snapshot](AtlasFactions-Feature-Guide.pdf)
 
 ## Feature directory
 

@@ -12,9 +12,10 @@ Load nearby dispensers from the faction's TNT vault. The search uses a radius in
 
 **Example.** With enough TNT in the vault, `/f tnt fill 16 10` tops up eligible dispensers within ten blocks toward 16 TNT each under the default strict setting. The menu uses its own fill routine and adds the selected amount. Strict fill applies to the typed command.
 
-**Owner settings.** Access requires the server node `factions.tntfill` and the faction's TNT_FILL action. Set `commands.tnt-fill` in `factions.yml`. The following defaults are in `menus.yml`.
+**Owner settings.** Both routes use the [faction action](ranks-and-permissions.md) `TNT_FILL` for players. The registered `factions.tntfill` node controls tab completion. Set `commands.tnt-fill` in `factions.yml`. The following defaults are in `menus.yml`.
 
 ```yaml
+# menus.yml
 tntfill-settings:
   max-radius: 60
   radius-increments: 5

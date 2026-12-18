@@ -2,6 +2,13 @@
 
 ## Community source release candidate
 
+- Add a searchable VitePress wiki with player, server and developer guides. Check command,
+  permission, placeholder and Gateway references against the source and include the wiki in
+  the public source archive.
+- Refresh the README and wiki with original pixel art, light and dark themes and quick links.
+  Clarify key approval, faction action checks and command help. Validate command examples,
+  permission tables and YAML excerpts against their source files before refreshing the indexes.
+
 - Add optional faction levels and shared daily and weekly quests to `/f menu`. Configure
   XP sources, limits, streak bonuses, point rewards and minimum levels for quests and shop offers.
 - Show personal credit in `/f levels` and `/f quests`. Preserve existing missions and save

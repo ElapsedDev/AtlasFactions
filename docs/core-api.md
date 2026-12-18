@@ -35,7 +35,7 @@ API changes follow these rules:
 Compatible additions may be made in normal feature releases. A breaking supported-API change
 requires a deliberate signature-baseline update and migration note. AtlasFactions does not provide
 a separate API artifact or private addon loader; normal Bukkit plugins may depend or soft-depend on
-AtlasFactions and use the supported Core surface after it enables.
+the Bukkit plugin name `Factions` and use the supported Core surface after it enables. See the [addon example](developers.md).
 
 ## Ownership
 

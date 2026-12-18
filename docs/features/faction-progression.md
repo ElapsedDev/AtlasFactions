@@ -34,6 +34,7 @@ Members using admin bypass earn nothing. Alts are excluded unless `include-alts`
 Every unlocked quest runs automatically alongside `/f mission`. A quest requires a unique ID, display name, period, configured source, target, minimum level and both reward amounts. Add a row like this under `progression.quests`.
 
 ```yaml
+# factions.yml > progression.quests
 - id: weekly-watch
   name: Weekly watch
   period: weekly

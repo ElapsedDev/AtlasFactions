@@ -1,6 +1,7 @@
 # Configuration
 
-AtlasFactions uses four YAML files while retaining one configuration owner.
+Open `plugins/Factions/` after the first successful start. Back up the directory and
+edit the file that owns the setting. Use spaces for indentation.
 
 | File | Ownership |
 | --- | --- |
@@ -9,14 +10,41 @@ AtlasFactions uses four YAML files while retaining one configuration owner.
 | `menus.yml` | Complete menu-backed features and configured item definitions |
 | `messages.yml` | Player-facing `TL` message overrides |
 
-Gameplay should continue to use `AtlasConfig`, `ItemLibrary`, or `TL`. The additional files do not
-introduce additional manager singletons.
+## Enable levels and quests
+
+Merge these fields into the existing sections in `factions.yml` to turn on progression and
+keep contribution rankings restricted to moderators and higher.
+
+```yaml
+# factions.yml
+progression:
+  enabled: true
+  levels-enabled: true
+  quests-enabled: true
+member-stats:
+  contributions-role: moderator
+```
+
+Run `/f reload`, check the console and reopen `/f menu`. Try `/f levels` and `/f quests`
+with a regular faction member. See [quest definitions](features/faction-progression.md),
+[dashboard customization](menus.md) and [diagnosing failed reloads](troubleshooting.md).
+Keep the season ID stable to preserve the current season's totals.
+
+## Bundled defaults
+
+Compare your files to the [startup settings](https://github.com/ElapsedDev/AtlasFactions/blob/main/core/src/main/resources/config.yml),
+[gameplay settings](https://github.com/ElapsedDev/AtlasFactions/blob/main/core/src/main/resources/factions.yml),
+[menu layouts](https://github.com/ElapsedDev/AtlasFactions/blob/main/core/src/main/resources/menus.yml)
+and [messages](https://github.com/ElapsedDev/AtlasFactions/blob/main/core/src/main/resources/messages.yml).
+For an older build, use the files from its matching source revision.
 
 ## Fresh installations
 
 The bundled `config.yml` contains only plugin-level settings. AtlasConfig copies the bundled
 `factions.yml` and `menus.yml` into the plugin data directory during first startup. The message
 catalog then fills missing `messages.yml` entries from the `TL` defaults.
+
+Plugin contributors should continue to use `AtlasConfig`, `ItemLibrary` and `TL`. The category files share one configuration owner.
 
 ## Existing installations
 

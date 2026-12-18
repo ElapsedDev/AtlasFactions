@@ -1,6 +1,22 @@
 # Table of contents
 
-* [Atlas Factions handbook](features.md)
+## Start here
+
+* [Your first faction](players.md)
+* [Feature directory](features.md)
+* [Install or upgrade](install.md)
+* [Troubleshooting](troubleshooting.md)
+
+## Reference
+
+* [Commands and aliases](commands.md)
+* [Permissions](permissions.md)
+* [PlaceholderAPI](placeholders.md)
+* [Configuration](configuration.md)
+* [Menu customization](menus.md)
+* [Integrations](integrations.md)
+* [Compatibility](compatibility.md)
+* [Storage](storage.md)
 
 ## Faction life
 
@@ -50,15 +66,24 @@
 * [Faction payout contact](features/faction-payout-contact.md)
 * [Faction Disguise](features/faction-disguise.md)
 
-## Server and developer reference
+## Developers
 
+* [Integration guide](developers.md)
 * [AtlasGateway and webhooks](gateway.md)
-* [Configuration](configuration.md)
-* [Integrations](integrations.md)
-* [Storage](storage.md)
-* [Build inputs](dependencies.md)
-* [Compatibility](compatibility.md)
-* [Release verification](release.md)
-* [Testing](testing.md)
-* [Architecture](architecture.md)
+* [API client](gateway-client.md)
 * [Core API](core-api.md)
+* [Configured tags](tags.md)
+* [Threading](threading.md)
+* [Failure policy](failure-policy.md)
+
+## Project
+
+* [Contributing](contributing.md)
+* [Architecture](architecture.md)
+* [Decisions](decisions/README.md)
+* [Build system](build-system.md)
+* [Build inputs](dependencies.md)
+* [Testing](testing.md)
+* [Release verification](release.md)
+* [Java style](STYLE.md)
+* [Roadmap](roadmap.md)

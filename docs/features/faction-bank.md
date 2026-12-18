@@ -4,6 +4,7 @@ Members can pool money in a faction balance. Cash transfers require Vault and a 
 
 | Command | What it does |
 | --- | --- |
+| `/f money`, `/f bank` | Show help for available bank commands. |
 | `/f bank balance` | Read the faction's cash balance. |
 | `/f bank deposit <amount>`, `/f bank withdraw <amount>` | Move money between your account and the faction. Both accept `all` for the available balance. |
 | `/f bank add <faction> <amount>`, `/f bank remove <faction> <amount>` | Adjust a faction's bank balance with administrative access. |

@@ -1,0 +1,21 @@
+{
+  "name": "atlasfactions-docs",
+  "private": true,
+  "type": "module",
+  "overrides": {
+    "vite": "6.4.6"
+  },
+  "scripts": {
+    "docs:dev": "vitepress dev docs --host 127.0.0.1",
+    "docs:build": "vitepress build docs",
+    "docs:preview": "vitepress preview docs --host 127.0.0.1",
+    "docs:sync": "node scripts/docs/reference.mjs --write",
+    "docs:check": "node --test scripts/docs/*.test.mjs && node scripts/docs/reference.mjs && npm run docs:build && node scripts/docs/links.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/geist": "5.3.1",
+    "parse5": "7.3.0",
+    "vitepress": "1.6.4",
+    "yaml": "2.9.1"
+  }
+}

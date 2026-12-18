@@ -16,7 +16,7 @@ The script writes build/public/AtlasFactions-source.zip from the public source, 
 
 Run `python3 scripts/test_source_package.py` after packaging to check the archive, wrapper permissions, command test data and printable guide. This separate check uses Poppler's `pdftotext` on your PATH. The Gradle build and packaging script do not require Poppler.
 
-Extract the ZIP into an empty directory and run `./gradlew checkModern` from the extracted `AtlasFactions` directory. This checks that the build and tests work with only the distributed files.
+Extract the ZIP into an empty directory and run `./gradlew checkModern` from the extracted `AtlasFactions` directory. To verify the wiki from those same files, run `npm ci --ignore-scripts` and `npm run docs:check` with [Node.js 22](contributing.md#preview-the-wiki). This checks the source references, production site and local links independently of Gradle.
 
 ## Server-free release gate
 

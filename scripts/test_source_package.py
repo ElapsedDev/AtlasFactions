@@ -9,6 +9,19 @@ SOURCE_ZIP = ROOT / "build/public/AtlasFactions-source.zip"
 
 
 class SourcePackageTest(unittest.TestCase):
+    def test_wiki_sources_ship_without_installed_dependencies_or_outputs(self):
+        with ZipFile(SOURCE_ZIP) as archive:
+            for name in ("package.json", "package-lock.json", "docs/index.md", "docs/.vitepress/config.mjs",
+                         "docs/.vitepress/theme/Handbook.vue", "docs/assets/frontier.svg", "docs/public/crest.svg",
+                         "docs/assets/install.svg", "docs/assets/features.svg",
+                         "docs/commands.md", "docs/permissions.md", "docs/placeholders.md",
+                         "scripts/docs/reference.mjs", "scripts/docs/guides.mjs", "scripts/docs/links.mjs"):
+                self.assertEqual(archive.read("AtlasFactions/" + name), (ROOT / name).read_bytes())
+            for name in archive.namelist():
+                self.assertNotIn("node_modules", Path(name).parts)
+                self.assertNotIn("/.vitepress/dist/", name)
+                self.assertNotIn("/.vitepress/cache/", name)
+
     def test_packaged_command_tests_have_their_inputs(self):
         with ZipFile(SOURCE_ZIP) as archive:
             self.assertIsNone(archive.testzip())

@@ -34,6 +34,7 @@ three-minute final phase, set the following in `menus.yml`. Keep any restriction
 server requires on each phase. Atlas skips malformed and nonpositive thresholds.
 
 ```yaml
+# menus.yml
 raidtimer-settings:
   phases:
     12:

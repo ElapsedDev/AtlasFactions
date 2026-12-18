@@ -4,6 +4,7 @@ Use these tools for diagnostics, moderation, and map administration. Individual 
 
 | Command | What it does |
 | --- | --- |
+| `/f wand` | Show help for available selection wand commands. |
 | `/f help`, `/f version`, `/f health` | Read command help, identify the build, or check storage, adapters, and integrations. |
 | `/f saveall`, `/f reload`, `/f config <setting> <value>` | Save faction data, reload supported settings, or change a supported configuration field. |
 | `/f lock [on/off]`, `/f bypass [on/off]`, `/f chatspy [on/off]` | Manage the faction command lock, administrator bypass, or chat monitoring. |

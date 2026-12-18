@@ -17,6 +17,7 @@ Radius one selects just the displayed chunk. Larger radii still respect the shar
 On Folia the spiral stops if the next chunk and the player belong to different region threads. Start a new claim from that region if there is still room in the faction's allowance.
 
 ```yaml
+# menus.yml
 raidclaims-settings:
   timer: 3600
   radius: 9

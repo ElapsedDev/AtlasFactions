@@ -23,6 +23,7 @@ Test each command as console with your installed plugins and server version. Atl
 **Example entry.** This is a custom eight-bread reward for a Modern server. Put this entry under the existing shop settings in place of the first offer. Access requires faction membership, `factions.shop`, and the `commands.faction-shop` switch.
 
 ```yaml
+# menus.yml
 shop-settings:
   items:
     1:

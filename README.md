@@ -1,53 +1,58 @@
-# Atlas Factions
+# ![AtlasFactions crest](docs/public/crest.svg) AtlasFactions
 
-Atlas Factions is a free, open-source Minecraft server plugin. Start a faction with friends, claim a base chunk by chunk, and compete with rival factions for a place on `/f top`. One server can run the core game using the built-in JSON storage.
+**Free, open-source factions for Minecraft.** Claim territory, defend your base and compete for Faction Top on Spigot or Paper. Factions are saved locally in JSON files.
 
-[Read the feature guide](docs/features.md) · [Download the printable guide](docs/AtlasFactions-Feature-Guide.pdf)
+[![Install plugin](docs/assets/install.svg)](docs/install.md) [![Explore features](docs/assets/features.svg)](docs/features.md)
 
-## Feature modules
+![An AtlasFactions stronghold overlooking a river at sunset](docs/assets/frontier.svg)
 
-Start with [Faction roster](docs/features/faction-roster.md) to recruit your team, [TNT Fill](docs/features/tnt-fill.md) to supply dispensers, or [Faction Shop](docs/features/faction-shop.md) to set up point rewards. Each module below has its own reference page. Faction Disguise is documented as retired.
+[![Verify](https://github.com/ElapsedDev/AtlasFactions/actions/workflows/verify.yml/badge.svg)](https://github.com/ElapsedDev/AtlasFactions/actions/workflows/verify.yml)
+[![Source version](https://img.shields.io/badge/source-1.6.9.5--U0.5.2--b198-ea580c)](build.gradle)
+[![License](https://img.shields.io/badge/license-GPLv3-404040)](LICENSE)
+[![Build JDK](https://img.shields.io/badge/build_JDK-21-404040)](docs/build-system.md)
+[![Server builds](https://img.shields.io/badge/distributions-Legacy_%C2%B7_Modern-404040)](docs/compatibility.md)
 
-| Area | Modules |
-| --- | --- |
-| Faction life | [Faction dashboard](docs/features/faction-dashboard.md) · [Faction profiles](docs/features/faction-profiles.md) · [Faction roster](docs/features/faction-roster.md) · [Invitations and bans](docs/features/invitations-and-bans.md) · [Alternate accounts](docs/features/alternate-accounts.md) · [Ranks and permissions](docs/features/ranks-and-permissions.md) · [Diplomacy](docs/features/diplomacy.md) · [Faction chat and rules](docs/features/faction-chat-and-rules.md) |
-| Territory and travel | [Land claims and power](docs/features/land-claims-and-power.md) · [Territory map and corners](docs/features/territory-map-and-corners.md) · [Homes and warps](docs/features/homes-and-warps.md) · [Flight and player settings](docs/features/flight-and-player-settings.md) |
-| Raiding and defense | [Base regions and shields](docs/features/base-regions-and-shields.md) · [Wall and buffer checks](docs/features/defense-checks.md) · [Alerts and rally points](docs/features/coordination.md) · [Raid claims](docs/features/raid-claims.md) · [Raid timers and grace](docs/features/raid-timers-and-grace.md) · [TNT vault](docs/features/tnt-vault.md) · [TNT Fill](docs/features/tnt-fill.md) |
-| Storage and progression | [Faction chest and vaults](docs/features/faction-chest-and-vaults.md) · [Faction bank](docs/features/faction-bank.md) · [Experience vault](docs/features/experience-vault.md) · [Faction points](docs/features/faction-points.md) · [Faction Shop](docs/features/faction-shop.md) · [Faction upgrades](docs/features/faction-upgrades.md) · [Levels and quests](docs/features/faction-progression.md) · [Faction missions](docs/features/faction-missions.md) · [Faction Top](docs/features/faction-top.md) |
-| Administration and compatibility | [Faction logs and inspection](docs/features/faction-logs-and-inspection.md) · [Faction strikes](docs/features/faction-strikes.md) · [Staff commands](docs/features/staff-commands.md) · [Faction payout contact](docs/features/faction-payout-contact.md) · [Faction Disguise](docs/features/faction-disguise.md) |
+## Guides
 
-## Optional API and notifications
+[Wiki](docs/README.md) · [Player guide](docs/players.md) · [Server setup](docs/install.md) · [Commands](docs/commands.md) · [Permissions](docs/permissions.md) · [Developer guide](docs/developers.md)
 
-[Set up AtlasGateway](docs/gateway.md) to share Faction Top, defense status and contributions with your own
-integrations. Faction leaders can approve keys and subscribe Discord channels or operator-approved services
-to notifications. The gateway runs separately. Existing servers can leave it disabled.
+- **Recruit and organize.** Manage [rosters](docs/features/faction-roster.md), invitations and ranks. Open [`/f menu`](docs/features/faction-dashboard.md) to compare activity and contributions.
+- **Defend a base.** [Claim chunks](docs/features/land-claims-and-power.md), track [wall and buffer checks](docs/features/defense-checks.md), send alerts and [rally your team](docs/features/coordination.md).
+- **Compete.** Spend points in the [shop](docs/features/faction-shop.md), enable [levels and shared quests](docs/features/faction-progression.md) and follow [Faction Top](docs/features/faction-top.md).
 
-## Build a plugin
+[Browse every feature](docs/features.md) · [Shop layout diagram](docs/features/menus/shop-layout.png) · [TNT Fill layout diagram](docs/features/menus/tnt-fill-layout.png) · [Printable handbook](docs/AtlasFactions-Feature-Guide.pdf)
 
-Start with JDK 21 and the included Gradle wrapper. The first build needs internet access to the repositories in settings.gradle. Gradle selects the Java toolchains for each module.
+## Build and install
 
-| Server target | Build command | Extra build inputs |
+Use JDK 21 and the included wrapper (`gradlew.bat` on Windows). Start with the Modern build for a recent Spigot or Paper server.
+
+```sh
+./gradlew verifyModernArtifact
+```
+
+| Target | Build | Requirements |
 | --- | --- | --- |
-| Spigot/Paper 1.17.1 and newer targets, including version-specific Folia code | `./gradlew verifyModernArtifact` | Public Maven dependencies |
-| Standalone AtlasGateway | `./gradlew :gateway:build` | Public Maven dependencies |
-| Spigot 1.8.8, 1.12.2 or 1.16.5 | `./gradlew verifyLegacyArtifact` | All three exact Spigot implementations installed with BuildTools |
+| Modern · Spigot/Paper 1.17.1+ | `./gradlew verifyModernArtifact` | Public Maven dependencies |
+| Legacy · Spigot 1.8.8, 1.12.2 or 1.16.5 | `./gradlew verifyLegacyArtifact` | [All three local Spigot builds](docs/dependencies.md) |
+| Optional AtlasGateway | `./gradlew :gateway:build` | Separate Java 17+ process |
 
-Use `gradlew.bat` on Windows. Run `./gradlew mockTest` for [local command, permission and gameplay tests](docs/testing.md#command-and-gameplay-tests). Run `./gradlew checkModern` to include unit, configuration and artifact checks. The existing GitHub Actions workflow runs `checkModern` on pushes and pull requests.
+These are build targets. Check [compatibility and Folia requirements](docs/compatibility.md) and test your exact server build before opening a map.
 
-The shaded plugin appears in `build/libs/`. The current source candidate still needs live verification on each exact server build. [Build inputs](docs/dependencies.md) · [Compatibility](docs/compatibility.md) · [Release verification](docs/release.md)
+1. Stop the server and back up `plugins/Factions/`. Copy **one** AtlasFactions plugin JAR from `build/libs/` into `plugins/`. Remove conflicting copies of `Factions`.
+2. Start the server and run `f health` in the console. Check the adapter and storage status.
+3. Run `/f help` in game. Try `/f create Ember`, `/f map` and `/f claim` on available land.
+4. Customize [gameplay](docs/configuration.md), [menus](docs/menus.md) and [integrations](docs/integrations.md).
 
-## Start a server
+## AtlasGateway
 
-1. Stop the server and back up any existing `plugins/Factions/` data.
-2. Place one AtlasFactions distribution JAR in `plugins/`. Remove any other plugin providing the `Factions` plugin name.
-3. Start the server. Check the startup log and run `f health` in the server console to see the selected adapter, storage and integrations.
-4. In game, run `/f help`. Create a faction with `/f create <tag>`, then try `/f claim` and `/f map`.
-5. Configure gameplay, menus and messages under `plugins/Factions/`. Back up that whole directory before moving servers or upgrading.
+Connect a website or bot to [the HTTP API](docs/gateway.md#http-api) or send [webhook notifications](docs/gateway.md#discord-and-developer-notifications) for events such as wall checks. Faction leaders create their own keys and approve them in game. The gateway is optional and disabled by default. [Panel setup](docs/gateway.md#pterodactyl) works through the file manager.
 
-The default build includes the Vault permissions and economy adapters, LuckPerms 5, PlaceholderAPI 2 and WorldGuard 7. Eight more adapters can be compiled with separately supplied plugin APIs. [Integrations](docs/integrations.md)
+## Contributing
 
-## Development and license
+Run `./gradlew checkModern` for the public build checks. For the wiki, use Node.js 22, run `npm ci --ignore-scripts` and start `npm run docs:dev`. Run `npm run docs:check` before submitting documentation changes.
 
-[Architecture](docs/architecture.md) · [Configuration](docs/configuration.md) · [Tests](docs/testing.md) · [Changes](CHANGELOG.md)
+[Contributing](docs/contributing.md) · [Testing](docs/testing.md) · [Architecture](docs/architecture.md) · [Release checks](docs/release.md) · [Changelog](CHANGELOG.md)
 
-Atlas Factions carries forward work from MassiveCraft Factions, FactionsUUID and SavageFactions. The community source release uses the GNU General Public License version 3. Retain the project and third-party notices when distributing copies. [License](LICENSE) · [Attributions](notices/README.md)
+## License and credits
+
+AtlasFactions carries forward work from MassiveCraft Factions, FactionsUUID and SavageFactions. The community source release uses the [GNU General Public License v3](LICENSE). Preserve the project and [third-party notices](notices/README.md) when distributing copies.

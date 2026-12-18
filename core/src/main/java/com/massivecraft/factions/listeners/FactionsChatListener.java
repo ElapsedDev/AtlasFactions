@@ -1,7 +1,11 @@
 package com.massivecraft.factions.listeners;
 
 import com.massivecraft.factions.config.AtlasConfig;
-import com.massivecraft.factions.*;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.spi.RelationChatRenderer;
 import com.massivecraft.factions.structure.FactionChatMode;
 import com.massivecraft.factions.relation.Relation;
 import com.massivecraft.factions.structure.Role;
@@ -15,11 +19,31 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.server.ServiceRegisterEvent;
+import org.bukkit.event.server.ServiceUnregisterEvent;
 
 import java.util.UnknownFormatConversionException;
 import java.util.logging.Level;
+import java.util.logging.Logger;
 
 public class FactionsChatListener implements Listener {
+
+    private static final Logger LOGGER = Logger.getLogger(FactionsChatListener.class.getName());
+    private volatile RelationChatRenderer renderer = Bukkit.getServicesManager().load(RelationChatRenderer.class);
+
+    @EventHandler
+    public void onRendererRegistered(ServiceRegisterEvent event) {
+        if (event.getProvider().getService() == RelationChatRenderer.class) {
+            renderer = Bukkit.getServicesManager().load(RelationChatRenderer.class);
+        }
+    }
+
+    @EventHandler
+    public void onRendererUnregistered(ServiceUnregisterEvent event) {
+        if (event.getProvider().getService() == RelationChatRenderer.class) {
+            renderer = Bukkit.getServicesManager().load(RelationChatRenderer.class);
+        }
+    }
 
     // this is for handling slashless command usage and faction/alliance chat, set at lowest priority so Factions gets to them first
     @EventHandler(priority = EventPriority.LOW, ignoreCancelled = true)
@@ -184,6 +208,22 @@ public class FactionsChatListener implements Listener {
 
         // Relation Colored?
         if (Conf.chatTagRelationColored) {
+            RelationChatRenderer current = renderer;
+            if (current != null) {
+                boolean deferred = false;
+                try {
+                    deferred = current.defer(event, viewer -> formatStart
+                            + me.getChatTag(FPlayers.getInstance().getByPlayer(viewer)).trim() + formatEnd);
+                } catch (RuntimeException failure) {
+                    LOGGER.log(Level.WARNING, "Chat renderer failed. Falling back to Atlas delivery.", failure);
+                }
+                if (event.isCancelled()) return;
+                if (deferred) {
+                    event.setFormat(nonColoredMsgFormat);
+                    return;
+                }
+            }
+
             for (Player listeningPlayer : event.getRecipients()) {
                 FPlayer you = FPlayers.getInstance().getByPlayer(listeningPlayer);
                 String yourFormat = formatStart + me.getChatTag(you).trim() + formatEnd;

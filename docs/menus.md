@@ -1,0 +1,38 @@
+# Customize the dashboard
+
+Start with `plugins/Factions/menus.yml`. Open `/f menu` as a member and take a screenshot of the current layout before editing. Back up the file. Merge the following fields into the existing `dashboard` section, keeping the other shortcuts.
+
+```yaml
+# menus.yml
+dashboard:
+  title: "&8Faction headquarters"
+  rows: 4
+  shortcuts:
+    overview:
+      slot: 4
+      material: NETHER_STAR
+      title: "&6&l<faction>"
+      lore:
+        - "&7Online &f<online>&7/&f<members>"
+        - "&7Points &f<points>"
+    activity:
+      slot: 10
+      material: WATCH
+      title: "&eMember activity"
+```
+
+## Place a shortcut
+
+Each row has nine slots. Count from zero at the top left. On the four-row dashboard, slot 4 is the center of the first row, slot 10 is the second cell of the second row and slot 35 is the bottom right. Keep destinations in separate slots. Use materials supported by your distribution.
+
+- Keep the shortcut ID, such as `activity`. The ID selects the action. Setting `enabled: false` on an individual shortcut hides the button.
+- Use the [dashboard tokens](features/faction-dashboard.md#server-settings) in titles and lore. Statistics footer slots are relative to the last row.
+- Edit `dashboard.checks`, `dashboard.defense` and `dashboard.alert-settings` for [checks](features/defense-checks.md) and [alerts](features/coordination.md). Use `dashboard.stats` for the activity and contribution views.
+
+## Check the result
+
+Run `/f reload`, check the console, then reopen `/f menu`. Compare the result as an ordinary member and as a moderator. A hidden button can indicate a disabled command, a minimum role or a missing permission. Try the destination directly before changing the layout again.
+
+## Other layouts
+
+The [Faction Shop](features/faction-shop.md) and [TNT Fill](features/tnt-fill.md) pages include slot diagrams and examples. Those features have their own sections in `menus.yml`.

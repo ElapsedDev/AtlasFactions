@@ -15,8 +15,8 @@ AtlasFactions produces two server JARs from one shared core:
 
 | Distribution | Intended range | Purpose | Status |
 | --- | --- | --- | --- |
-| Legacy | Minecraft 1.8.8 through 1.16.5 | Java 8 shared platform with exact direct-NMS children | Initial adapters build; certification pending |
-| Modern | Minecraft 1.17 through the current certified release | Java 17 Spigot baseline with direct versioned Paper layers | JAR builds; certification pending |
+| Legacy | Spigot 1.8.8, 1.12.2 or 1.16.5 | Java 8 shared platform with exact direct-NMS children | Initial adapters build; certification pending |
+| Modern | Spigot/Paper 1.17.1+ | Java 17 Spigot baseline with direct versioned Paper layers | JAR builds; certification pending |
 
 The split is not a split in faction features. Both distributions depend on the same core. A third
 distribution may be introduced if a future Java, mapping, or server-loader boundary cannot be
@@ -33,7 +33,7 @@ capabilities. Paper-specific direct calls are contained inside their versioned p
 | --- | --- | --- | --- |
 | 1.8.8 | Legacy | Oldest intended release and `v1_8_R3` behavior | Direct adapter builds; smoke pending |
 | 1.12.2 | Legacy | Major surviving pre-flattening server population | Direct adapter builds; smoke pending |
-| 1.16.5 | Legacy | Last intended Legacy line | Two-cycle smoke passed; gameplay certification pending |
+| 1.16.5 | Legacy | Last intended Legacy line | Earlier two-cycle smoke passed; current build pending |
 | 1.17.1 | Modern | First intended Modern line | API and bytecode verified; smoke pending |
 | 1.20.4 | Modern | Last pre-1.20.5 runtime-mapping behavior | Adapter implemented; smoke pending |
 | 1.20.5 or later transition | Modern | Mojang-mapped runtime transition | Public-API adapter; smoke pending |

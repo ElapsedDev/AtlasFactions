@@ -1,37 +1,15 @@
-# AtlasFactions Documentation
+# AtlasFactions wiki
 
-These documents describe the current architecture and the rules that future changes must preserve.
-Historical checkpoint detail belongs in the root [changelog](../CHANGELOG.md) and Git history, not
-in parallel baseline or completed-phase documents.
+Choose a starting point or browse the [full table of contents](SUMMARY.md). These guides follow the source in this checkout. The [printable handbook](AtlasFactions-Feature-Guide.pdf) is a snapshot of the gameplay guides.
 
-## Start here
+## Players
 
-- [Feature handbook](features.md) — individual command modules, menu controls, and server settings. [Browse the sidebar](SUMMARY.md). [Printable PDF](AtlasFactions-Feature-Guide.pdf)
-- [AtlasGateway](gateway.md) — setup, API keys, developer reference and Discord notifications.
-- [Architecture](architecture.md) — module ownership and dependency direction.
-- [Build system](build-system.md) — projects, Java targets, commands, and verification gates.
-- [Configuration](configuration.md) — YAML ownership, memory-backed settings, defaults, and reloads.
-- [Testing](testing.md) — server-free coverage and optional live-server validation.
-- [Release](release.md) — artifact selection, checksums, and release procedure.
-- [Roadmap](roadmap.md) — current work and optional future infrastructure.
+[Start a faction](players.md) with a friend, then explore the [dashboard](features/faction-dashboard.md), [defense](features/defense-checks.md) and [progression](features/faction-progression.md). Check [all features](features.md) or look up a [command and its aliases](commands.md).
 
-## Runtime contracts
+## Server owners
 
-- [Core API](core-api.md) — supported manager entry points and lifecycle rules.
-- [Compatibility](compatibility.md) — Minecraft-version and distribution support.
-- [Integrations](integrations.md) — optional-plugin adapters and failure behavior.
-- [Storage](storage.md) — JSON persistence and planned network storage.
-- [Threading](threading.md) — Bukkit, Folia, region, entity, and asynchronous ownership.
-- [Failure policy](failure-policy.md) — fail-fast, fail-closed, and degraded behavior.
-- [Configured tags](tags.md) — tag parsing and rendering.
+[Install or upgrade](install.md), choose [integrations](integrations.md) and customize [configuration](configuration.md) and [menus](menus.md). Look up [permissions](permissions.md) or [placeholders](placeholders.md). For a problem, start with [troubleshooting](troubleshooting.md).
 
-## Development rules
+## Developers
 
-- [Dependency management](dependencies.md) — repositories, local JARs, and shading.
-- [Java style](STYLE.md) — formatting, naming, and compatibility conventions.
-- [Architecture decisions](decisions/README.md) — durable design decisions and their reasoning.
-
-Every material change updates `CHANGELOG.md` and the relevant current document. Public contract
-changes update `core-api.md` and its signature tests; storage changes update `storage.md` and add
-migration coverage; asynchronous changes update `threading.md`. Compatibility claims require an
-exact server test and are never inferred from compilation alone.
+[Choose an integration](developers.md). Use [AtlasGateway](gateway.md) for external clients, [Core](core-api.md) for Bukkit plugins or [contribute](contributing.md) to the project. Review [the architecture](architecture.md), [testing](testing.md) and [release checks](release.md) before changing shared behavior.

@@ -11,6 +11,7 @@
 The shipped default is shown below. Installing LibsDisguises does not restore the retired Atlas adapter.
 
 ```yaml
+# factions.yml
 commands:
   disguises: false
 ```
