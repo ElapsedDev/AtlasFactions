@@ -2,7 +2,7 @@
 
 **Free, open-source factions for Minecraft.** Claim territory, defend your base and compete for Faction Top on Spigot or Paper. Factions are saved locally in JSON files.
 
-[![Install plugin](docs/assets/install.svg)](docs/install.md) [![Explore features](docs/assets/features.svg)](docs/features.md)
+[![Install plugin](docs/assets/install.svg)](docs/install.md) [![Documentation](docs/assets/documentation.svg)](https://elapseddev.github.io/AtlasFactions/) [![Explore features](docs/assets/features.svg)](docs/features.md)
 
 ![An AtlasFactions stronghold overlooking a river at sunset](docs/assets/frontier.svg)
 

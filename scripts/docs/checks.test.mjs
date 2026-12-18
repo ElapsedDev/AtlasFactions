@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import wiki from '../../docs/.vitepress/config.mjs'
 import {
     checkExample, checkGatewayDefaults, commandPaths, commandTable, compare, gatewayRoutes,
     permissionTable, placeholders, routes
@@ -124,14 +125,23 @@ test('examples reject unknown settings, invalid nested list fields and quoted bo
     assert.throws(() => checkExample({ quests: [{ total: 1 }] }, schema, 'progression'), /Unknown.*total/)
 })
 
-test('checks relative, project-prefixed and fragment links on rendered HTML', t => {
+test('the README Documentation button opens the published wiki at its configured base', () => {
+    const readme = readFileSync('README.md', 'utf8')
+    const button = readme.match(/\[!\[Documentation\]\(([^)]+)\)\]\(([^)]+)\)/)
+    assert.ok(button, 'Missing Documentation button')
+    assert.match(readFileSync(button[1], 'utf8'), /<svg\b/)
+    assert.equal(button[2], 'https://elapseddev.github.io' + wiki.base)
+})
+
+test('checks relative, project-prefixed, published and fragment links on rendered HTML', t => {
     const root = mkdtempSync(join(tmpdir(), 'atlas-pages-'))
     t.after(() => rmSync(root, { recursive: true }))
     const home = join(root, 'index.html')
     writeFileSync(join(root, 'guide.html'), '<h2 id="setup">Setup</h2>')
     writeFileSync(home, '<a href="/AtlasFactions/guide.html#setup">Guide</a>')
     checkSite(root)
-    for (const link of ['<a href="guide.html#gone">', '<img src="unknown.svg">', '<a href="/guide.html">']) {
+    for (const link of ['<a href="guide.html#gone">', '<img src="unknown.svg">', '<a href="/guide.html">',
+        '<a href="https://elapseddev.github.io/AtlasFactions/guide.html#gone">']) {
         writeFileSync(home, link)
         assert.throws(() => checkSite(root), /missing/)
     }

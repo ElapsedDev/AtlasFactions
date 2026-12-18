@@ -4,7 +4,7 @@ import { pathToFileURL } from 'node:url'
 import { parse } from 'parse5'
 
 const base = '/AtlasFactions/'
-const origin = 'https://handbook.invalid'
+const origin = 'https://elapseddev.github.io'
 const repository = /^https:\/\/github\.com\/ElapsedDev\/AtlasFactions\/(?:blob|tree|edit)\/main\/([^?#]+)/
 const read = file => readFileSync(file, 'utf8')
 

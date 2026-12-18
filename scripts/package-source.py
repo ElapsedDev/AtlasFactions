@@ -14,7 +14,7 @@ DOCS = ("README", "STYLE", "SUMMARY", "architecture", "build-system", "commands"
         "storage", "tags", "testing", "threading", "troubleshooting")
 WIKI_FILES = ("package.json", "package-lock.json", "docs/.vitepress/config.mjs", "docs/.vitepress/theme/Handbook.vue",
               "docs/.vitepress/theme/index.js", "docs/.vitepress/theme/style.css", "docs/assets/frontier.svg",
-              "docs/assets/install.svg", "docs/assets/features.svg", "docs/public/crest.svg",
+              "docs/assets/install.svg", "docs/assets/documentation.svg", "docs/assets/features.svg", "docs/public/crest.svg",
               "scripts/docs/checks.test.mjs", "scripts/docs/guides.mjs", "scripts/docs/inventory.mjs",
               "scripts/docs/links.mjs", "scripts/docs/reference.mjs")
 FEATURE_PAGES = (

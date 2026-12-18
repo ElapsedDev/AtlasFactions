@@ -13,6 +13,19 @@ npm run docs:dev
 
 Open the local URL printed by VitePress, including `/AtlasFactions/`. For a production preview run `npm run docs:check` and then `npm run docs:preview`. The static site is written to `docs/.vitepress/dist/`. The checks never publish it. The theme serves Geist locally from `@fontsource-variable/geist`. Keep `geist-license.txt` (SIL Open Font License 1.1) with the built site.
 
+## Publish the wiki
+
+In the public AtlasFactions repository, open [Settings → Pages](https://github.com/ElapsedDev/AtlasFactions/settings/pages)
+and select **GitHub Actions** under **Build and deployment → Source**. If the `github-pages`
+environment restricts deployments, allow `main`.
+
+Each push to `main` publishes [the wiki](https://elapseddev.github.io/AtlasFactions/) after the
+documentation checks pass. Only `docs/.vitepress/dist/` is uploaded. The separate deployment
+job uses GitHub's built-in credentials. Pull requests, forks and other branches only run checks.
+
+To publish the current version again, open [Verify Modern distribution and wiki](https://github.com/ElapsedDev/AtlasFactions/actions/workflows/verify.yml),
+choose **Run workflow**, select `main` and run it. The deployment job links to the published site.
+
 ## Keep guides in sync
 
 - Edit the Markdown under `docs/`. Add a new guide to [the table of contents](SUMMARY.md), which also drives the VitePress sidebar, and the public file list in `scripts/package-source.py`. Use relative Markdown links so guides work on GitHub too.

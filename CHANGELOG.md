@@ -5,6 +5,7 @@
 - Add a searchable VitePress wiki with player, server and developer guides. Check command,
   permission, placeholder and Gateway references against the source and include the wiki in
   the public source archive.
+- Publish the verified wiki to GitHub Pages from `main` and link to it from the README.
 - Refresh the README and wiki with original pixel art, light and dark themes and quick links.
   Clarify key approval, faction action checks and command help. Validate command examples,
   permission tables and YAML excerpts against their source files before refreshing the indexes.

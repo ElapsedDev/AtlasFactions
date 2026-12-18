@@ -13,7 +13,8 @@ class SourcePackageTest(unittest.TestCase):
         with ZipFile(SOURCE_ZIP) as archive:
             for name in ("package.json", "package-lock.json", "docs/index.md", "docs/.vitepress/config.mjs",
                          "docs/.vitepress/theme/Handbook.vue", "docs/assets/frontier.svg", "docs/public/crest.svg",
-                         "docs/assets/install.svg", "docs/assets/features.svg",
+                         "docs/assets/install.svg", "docs/assets/documentation.svg", "docs/assets/features.svg",
+                         ".github/workflows/verify.yml",
                          "docs/commands.md", "docs/permissions.md", "docs/placeholders.md",
                          "scripts/docs/reference.mjs", "scripts/docs/guides.mjs", "scripts/docs/links.mjs"):
                 self.assertEqual(archive.read("AtlasFactions/" + name), (ROOT / name).read_bytes())
