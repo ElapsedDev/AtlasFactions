@@ -9,4 +9,6 @@ Coordinate in faction chat, post an announcement, or give new members a set of r
 | `/f announce <message>`, `/f rules` | Post a faction announcement or read the faction's rules. |
 | `/f rules add <text>`, `/f rules remove <number>`, `/f rules clear` | Add an entry, remove the numbered entry, or clear the list. |
 
+![Chat confirms the new rule asking members to check the walls before leaving the base.](../assets/gameplay/faction-chat-and-rules.png)
+
 The initial rule text is in `faction-settings.default-rules` in `factions.yml`.

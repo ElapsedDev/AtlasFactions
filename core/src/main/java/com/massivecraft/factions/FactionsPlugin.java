@@ -276,6 +276,8 @@ public class FactionsPlugin extends JavaPlugin {
         baseCommand.cmdContributions.updateRole(settings);
         baseCommand.cmdLevels.updateRole(settings);
         baseCommand.cmdQuests.updateRole(settings);
+        baseCommand.cmdAchievements.updateRole(settings);
+        baseCommand.cmdPerks.updateRole(settings);
         baseCommand.cmdCheck.updateRole(settings);
         baseCommand.cmdCheckWalls.requirements.role = baseCommand.cmdCheck.requirements.role;
         baseCommand.cmdCheckBuffers.requirements.role = baseCommand.cmdCheck.requirements.role;
@@ -390,6 +392,7 @@ public class FactionsPlugin extends JavaPlugin {
 
         if (flyParticles != null && player != null) flyParticles.removePlayer(player);
 
+        fPlayer.setEnteringPassword(false, "");
         FlyControl.disableFly(fPlayer);
         TrackerUpdate.clearPlayer(playerId, Factions.getInstance());
         Menu.clearPlayer(playerId);

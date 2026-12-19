@@ -64,6 +64,31 @@ class JSONFPlayersStoreTest {
         assertFixturePlayer(store.load());
     }
 
+    @Test
+    void warpPromptKeepsBothLegacyJsonFieldsWithoutResumingAChatPromptAfterRestart() throws Exception {
+        File file = StorageTestSupport.copyFixture("players.json", temporaryDirectory);
+        JSONFPlayersStore store = new JSONFPlayersStore(file, gson);
+        Map<String, FPlayer> players = store.load();
+        FPlayer player = players.get(PLAYER_ID);
+        player.setEnteringPassword(true, "vault");
+        store.save(players, true);
+
+        JsonObject saved = StorageTestSupport.readVersionedData(file).getAsJsonObject(PLAYER_ID);
+        assertTrue(saved.has("enteringPassword"), "The legacy password flag must stay in players.json");
+        assertTrue(saved.get("enteringPassword").getAsBoolean());
+        assertEquals("vault", saved.get("enteringPasswordWarp").getAsString());
+        assertTrue(player.isEnteringPassword(), "Saving must not cancel a live prompt");
+        FPlayer restored = store.load().get(PLAYER_ID);
+        assertFalse(restored.isEnteringPassword(), "A prompt needs a live session and timeout");
+        assertEquals("", restored.getEnteringWarp());
+
+        player.setEnteringPassword(false, "");
+        store.save(players, true);
+        saved = StorageTestSupport.readVersionedData(file).getAsJsonObject(PLAYER_ID);
+        assertFalse(saved.get("enteringPassword").getAsBoolean());
+        assertEquals("", saved.get("enteringPasswordWarp").getAsString());
+    }
+
     private static void assertFixturePlayer(Map<String, FPlayer> players) {
         FPlayer player = players.get(PLAYER_ID);
 

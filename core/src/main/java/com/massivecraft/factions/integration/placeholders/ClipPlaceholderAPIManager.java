@@ -12,7 +12,9 @@ import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.databases.ValueData;
+import com.massivecraft.factions.modules.progression.AchievementHistory;
 import com.massivecraft.factions.modules.progression.FactionProgress;
+import com.massivecraft.factions.modules.progression.PerkSelection;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.FactionValue;
 import com.massivecraft.factions.relation.Relation;
@@ -113,6 +115,10 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
             case "faction_xp":
             case "faction_xp_remaining":
             case "player_faction_xp":
+            case "faction_achievements_total":
+            case "faction_achievements_completed":
+            case "faction_perks_active":
+            case "faction_perks_slots":
             case "faction_quests_total":
             case "faction_quests_completed":
                 return progression(faction, fPlayer, placeholder);
@@ -240,6 +246,17 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
         FactionProgress progress = ((MemoryFaction) faction).getProgress();
         switch (placeholder) {
             case "faction_level": return Integer.toString(progress.level(rules));
+            case "faction_achievements_total":
+                return Integer.toString(progress.view(rules, null, GameTime.millis()).getAchievements().size());
+            case "faction_achievements_completed":
+                return Long.toString(progress.view(rules, null, GameTime.millis()).getAchievements().stream()
+                        .filter(AchievementHistory.Entry::isComplete).count());
+            case "faction_perks_slots":
+                return Integer.toString(rules.getRewards().slotsAt(progress.level(rules)));
+            case "faction_perks_active":
+                PerkSelection.View perks = progress.view(rules, null, GameTime.millis()).getPerks();
+                return perks == null ? "0" : Long.toString(perks.getChoices().stream()
+                        .filter(PerkSelection.Choice::isActive).count());
             case "player_faction_xp": return Long.toString(progress.memberXp(rules, member.getId()));
             case "faction_quests_total": return rules.isQuestsEnabled() ? Integer.toString(rules.getQuests().size()) : "0";
             case "faction_quests_completed":

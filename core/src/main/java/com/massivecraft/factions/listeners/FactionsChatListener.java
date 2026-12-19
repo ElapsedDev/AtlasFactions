@@ -1,17 +1,20 @@
 package com.massivecraft.factions.listeners;
 
-import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.persist.MemoryFPlayer;
+import com.massivecraft.factions.relation.Relation;
 import com.massivecraft.factions.spi.RelationChatRenderer;
 import com.massivecraft.factions.structure.FactionChatMode;
-import com.massivecraft.factions.relation.Relation;
+import com.massivecraft.factions.structure.FactionWarp;
 import com.massivecraft.factions.structure.Role;
-import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.util.WarmUpUtil;
-import com.massivecraft.factions.message.TL;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
@@ -50,25 +53,31 @@ public class FactionsChatListener implements Listener {
     public void onPlayerEarlyChat(AsyncPlayerChatEvent event) {
         Player talkingPlayer = event.getPlayer();
         String msg = event.getMessage();
-        FPlayer me = FPlayers.getInstance().getByPlayer(talkingPlayer);
-        FactionChatMode chat = me.getChatMode();
-
-        // Entering a password...
-        if (me.isEnteringPassword()) {
+        MemoryFPlayer me = (MemoryFPlayer) FPlayers.getInstance().getByPlayer(talkingPlayer);
+        MemoryFPlayer.WarpPrompt prompt = me.getWarpPrompt();
+        if (prompt != null) {
             event.setCancelled(true);
-            TL.message(me, ChatColor.DARK_GRAY + event.getMessage().replaceAll("(?s).", "*"));
-            if (me.getFaction().isWarpPassword(me.getEnteringWarp(), event.getMessage())) {
-                doWarmup(me.getEnteringWarp(), me);
-            } else {
-                // Invalid Password
-                TL.COMMAND_FWARP_INVALID_PASSWORD.send(me);
-            }
-            me.setEnteringPassword(false, "");
+            if (!prompt.claim()) return;
+            String name = prompt.getName();
+            Faction faction = me.getFaction();
+            FactionWarp warp = faction.getWarp(name);
+            // A travel perk can eliminate the entire delay. Even that path must run on the player's thread.
+            FactionsPlugin.getInstance().getTaskScheduler().runForEntity("faction-warp-password", talkingPlayer, () -> {
+                if (!me.finishWarpPrompt(prompt)) return;
+                if (!talkingPlayer.isOnline() || me.getPlayer() != talkingPlayer || me.getFaction() != faction) return;
+                TL.message(me, ChatColor.DARK_GRAY + msg.replaceAll("(?s).", "*"));
+                if (!prompt.matches(warp) || faction.getWarp(name) != warp) {
+                    TL.COMMAND_FWARP_INVALID_WARP.send(me, new Refactor("<name>", name));
+                } else if (msg.isEmpty() || !msg.equals(warp.getPassword())) {
+                    TL.COMMAND_FWARP_INVALID_PASSWORD.send(me);
+                } else {
+                    WarmUpUtil.warp(me, faction, name, warp, AtlasConfig.getInstance().getFaction().getFactionWarpWarmup());
+                }
+            });
             return;
         }
 
-
-
+        FactionChatMode chat = me.getChatMode();
         //Is it a MOD chat
         if (chat == FactionChatMode.MOD) {
             Faction myFaction = me.getFaction();
@@ -245,18 +254,4 @@ public class FactionsChatListener implements Listener {
         // Message with no relation color.
         event.setFormat(nonColoredMsgFormat);
     }
-
-    private void doWarmup(final String warp, final FPlayer fme) {
-        WarmUpUtil.process(fme, WarmUpUtil.Warmup.WARP, TL.WARMUPS_NOTIFY_TELEPORT, warp, new Runnable() {
-            @Override
-            public void run() {
-                Player player = Bukkit.getPlayer(fme.getPlayer().getUniqueId());
-                if (player != null) {
-                    player.teleport(fme.getFaction().getWarp(warp).getLocation());
-                    TL.COMMAND_FWARP_WARPED.send(fme, new Refactor("<name>", warp));
-                }
-            }
-        }, AtlasConfig.getInstance().getFaction().getFactionWarpWarmup());
-    }
-
 }

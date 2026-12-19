@@ -2,7 +2,14 @@
 
 Load nearby dispensers from the faction's TNT vault. The search uses a radius in blocks around the player and only considers dispensers in chunks owned by that player's faction.
 
+![The radius control shows a five-block search radius, a maximum of sixty and the mouse controls.](../assets/gameplay/tnt-fill.png)
+
+<details>
+<summary>Default Fill, Radius and Vault slots</summary>
+
 ![Default dispenser menu showing Fill, Radius, and Vault controls in slots 2, 4, and 6.](menus/tnt-fill-layout.png)
+
+</details>
 
 | Command or control | What it does |
 | --- | --- |

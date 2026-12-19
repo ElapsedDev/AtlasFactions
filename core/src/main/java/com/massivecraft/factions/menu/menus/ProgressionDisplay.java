@@ -1,12 +1,17 @@
 package com.massivecraft.factions.menu.menus;
 
+import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.ProgressionSettings;
+import com.massivecraft.factions.config.settings.RewardSettings.Achievement;
+import com.massivecraft.factions.config.settings.RewardSettings.Perk;
 import com.massivecraft.factions.item.ItemIcons;
 import com.massivecraft.factions.item.ItemLibrary;
 import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.modules.progression.AchievementHistory;
 import com.massivecraft.factions.modules.progression.FactionProgress;
+import com.massivecraft.factions.modules.progression.PerkSelection;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.util.Times;
 import org.bukkit.inventory.ItemStack;
@@ -24,7 +29,13 @@ final class ProgressionDisplay {
     private final FactionProgress.View view;
 
     ProgressionDisplay(MemoryFaction faction, String memberId) {
-        view = faction.getProgress().view(rules, memberId, now);
+        boolean raiding = false;
+        if (rules.getRewards().isPerksEnabled() && rules.getRewards().isRaidLock()) {
+            synchronized (Factions.getInstance()) {
+                raiding = faction.isCurrentlyRaiding() || faction.isRaidTimerActive();
+            }
+        }
+        view = faction.getProgress().view(rules, memberId, now, raiding);
     }
 
     List<Integer> levels() {
@@ -63,6 +74,62 @@ final class ProgressionDisplay {
                 new Refactor("<streak>", objective.getStreak()), new Refactor("<xp>", objective.getRewardXp()),
                 new Refactor("<points>", objective.getRewardPoints()),
                 new Refactor("<remaining>", Times.getDurationBreakdown(objective.getResetsAt() - now)));
+    }
+
+    List<AchievementHistory.Entry> achievements(String filter) {
+        List<AchievementHistory.Entry> entries = new ArrayList<>(view.getAchievements());
+        if ("completed".equalsIgnoreCase(filter)) entries.removeIf(entry -> !entry.isComplete());
+        if ("progress".equalsIgnoreCase(filter)) entries.removeIf(AchievementHistory.Entry::isComplete);
+        return entries;
+    }
+
+    ItemStack achievement(AchievementHistory.Entry entry) {
+        Achievement rule = entry.getAchievement();
+        return items.create(ItemIcons.ACHIEVEMENT_ENTRY, new Refactor("<name>", rule.getName()),
+                new Refactor("<tier>", rule.getTier()), new Refactor("<source>", label(rule.getSource())),
+                new Refactor("<status>", label(entry.isComplete() ? "complete" : "active")),
+                new Refactor("<scope>", label(entry.isPermanent() ? "permanent" : "seasonal")),
+                new Refactor("<target>", entry.getTarget()), new Refactor("<progress>", entry.getProgress()),
+                new Refactor("<personal>", entry.getPersonal()), new Refactor("<xp>", entry.getRewardXp()),
+                new Refactor("<points>", entry.getRewardPoints()), new Refactor("<badge>", rule.getBadge()),
+                new Refactor("<title>", rule.getTitle()));
+    }
+
+    List<PerkSelection.Choice> perks(String filter) {
+        List<PerkSelection.Choice> choices = new ArrayList<>(view.getPerks().getChoices());
+        if ("active".equalsIgnoreCase(filter)) choices.removeIf(choice -> !choice.isActive());
+        return choices;
+    }
+
+    ItemStack perk(PerkSelection.Choice choice, boolean manage, boolean allowed) {
+        Perk rule = choice.getPerk();
+        PerkSelection.View perks = view.getPerks();
+        String status = choice.isActive() ? "active" : choice.isUnlocked() ? "unlocked" : "locked";
+        long used = perks.getChoices().stream().filter(PerkSelection.Choice::isActive).count();
+        String remaining = perks.getNextChange() <= now ? label("ready")
+                : Times.getDurationBreakdown(perks.getNextChange() - now);
+        String action = "";
+        if (manage && choice.isUnlocked() && !choice.isActive()) {
+            action = allowed ? action(choice) : label("perk-restricted");
+        }
+        String requirement = rule.getAchievement().isEmpty() ? "" : label("requires-achievement");
+        return items.create(ItemIcons.PERK_ENTRY, new Refactor("<name>", rule.getName()),
+                new Refactor("<id>", rule.getId()), new Refactor("<category>", rule.getCategory()),
+                new Refactor("<status>", label(status)), new Refactor("<level>", rule.getMinimumLevel()),
+                new Refactor("<requirement>", requirement), new Refactor("<effect>", label(rule.getEffect().key())),
+                new Refactor("<bonus>", rule.getBonus()), new Refactor("<slots>", perks.getSlots()),
+                new Refactor("<used>", used), new Refactor("<remaining>", remaining), new Refactor("<action>", action));
+    }
+
+    private String action(PerkSelection.Choice choice) {
+        switch (choice.getAvailability()) {
+            case AVAILABLE: return label("activate");
+            case FULL: return label("perk-full");
+            case CONFLICT: return label("perk-conflict");
+            case COOLDOWN: return label("perk-cooldown");
+            case RAID: return label("perk-raid");
+            default: return "";
+        }
     }
 
     private String label(String key) {

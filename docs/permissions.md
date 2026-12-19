@@ -23,6 +23,7 @@ The descriptor spells `factoions.shields.admin` differently from the command nod
 | Permission | Default | Granted by | Source |
 | --- | --- | --- | --- |
 | `factions.*` | implicit | — | descriptor |
+| `factions.achievements` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.activity` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.admin` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.admin.any` | implicit | `factions.kit.mod` | descriptor, child, enum |
@@ -163,6 +164,8 @@ The descriptor spells `factoions.shields.admin` differently from the command nod
 | `factions.particles` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.paypal` | implicit | `factions.kit.fullplayer` | descriptor, child |
 | `factions.paypal.viewall` | implicit | — | descriptor |
+| `factions.perks` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
+| `factions.perks.manage` | implicit | `factions.kit.halfplayer` | descriptor, child, enum |
 | `factions.permissions` | — | `factions.kit.halfplayer` | child, enum, route |
 | `factions.ping` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.points` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |

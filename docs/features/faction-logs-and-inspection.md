@@ -7,6 +7,8 @@ Faction logs record actions by category. Block inspection is a separate feature 
 | `/f logs`, `/f logs bank`, `/f logs claim` | Browse the audit panel or open the bank or claim category directly. Other categories include invitations, role changes, raids, and shields. |
 | `/f inspect` | Toggle block inspection. The root registers the command when the block-history provider is active. |
 
+![The audit menu shows one invitation record and lists the details it tracks.](../assets/gameplay/faction-logs-and-inspection.png)
+
 The `commands.logs` and `commands.inspect-mode` settings live in `factions.yml`. Inspection requires the extended build's CoreProtect adapter and a compatible CoreProtect installation. Use the console's `f health` report to check the selected provider.
 
 ## Raid history

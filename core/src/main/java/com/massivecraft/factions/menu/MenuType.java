@@ -38,5 +38,7 @@ public enum MenuType {
     ALERTS,
     ALERT_SETTINGS,
     LEVELS,
-    QUESTS
+    QUESTS,
+    ACHIEVEMENTS,
+    PERKS
 }

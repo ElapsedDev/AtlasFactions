@@ -6,6 +6,8 @@ A raid claim is temporary faction land. It carries an expiration time alongside 
 | --- | --- |
 | `/f raidclaim` or `/f rc` | Open the panel. The creation button attempts claims around your position. The list button opens the grid of existing raid claims. |
 
+![The raid claim menu shows a 3,600-second expiry and capacity for two more chunks.](../assets/gameplay/raid-claims.png)
+
 The `RAID_CLAIMS` upgrade limits the faction's **total active raid chunks**. At the bundled starting level the limit is two. With one active chunk, even a large radius can add at most one more. Everyone in the faction shares the allowance.
 
 The spiral begins at the displayed chunk. Each step checks the current allowance and ownership. The first denied chunk, power limit or exhausted allowance stops the spiral. Successful chunks keep their original expiry. Clicking on your own permanent land leaves it permanent.

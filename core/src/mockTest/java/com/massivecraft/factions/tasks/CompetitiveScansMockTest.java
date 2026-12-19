@@ -7,6 +7,7 @@ import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.ConfigurationTestFiles;
+import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.integration.spawners.BukkitSpawnerHook;
@@ -72,6 +73,29 @@ class CompetitiveScansMockTest {
     void tearDown() {
         ValueData.remove(faction.getId());
         MockBukkit.unmock();
+    }
+
+    @Test
+    void topMilestoneRequiresAContinuousLeadAndOnlyPaysOnce() {
+        FactionsPlugin plugin = FactionsPlugin.getInstance();
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.enabled", true);
+        AtlasConfig.getInstance().reload();
+        ProgressionSettings rules = AtlasConfig.getInstance().getFaction().getProgression();
+        FactionTopUpdate.Lead lead = new FactionTopUpdate.Lead();
+        long minute = 60000L;
+        lead.observe(faction, rules, minute);
+        lead.observe(faction, rules, 31 * minute);
+        lead.observe(null, rules, 32 * minute);
+        lead.observe(faction, rules, 33 * minute);
+        lead.observe(faction, rules, 63 * minute);
+        lead.observe(faction, rules, 123 * minute);
+        lead.observe(faction, rules, 153 * minute);
+        assertEquals(0, faction.getPoints());
+        lead.observe(faction, rules, 183 * minute);
+        assertEquals(25, faction.getPoints());
+        lead.observe(faction, rules, 213 * minute);
+        assertEquals(25, faction.getPoints());
     }
 
     @Test

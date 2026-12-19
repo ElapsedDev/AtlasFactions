@@ -9,6 +9,8 @@ Faction flight follows the server's territory and nearby-player rules. Members c
 | `/f tt`, `/f logins`, `/f spawner` | Toggle territory-change notices, login monitoring, or spawner monitoring. |
 | `/f coords`, `/f near`, `/f focus <player>` | Share coordinates, find nearby faction members, or mark a focus target for the faction. |
 
+![The personal settings menu shows login alerts disabled.](../assets/gameplay/flight-and-player-settings.png)
+
 Repeat `/f focus <player>` on the same target to clear focus. Focus ends when the target
 disconnects or the server restarts. On servers with equipment updates, your faction sees
 the target in yellow. Other factions keep their own tracker colors.

@@ -7,6 +7,8 @@ import territory from '../../assets/showcase/territory.png'
 import defense from '../../assets/showcase/defense.png'
 import quests from '../../assets/showcase/quests.png'
 import levels from '../../assets/showcase/levels.png'
+import achievements from '../../assets/gameplay/achievements.png'
+import perks from '../../assets/gameplay/perks.png'
 import top from '../../assets/showcase/top.png'
 
 const views = [
@@ -15,6 +17,8 @@ const views = [
     { title: 'Wall checks', command: 'defense', image: defense, caption: 'Rowan checked the walls 52 seconds ago.' },
     { title: 'Daily quests', command: 'quests', image: quests, caption: 'One check counts toward the optional Wall watch quest.' },
     { title: 'Faction levels', command: 'levels', image: levels, caption: 'With levels enabled, Outpost unlocks at 100 XP.' },
+    { title: 'Achievements', command: 'achievements', image: achievements, caption: 'Rowan earned Sentinels Bronze with ten wall checks.' },
+    { title: 'Faction perks', command: 'perks', image: perks, caption: 'At Outpost, Ember can spend its first slot on Watchtower for 20% more check XP.' },
     { title: 'Faction Top', command: 'top', image: top, caption: 'Hover over Ember in chat to see its $300,000 breakdown.' }
 ]
 const selected = ref(views[0])
@@ -39,7 +43,7 @@ const selected = ref(views[0])
       </a>
       <figcaption aria-live="polite">{{ selected.caption }}</figcaption>
     </figure>
-    <a :href="withBase('/showcase.html')">View all screenshots <span aria-hidden="true">→</span></a>
+    <a :href="withBase('/showcase.html')">Follow the patrol <span aria-hidden="true">→</span></a>
   </section>
 </template>
 
@@ -76,7 +80,7 @@ button[aria-pressed="true"] {
   background: var(--vp-c-brand-soft);
 }
 button:focus-visible { outline: 2px solid var(--vp-c-brand-1); outline-offset: 1px; }
-code { font-size: 13px; color: var(--vp-c-text-2); }
+code { font-size: clamp(11px, 3.5vw, 13px); color: var(--vp-c-text-2); }
 figure { grid-column: 2; grid-row: 1 / 3; margin: 0; }
 figure a { display: block; cursor: zoom-in; }
 figcaption { margin-top: 12px; color: var(--vp-c-text-2); font-size: 14px; text-align: center; }
@@ -85,7 +89,7 @@ figcaption { margin-top: 12px; color: var(--vp-c-text-2); font-size: 14px; text-
 @media (max-width: 960px) {
   .showcase { grid-template-columns: 1fr; padding: 16px; gap: 16px; margin-bottom: 28px; }
   .hall { max-height: 112px; object-fit: cover; }
-  .choices { grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .choices { grid-template-columns: repeat(4, 1fr); gap: 6px; }
   button { flex-direction: column; justify-content: center; border-color: var(--vp-c-divider); padding: 6px 0; }
   figure { grid-area: auto; }
 }

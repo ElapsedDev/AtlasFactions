@@ -2,6 +2,8 @@
 
 For checks alongside live raid timers, shields, rally points and alerts, open the [defense dashboard](coordination.md) with `/f defense`.
 
+![The defense panel shows Rowan’s last wall check and 14 minutes left on the timer.](../assets/showcase/defense.png)
+
 Open **Defense checks** in `/f menu` or run `/f check`. Each area shows its own countdown and last checker. Inspect the area before confirming. The plugin can verify where you are standing. It cannot tell whether you inspected the walls.
 
 | Command | Bukkit permission | Action |

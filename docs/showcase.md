@@ -2,9 +2,9 @@
 
 ![Pixel art of the faction hall at dusk, with a route marked on a map beside a chest of gold](assets/showcase/hall.svg)
 
-Rowan is on wall duty for Ember. Follow one patrol from the faction dashboard to the daily quest it advances, then see how Ember ranks against its neighbors.
+Rowan is on wall duty for Ember. Follow the patrol from the dashboard to the west wall, see what ten checks earn, then find out what changes when Grove attacks.
 
-These six screenshots come from Minecraft Java Edition 1.21.4 running AtlasFactions on a local Paper server. The players and factions are examples. We enabled [levels and quests](features/faction-progression.md) for this world. They start disabled, and your server can [customize the menus](menus.md).
+These are Minecraft Java Edition 1.21.4 screenshots from local Paper sessions with sample factions. The raid was staged. We enabled [progression features](features/faction-progression.md) that start disabled and shortened wall-check cooldowns for the reward examples. Balances and timers vary between sessions. Your server can [customize the menus](menus.md).
 
 ## Faction dashboard
 
@@ -19,6 +19,10 @@ Run `/f map` to check [nearby claims](features/territory-map-and-corners.md). Op
 ![A tooltip identifies Grove as the owner of a nearby chunk on Ember's territory map](assets/showcase/territory.png)
 
 ## Wall checks
+
+![Rows of dispensers, TNT and a water channel facing the sand columns and water curtain at Ember's base.](assets/gameplay/west-wall.png)
+
+Walk the outside of the base and look for gaps in the sand or water curtain. Here a cannon faces the west wall. A moderator can [alert the faction](features/coordination.md#calling-for-help) before returning to a base chunk to record the inspection.
 
 Open `/f defense` and hover over the brick to see who last checked the walls and how long remains. Inspect the walls before [confirming a check](features/defense-checks.md). Rowan's check has already started the next countdown.
 
@@ -35,6 +39,26 @@ In `/f quests`, hover over **Wall watch**. Rowan contributed the first of three 
 Use `/f levels` to plan the next [level reward](features/faction-progression.md). Ember needs 100 total XP to reach **Outpost** and earn five faction points.
 
 ![The locked Outpost tier showing its 100 XP threshold and five-point reward](assets/showcase/levels.png)
+
+## Achievements
+
+Open `/f achievements completed` and hover over **Sentinels**. Rowan contributed all ten checks for Bronze. The [seasonal award](features/faction-progression.md#achievements) pays 20 XP and two points once. The same checks also count toward Silver.
+
+![Completed Sentinels Bronze showing ten of ten checks and Rowan's personal contribution.](assets/gameplay/achievements.png)
+
+## Faction perks
+
+Ember has reached Outpost and has one slot free. In `/f perks`, its leader can select **Watchtower** to earn 20% more XP from wall and buffer checks. With the bundled [perk settings](features/faction-progression.md#perks), changing that choice starts a one-day cooldown.
+
+![The Watchtower tooltip shows the check XP bonus, one available slot and the activation prompt.](assets/gameplay/perks.png)
+
+## Under attack
+
+![Iris outside the base in diamond armor as chat identifies Grove as the attacker.](assets/gameplay/raid.png)
+
+Grove is raiding Ember. Check `/f defense` for the [raid timer](features/raid-timers-and-grace.md) and `/f alerts` for the latest call for help. With the raid lock enabled, neither faction can switch perks mid-fight.
+
+![The Siege tooltip shows a cooldown and warns that perks cannot change during a raid.](assets/gameplay/perk-raid-lock.png)
 
 ## Faction Top
 

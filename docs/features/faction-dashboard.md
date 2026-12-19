@@ -2,10 +2,14 @@
 
 Open `/f menu` to see your faction's online count, points and available shortcuts. Select an icon to open the same menu as the corresponding faction command. Entering `/f` still opens help.
 
+![Hovering over Faction perks in the dashboard shows where to review bonuses and available slots.](../assets/gameplay/faction-dashboard.png)
+
 | Command | Bukkit permission | Default access |
 | --- | --- | --- |
 | `/f menu` | `factions.menu` | Faction members |
 | [`/f levels`](faction-progression.md) | `factions.levels` | Recruit and above when enabled |
+| [`/f achievements`](faction-progression.md) | `factions.achievements` | Recruit and above when enabled |
+| [`/f perks`](faction-progression.md) | `factions.perks` | Recruit and above when enabled. Changes also require `factions.perks.manage` and the management role. |
 | [`/f quests`](faction-progression.md) | `factions.quests` | Recruit and above when enabled |
 | [`/f defense`](coordination.md) | `factions.defense` | Recruit and above |
 | `/f activity`, `/f playtime` | `factions.activity` | Recruit and above |
@@ -25,6 +29,8 @@ The bottom row lets you change the period, cycle through sort options, move betw
 | Mission progress | Units credited toward active missions. If three units remain and a player contributes ten, they receive credit for three. |
 | Raid hits | Accepted hits that start or refresh a raid in the target base, attributed to a player from the attacking faction. An explosion attributed only to land ownership gives no individual credit. |
 | Wall and buffer checks | [Successful checks](defense-checks.md) count separately. Use `/f checks top` to compare combined or individual check counts. |
+
+![Rowan’s weekly contributions include 64 TNT, 120 XP and twelve wall checks.](../assets/gameplay/contributions.png)
 
 Each faction keeps its own totals. Only current members appear. Rejoining the same faction resumes its totals for the current period. A hidden online player is omitted from a viewer's list. The plugin starts counting when tracking is enabled. Existing server statistics and old audit entries are excluded.
 

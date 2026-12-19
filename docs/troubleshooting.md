@@ -13,7 +13,13 @@ Start with `f health` in the server console. Save the first startup error and th
 
 Try the [command](commands.md) directly as that player. Check faction membership, the [Bukkit node or faction action](permissions.md) listed for the route, any rank requirement and world or territory restrictions. Check the feature switch in `factions.yml`. Test again after a successful reload. Operator bypass can hide a misconfiguration.
 
-For a missing `/f quests` or `/f levels` shortcut, check `progression.enabled` first. For missing statistics check `member-stats.enabled`, the metric list and the selected period. Changing the season ID resets the visible totals.
+For a missing progression shortcut, check `progression.enabled` and the [individual feature switches](configuration.md#enable-achievements-and-perks). For missing statistics check `member-stats.enabled`, the metric list and the selected period. Changing the season ID resets the visible totals.
+
+## A perk is unavailable
+
+Run `/f perks active` and check the selected effects and free slots. The default first slot opens at level one. A missing or disabled achievement keeps any perk that requires it locked.
+
+Viewing and managing perks have separate checks. The player needs `factions.perks.manage` and the configured management role. Turn off admin bypass and use a regular member account. Check the change timer, territory restrictions and whether either side of an active raid is locked. A [reset](features/faction-progression.md#perks) clears every slot and starts the cooldown again.
 
 ## A reload appears to do nothing
 

@@ -67,7 +67,7 @@ class GatewayStoreTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"LEVEL_UP", "QUEST_COMPLETED"})
+    @ValueSource(strings = {"LEVEL_UP", "QUEST_COMPLETED", "ACHIEVEMENT_UNLOCKED", "PERK_ACTIVATED", "PERKS_RESET"})
     void progressionEventsGoOnlyToMatchingSubscriptions(String type) throws Exception {
         try (GatewayStore store = new GatewayStore(directory.resolve("gateway.db"), config)) {
             GatewayStore.Client client = pair(store);

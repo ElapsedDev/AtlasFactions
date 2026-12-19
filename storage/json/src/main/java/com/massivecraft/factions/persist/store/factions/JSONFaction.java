@@ -101,7 +101,13 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
             getMemberStats().forEach((id, stats) -> members.put(id, stats.copy(now)));
         }
         if (checks != null) featureData.add(DEFENSE_CHECKS, gson.toJsonTree(checks));
-        if (!progress.isEmpty()) featureData.add(PROGRESSION, gson.toJsonTree(progress));
+        if (!progress.isEmpty()) {
+            JsonObject history = gson.toJsonTree(progress).getAsJsonObject();
+            // Persistence uses serializeNulls. Preserve the original shape until each optional feature is used.
+            if (history.has("achievements") && history.get("achievements").isJsonNull()) history.remove("achievements");
+            if (history.has("perks") && history.get("perks").isJsonNull()) history.remove("perks");
+            featureData.add(PROGRESSION, history);
+        }
         List<Alert> alerts = coordination.history(Alert.MAX_HISTORY);
         if (!alerts.isEmpty()) featureData.add(ALERTS, gson.toJsonTree(alerts));
         if (!members.isEmpty()) featureData.add(MEMBER_STATS, gson.toJsonTree(members));
@@ -116,6 +122,26 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
                 || !history.has("members") || !history.get("members").isJsonObject()
                 || !history.has("victims") || !history.get("victims").isJsonObject()
                 || !history.has("windows") || !history.get("windows").isJsonObject()) return false;
+        if (history.has("perks")) {
+            if (!history.get("perks").isJsonObject()) return false;
+            JsonObject perks = history.getAsJsonObject("perks");
+            if (!number(perks, "nextChange") || !perks.has("selected") || !perks.get("selected").isJsonArray()) return false;
+            for (JsonElement id : perks.getAsJsonArray("selected")) {
+                if (!id.isJsonPrimitive() || !id.getAsJsonPrimitive().isString()) return false;
+            }
+        }
+        if (history.has("achievements")) {
+            if (!history.get("achievements").isJsonObject()) return false;
+            for (Map.Entry<String, JsonElement> entry : history.getAsJsonObject("achievements").entrySet()) {
+                if (!entry.getValue().isJsonObject()) return false;
+                JsonObject saved = entry.getValue().getAsJsonObject();
+                JsonElement permanent = saved.get("permanent");
+                if (permanent == null || !permanent.isJsonPrimitive() || !permanent.getAsJsonPrimitive().isBoolean()
+                        || !number(saved, "completedAt") || !number(saved, "progress") || !number(saved, "target")
+                        || !number(saved, "rewardXp") || !number(saved, "rewardPoints")
+                        || !saved.has("contributions") || !saved.get("contributions").isJsonObject()) return false;
+            }
+        }
         for (Map.Entry<String, JsonElement> entry : history.getAsJsonObject("windows").entrySet()) {
             if (!entry.getValue().isJsonObject()) return false;
             JsonObject window = entry.getValue().getAsJsonObject();

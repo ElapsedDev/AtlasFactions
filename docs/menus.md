@@ -29,6 +29,17 @@ Each row has nine slots. Count from zero at the top left. On the four-row dashbo
 - Use the [dashboard tokens](features/faction-dashboard.md#server-settings) in titles and lore. Statistics footer slots are relative to the last row.
 - Edit `dashboard.checks`, `dashboard.defense` and `dashboard.alert-settings` for [checks](features/defense-checks.md) and [alerts](features/coordination.md). Use `dashboard.stats` for the activity and contribution views.
 
+## Customize progression
+
+The bundled `achievements` and `perks` shortcuts use slots 18 and 25. Check for conflicts on customized dashboards. Under `dashboard.stats`, edit `achievements-title`, `perks-title` and `labels` to change the wording. The two entry templates share `<name>` and `<status>`.
+
+| Template | Additional tokens |
+| --- | --- |
+| `achievement-entry` | `<tier>`, `<source>`, `<scope>`, `<target>`, `<progress>`, `<personal>`, `<xp>`, `<points>`, `<badge>`, `<title>` |
+| `perk-entry` | `<id>`, `<category>`, `<level>`, `<requirement>`, `<effect>`, `<bonus>`, `<slots>`, `<used>`, `<remaining>`, `<action>` |
+
+Keep `<action>` in the perk lore. It shows eligible managers when they can click and explains restrictions such as a full selection or a raid lock. [Perk settings](features/faction-progression.md#perks) determine eligibility.
+
 ## Check the result
 
 Run `/f reload`, check the console, then reopen `/f menu`. Compare the result as an ordinary member and as a moderator. A hidden button can indicate a disabled command, a minimum role or a missing permission. Try the destination directly before changing the layout again.

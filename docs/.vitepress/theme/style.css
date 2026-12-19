@@ -42,8 +42,11 @@
   .VPNavBar .VPNavBarMenuLink { padding-inline: 7px; }
 }
 .vp-doc h1 { font-weight: 720; }
-.vp-doc._AtlasFactions_showcase img { width: 100%; border-radius: 8px; }
-.vp-doc._AtlasFactions_showcase img[src$=".png"] { aspect-ratio: 3 / 2; }
+.vp-doc:is(._AtlasFactions_showcase, ._AtlasFactions_players, [class*="_AtlasFactions_features_"]) img {
+  width: 100%;
+  aspect-ratio: auto 3 / 2;
+  border-radius: 8px;
+}
 .vp-doc._AtlasFactions_showcase img[src$=".svg"] { aspect-ratio: 21 / 5; }
 .vp-doc th { white-space: nowrap; }
 .vp-doc td { vertical-align: top; }

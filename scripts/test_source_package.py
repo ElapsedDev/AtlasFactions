@@ -1,5 +1,6 @@
 """Check the public source ZIP produced by package-source.py."""
 from pathlib import Path
+import re
 import subprocess
 import unittest
 from zipfile import ZipFile
@@ -31,6 +32,17 @@ class SourcePackageTest(unittest.TestCase):
             self.assertEqual({path[len(prefix):] for path in archive.namelist() if path.startswith(prefix)}, names)
             for name in names:
                 self.assertEqual(archive.read(prefix + name), (ROOT / folder / name).read_bytes())
+
+    def test_gameplay_captures_match_the_published_guides(self):
+        docs = ROOT / "docs"
+        guides = [docs / "showcase.md", docs / "players.md", *(docs / "features").glob("*.md")]
+        names = {name for guide in guides for name in
+                 re.findall(r"assets/gameplay/([a-z0-9-]+\.png)", guide.read_text(encoding="utf-8"))}
+        with ZipFile(SOURCE_ZIP) as archive:
+            prefix = "AtlasFactions/docs/assets/gameplay/"
+            self.assertEqual({path[len(prefix):] for path in archive.namelist() if path.startswith(prefix)}, names)
+            for name in names:
+                self.assertEqual(archive.read(prefix + name), (docs / "assets/gameplay" / name).read_bytes())
 
     def test_packaged_command_tests_have_their_inputs(self):
         with ZipFile(SOURCE_ZIP) as archive:
@@ -69,7 +81,9 @@ class SourcePackageTest(unittest.TestCase):
                        "/f check walls", "/f check buffers", "/f checks [player]", "/f checks top",
                        "/f defense", "/f alert <message>", "/f panic", "/f alerts settings",
                        "/f rally set", "/f rally clear", "/f ping", "check-tracking", "Folia uses the action bar",
-                       "/f invite list", "factions.showinvites", "/f alt list", "ALT_LIST", "ALT_KICK"):
+                       "/f invite list", "factions.showinvites", "/f alt list", "ALT_LIST", "ALT_KICK",
+                       "/f achievements progress", "/f perks activate watchtower", "factions.perks.manage",
+                       "ACHIEVEMENT_UNLOCKED", "PERK_ACTIVATED", "PERKS_RESET"):
             self.assertTrue(phrase in text, f"Missing from the printable guide: {phrase}")
         for phrase in ("has no list output", "handler has no output"):
             self.assertFalse(phrase in text, f"Outdated list instructions: {phrase}")

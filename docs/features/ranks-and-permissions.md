@@ -8,6 +8,8 @@ Promote trusted members and assign actions such as opening the shared chest or u
 | `/f mod <player>`, `/f coleader <player>`, `/f admin <player>` | Assign moderator, manage co-leadership, or transfer faction leadership. |
 | `/f defaultrole <role>`, `/f perm` | Choose the starting rank or open the permissions panel. |
 
+![The faction permissions grid highlights the Warps action that grants access to faction destinations.](../assets/gameplay/ranks-and-permissions.png)
+
 Operators and players using administrator bypass still need faction membership where required. They skip the route's node, rank and action checks. Individual commands can have further restrictions.
 
 - **Bukkit routes** check the player's server node and any required rank.

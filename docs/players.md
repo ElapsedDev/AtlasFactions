@@ -16,12 +16,16 @@ Use `/f sethome` in your claim and test `/f home`. Share a [warp](features/homes
 
 ## During a session
 
+![Iris in diamond armor fighting outside the water-covered base beside a stack of TNT.](assets/gameplay/pvp.png)
+
+In this [practice raid](showcase.md#under-attack), Grove has reached Ember's west wall. Use `/f panic` to call for help at your position or follow a teammate's rally point with `/f rally`.
+
 | Goal | What to do |
 | --- | --- |
 | Get oriented | Open [`/f menu`](features/faction-dashboard.md). Check `/f activity` for playtime and combat statistics. Moderators can review `/f contributions` by default. |
 | Stand watch | Have a leader [mark the base](features/base-regions-and-shields.md). Inspect the walls in person, then confirm `/f check walls` in a base chunk. Inspect the surrounding claims and confirm `/f check buffers` on eligible land outside the base. |
 | Call for help | Open [`/f defense`](features/coordination.md) to check raid and shield status. A moderator can use `/f alert East wall needs help` and `/f rally set`. Check `/f rally` for the location. |
-| Earn rewards | On servers with [progression](features/faction-progression.md) enabled, check `/f quests` and `/f levels`. Quests progress automatically. [Missions](features/faction-missions.md) run separately. |
+| Earn rewards | On servers with [progression](features/faction-progression.md) enabled, check `/f quests` and `/f levels`. Quests progress automatically. Check `/f achievements` and `/f perks active` for honors and bonuses when enabled. [Missions](features/faction-missions.md) run separately. |
 | Compare factions | Use [`/f top`](features/faction-top.md). Check whether the displayed values have been verified before comparing ranks. |
 
 Missing an option? Try its [command](commands.md) and share the denial message with a staff member. Menus show shortcuts only when the destination is available.

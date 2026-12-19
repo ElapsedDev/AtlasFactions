@@ -18,6 +18,7 @@ export default defineConfig({
     description: 'Minecraft factions for players, server owners and developers.',
     base: '/AtlasFactions/',
     appearance: 'dark',
+    markdown: { image: { lazyLoading: true } },
     buildEnd({ srcDir, outDir }) {
         const handbook = 'AtlasFactions-Feature-Guide.pdf'
         copyFileSync(join(srcDir, handbook), join(outDir, handbook))

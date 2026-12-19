@@ -18,21 +18,23 @@
 
 - **Recruit and organize.** Manage [rosters](docs/features/faction-roster.md), invitations and ranks. Open [`/f menu`](docs/features/faction-dashboard.md) to compare activity and contributions.
 - **Defend a base.** [Claim chunks](docs/features/land-claims-and-power.md), track [wall and buffer checks](docs/features/defense-checks.md), send alerts and [rally your team](docs/features/coordination.md).
-- **Compete.** Spend points in the [shop](docs/features/faction-shop.md), enable [levels and shared quests](docs/features/faction-progression.md) and follow [Faction Top](docs/features/faction-top.md).
+- **Compete.** Spend points in the [shop](docs/features/faction-shop.md), enable [levels, quests, achievements and perks](docs/features/faction-progression.md) and follow [Faction Top](docs/features/faction-top.md).
 
 [Browse every feature](docs/features.md) · [Shop layout diagram](docs/features/menus/shop-layout.png) · [TNT Fill layout diagram](docs/features/menus/tnt-fill-layout.png) · [Printable handbook](docs/AtlasFactions-Feature-Guide.pdf)
 
 ## Visual showcase
 
-See how a wall check counts toward Ember's daily quest. These screenshots come from a Paper 1.21.4 test server with sample factions and [progression](docs/features/faction-progression.md) enabled.
+Follow Ember from a wall check to its first achievement and perk. These in-game screenshots use sample factions on Paper 1.21.4 with [progression](docs/features/faction-progression.md) enabled and shorter check cooldowns for the reward examples.
 
 | Faction dashboard · `/f menu` | Faction Top · `/f top` |
 | :---: | :---: |
 | [![Ember's online count and faction points](docs/assets/showcase/dashboard.png)](docs/showcase.md#faction-dashboard) | [![Ember's chat tooltip showing current and potential value](docs/assets/showcase/top.png)](docs/showcase.md#faction-top) |
 | **Wall checks** · `/f defense` | **Daily quests** · `/f quests` |
 | [![Rowan's last wall check and the next deadline](docs/assets/showcase/defense.png)](docs/showcase.md#wall-checks) | [![One of three checks completed for Wall watch](docs/assets/showcase/quests.png)](docs/showcase.md#daily-quests) |
+| **Achievements** · `/f achievements` | **Faction perks** · `/f perks` |
+| [![Sentinels Bronze earned after ten checks](docs/assets/gameplay/achievements.png)](docs/showcase.md#achievements) | [![Watchtower ready to activate in Ember's first slot](docs/assets/gameplay/perks.png)](docs/showcase.md#faction-perks) |
 
-[View all six screenshots in the wiki →](https://elapseddev.github.io/AtlasFactions/showcase.html)
+[Follow the patrol and raid in the wiki →](https://elapseddev.github.io/AtlasFactions/showcase.html)
 
 ## Build and install
 

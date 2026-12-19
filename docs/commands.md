@@ -17,6 +17,7 @@ Select a command to see its syntax and examples in the feature guide. Use `/f` o
 
 | Command | Aliases | Args | Sender | Access |
 | --- | --- | --- | --- | --- |
+| [`/f achievements`](features/faction-progression.md) | `achievement` | `0..1` | member | Bukkit `factions.achievements` · recruit |
 | [`/f activity`](features/faction-dashboard.md) | `playtime` | `0..0` | member | Bukkit `factions.activity` · recruit |
 | [`/f admin`](features/ranks-and-permissions.md) | `setadmin`, `leader`, `setleader` | `1..1` | any | Bukkit `factions.admin` · leader |
 | [`/f ahome`](features/staff-commands.md) | — | `1..1` | member | Bukkit `factions.ahome` · **lock exempt** |
@@ -126,6 +127,7 @@ Select a command to see its syntax and examples in the feature guide. Use `/f` o
 | --- | --- | --- | --- | --- |
 | [`/f panic`](features/coordination.md) | — | `0..0` | member | Bukkit `factions.panic` · normal |
 | [`/f particle`](features/flight-and-player-settings.md) | `particles` | `0..0` | member | Bukkit `factions.particles` |
+| [`/f perks`](features/faction-progression.md) | `perk` | `0..2` | member | Bukkit `factions.perks` · recruit |
 | [`/f perm`](features/ranks-and-permissions.md) | `perms`, `permission`, `permissions` | `0..0` | member | Faction `PERMISSION` · tab `factions.permissions` |
 | [`/f permanent`](features/staff-commands.md) | — | `1..1` | any | Bukkit `factions.setpermanent` |
 | [`/f permanentpower`](features/staff-commands.md) | — | `2..2` | any | Bukkit `factions.setpermanentpower` |
@@ -173,7 +175,7 @@ Select a command to see its syntax and examples in the feature guide. Use `/f` o
 | [`/f shield`](features/base-regions-and-shields.md) | — | `0..0` | member | Faction `SHIELDS` · tab `factions.shields` |
 | [`/f shop`](features/faction-shop.md) | — | `0..0` | member | Bukkit `factions.shop` |
 | [`/f show`](features/faction-profiles.md) | `who` | `0..1` | any | Bukkit `factions.show` |
-| [`/f showclaims`](features/territory-map-and-corners.md) | `showclaim` | `0..0` | member | Bukkit `factions.showclaims` |
+| [`/f showclaims`](features/land-claims-and-power.md) | `showclaim` | `0..0` | member | Bukkit `factions.showclaims` |
 | [`/f showinvites`](features/invitations-and-bans.md) | — | `0..0` | member | Bukkit `factions.showinvites` |
 | [`/f sotw`](features/raid-timers-and-grace.md) | `release`, `releasing` | `0..0` | player | Bukkit `factions.lockspawners` |
 | [`/f spawner`](features/flight-and-player-settings.md) | `spawners` | `0..0` | member | Bukkit `factions.monitorspawners` |

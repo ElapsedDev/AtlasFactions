@@ -11,7 +11,7 @@ required. Keep the gateway directory private, including backups and panel file a
 When upgrading a preview installation, update both JARs, starting with the gateway. Keep the
 existing keys and database. The gateway adds a small retry table automatically. Both processes
 need the update to measure snapshot age from capture. Update AtlasGateway before enabling
-progression events. Older versions reject sync batches that contain `LEVEL_UP` or `QUEST_COMPLETED`.
+progression events. Older versions reject sync batches containing unfamiliar events.
 
 [Panel setup](#pterodactyl) · [API client](gateway-client.md) · [HTTP reference](#http-api) · [Webhooks](#discord-and-developer-notifications)
 
@@ -182,8 +182,9 @@ string containing one Discord role ID. Automatic user and mass mentions are disa
 | Membership | `MEMBER_JOINED`, `MEMBER_LEFT`, `PROMOTED`, `DEMOTED` |
 | Progression | `LEVEL_UP` with the new level in `detail`, `QUEST_COMPLETED` with the quest ID in `detail` |
 | Competition | `TOP_CHANGED` for a verified rank change, `BANK` for member bank records |
+| Achievements and perks | `ACHIEVEMENT_UNLOCKED` and `PERK_ACTIVATED` carry the entry ID in `detail`. `PERKS_RESET` has an empty detail. |
 
-When [levels or quests](features/faction-progression.md) and `progression.gateway` are enabled,
+When [faction progression features](features/faction-progression.md) and `progression.gateway` are enabled,
 `GET /v1/faction` includes a `progression` object with `season`. Levels add `level`, `xp` and
 `nextLevelXp` (the cumulative threshold, or zero at maximum). The `quests` array gives each
 objective's `id`, `name`, `source`, `period`, `minimumLevel`, `progress`, `target`, `complete`,
@@ -192,6 +193,23 @@ appears separately as `progression-xp` in `contributions` only when member stati
 `gateway.member-stats` are also enabled. Disable `progression.gateway` to omit these fields
 and stop publishing progression events. The target and rewards reflect the faction's current quest
 period. Completed quests show the XP and points credited, even after a configuration reload.
+
+Each enabled feature adds fields to `progression`. Check for their presence before rendering a dashboard.
+
+| Field | Contents |
+| --- | --- |
+| `achievements[]` | `id`, `name`, `tier`, `source`, `progress`, `target`, `permanent`, `complete`, `completedAt` (Unix milliseconds, zero until completion), `rewardXp`, `points`, `badge` and `title` |
+| `perkSlots`, `nextPerkChange` | Total slots and the cooldown deadline in Unix milliseconds, zero before the first change |
+| `perks[]` | `id`, `name`, `category`, `minimumLevel`, `effect`, `bonus`, `unlocked` and `active` |
+
+Hidden objectives stay private until earned. Snapshots omit individual achievement credit and
+console commands. An unlocked perk can still be unavailable during a cooldown or raid.
+Players manage perks in game. API keys cannot activate or reset them.
+
+To follow rewards, use `["ACHIEVEMENT_UNLOCKED", "PERK_ACTIVATED", "PERKS_RESET"]` as the
+subscription's `events` list. A template such as `{faction} · {type} {detail}` also works for
+Faction Top awards, where `player` is empty. Use the entry ID in `detail` to look up its
+display name in the latest snapshot.
 
 Gameplay settings still apply, including raid alerts and overdue reminders. For an external developer
 receiver, the operator adds a line such as `target.audit=https://example.org/atlas` to

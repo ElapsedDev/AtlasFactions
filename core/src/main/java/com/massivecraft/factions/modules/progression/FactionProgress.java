@@ -3,6 +3,9 @@ package com.massivecraft.factions.modules.progression;
 import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.config.settings.ProgressionSettings.Quest;
 import com.massivecraft.factions.config.settings.ProgressionSettings.Source;
+import com.massivecraft.factions.config.settings.RewardSettings.Achievement;
+import com.massivecraft.factions.config.settings.RewardSettings.Effect;
+import lombok.AllArgsConstructor;
 import lombok.Value;
 
 import java.time.Instant;
@@ -24,6 +27,9 @@ public final class FactionProgress {
     private final Map<String, Long> victims = new HashMap<>();
     private final Map<String, Window> windows = new HashMap<>();
 
+    private Map<String, AchievementHistory> achievements;
+    private PerkSelection perks;
+
     @Value
     public static class Objective {
         Quest quest;
@@ -39,20 +45,33 @@ public final class FactionProgress {
     }
 
     @Value
+    @AllArgsConstructor
     public static class View {
         long xp;
         long personalXp;
         int level;
         int nextLevelXp;
         List<Objective> objectives;
+        List<AchievementHistory.Entry> achievements;
+        PerkSelection.View perks;
+
+        public View(long xp, long personalXp, int level, int nextLevelXp, List<Objective> objectives) {
+            this(xp, personalXp, level, nextLevelXp, objectives, Collections.emptyList(), null);
+        }
     }
 
     @Value
+    @AllArgsConstructor
     public static class Award {
         int points;
         int firstLevel;
         int lastLevel;
         List<Objective> completed;
+        List<AchievementHistory.Entry> unlocked;
+
+        public Award(int points, int firstLevel, int lastLevel, List<Objective> completed) {
+            this(points, firstLevel, lastLevel, completed, Collections.emptyList());
+        }
     }
 
     private static final class Member {
@@ -65,13 +84,13 @@ public final class FactionProgress {
         private long last;
         private int units;
 
-        private int accept(Source rule, int amount, long today, long now) {
+        private int accept(Source rule, int limit, int amount, long today, long now) {
             if (today < day || (last > 0 && now - last < rule.getCooldown())) return 0;
             if (today > day) {
                 units = 0;
                 day = today;
             }
-            int accepted = Math.min(rule.getDailyLimit() - units, amount);
+            int accepted = Math.min(limit - units, amount);
             if (accepted <= 0) return 0;
             units += accepted;
             last = now;
@@ -94,7 +113,7 @@ public final class FactionProgress {
             return complete && start + days == period ? streak : 0;
         }
 
-        private boolean advance(ProgressionSettings rules, Quest quest, String member, int units, long period) {
+        private boolean advance(ProgressionSettings rules, Quest quest, String member, int units, long period, int bonus) {
             if (period < start) return false;
             if (period > start) {
                 streak = streakAt(period, days(quest));
@@ -108,7 +127,7 @@ public final class FactionProgress {
             if (target == 0) {
                 // A window started before targets were saved still needs a real contribution to finish.
                 target = Math.max(quest.getTarget(), progress + 1);
-                rewardXp = questXp(rules, quest, streak);
+                rewardXp = boosted(questXp(rules, quest, streak), bonus);
                 rewardPoints = quest.getPoints();
             }
             int accepted = Math.min(units, target - progress);
@@ -133,7 +152,8 @@ public final class FactionProgress {
         // A single action can earn direct, mission and completion credit. Eligibility is fixed for all three.
         int before = level(rules);
         long today = day(rules, now);
-        boolean contributed = false;
+        Map<String, Integer> signals = new HashMap<>();
+        int questBonus = bonus(rules, Effect.QUEST_XP);
         int points = 0;
         List<Objective> completed = new ArrayList<>();
         for (Map.Entry<ProgressSource, Integer> credit : credits.entrySet()) {
@@ -142,31 +162,87 @@ public final class FactionProgress {
             if (rule == null || credit.getValue() <= 0) continue;
             String enemy = source == ProgressSource.ENEMY_KILLS ? victim : null;
             if (source == ProgressSource.ENEMY_KILLS && (enemy == null || enemy.equals(memberId))) continue;
-            if ((!rules.isLevelsEnabled() || rule.getXp() == 0) && !canAdvance(rules, source, before, today)) continue;
+            if ((!rules.isLevelsEnabled() || rule.getXp() == 0) && !canAdvance(rules, source, before, today)
+                    && !canAdvanceAchievement(rules, source.key(), memberId, credit.getValue())) continue;
             int units = accept(rules, source, rule, memberId, credit.getValue(), enemy, today, now);
             if (units == 0) continue;
-            contributed = true;
+            signals.put(source.key(), units);
+            signals.put("contributors", 1);
             if (!rules.isQuestsEnabled()) continue;
             for (Quest quest : rules.getQuests()) {
                 if (quest.getSource() != source || quest.getMinimumLevel() > before) continue;
                 Window window = windows.computeIfAbsent(quest.getId(), ignored -> new Window());
-                if (!window.advance(rules, quest, memberId, units, start(quest, today))) continue;
+                if (!window.advance(rules, quest, memberId, units, start(quest, today), questBonus)) continue;
                 if (!rules.isLevelsEnabled()) window.rewardXp = 0;
                 window.rewardPoints = Math.min(window.rewardPoints, pointCapacity - points);
                 points += window.rewardPoints;
                 xp = sum(xp, window.rewardXp);
-                completed.add(objective(rules, quest, before, window, memberId, today));
+                completed.add(objective(rules, quest, before, window, memberId, today, questBonus));
+                signals.merge("quests", 1, Integer::sum);
+                signals.merge("quest-streak", window.streak, Math::max);
             }
         }
-        if (!contributed) return null;
+        if (signals.isEmpty()) return null;
+        return reward(rules, before, signals, memberId, now, points, pointCapacity, completed);
+    }
+
+    private boolean canAdvanceAchievement(ProgressionSettings rules, String source, String memberId, int units) {
+        boolean current = rules.getSeason().equals(season);
+        for (Achievement rule : rules.getRewards().getAchievements().values()) {
+            boolean contributor = memberId != null && "contributors".equals(rule.getSource());
+            if (!contributor && !rule.getSource().equals(source)) continue;
+            AchievementHistory saved = achievements == null ? null : achievements.get(rule.getId());
+            if (saved == null || !saved.visibleIn(current) || saved.canAdvance(rule, memberId, units)) return true;
+        }
+        return false;
+    }
+
+    synchronized Award top(ProgressionSettings rules, int minutes, long now, int capacity) {
+        if (minutes <= 0 || now <= 0 || !canAdvanceAchievement(rules, "top-minutes", null, minutes)) return null;
+        startSeason(rules);
+        return reward(rules, level(rules), Collections.singletonMap("top-minutes", minutes),
+                null, now, 0, capacity, Collections.emptyList());
+    }
+
+    private Award reward(ProgressionSettings rules, int before, Map<String, Integer> signals, String member,
+                         long now, int points, int pointCapacity, List<Objective> completed) {
+        List<AchievementHistory.Entry> unlocked = new ArrayList<>();
+        if (rules.getRewards().isAchievementsEnabled()) {
+            points += unlock(rules, signals, member, now, pointCapacity - points, unlocked);
+            // A level milestone can itself grant enough XP to reach the next level.
+            int checked = 0;
+            while (checked < rules.level(xp)) {
+                checked = rules.level(xp);
+                points += unlock(rules, Collections.singletonMap("level", checked), member,
+                        now, pointCapacity - points, unlocked);
+            }
+        }
         int level = rules.level(xp);
         int first = Math.max(before, rewardedLevel) + 1;
         rewardedLevel = Math.max(rewardedLevel, level);
-        if (first > level && completed.isEmpty()) return null;
+        if (first > level && completed.isEmpty() && unlocked.isEmpty()) return null;
         for (int i = first; i <= level; i++) {
             points += Math.min(rules.getLevels().get(i - 1).getPoints(), pointCapacity - points);
         }
-        return new Award(points, first, level, Collections.unmodifiableList(completed));
+        return new Award(points, first, level, Collections.unmodifiableList(completed),
+                Collections.unmodifiableList(unlocked));
+    }
+
+    private int unlock(ProgressionSettings rules, Map<String, Integer> signals, String member, long now,
+                       int capacity, List<AchievementHistory.Entry> unlocked) {
+        int points = 0;
+        for (Achievement rule : rules.getRewards().getAchievements().values()) {
+            Integer units = signals.get(rule.getSource());
+            if (units == null) continue;
+            if (achievements == null) achievements = new HashMap<>();
+            AchievementHistory history = achievements.computeIfAbsent(rule.getId(), ignored -> new AchievementHistory(rule));
+            if (!history.advance(rule, member, units, rules.isLevelsEnabled(), capacity - points, now)) continue;
+            AchievementHistory.Entry entry = history.entry(rule, member, rules.isLevelsEnabled());
+            unlocked.add(entry);
+            xp = sum(xp, entry.getRewardXp());
+            points += entry.getRewardPoints();
+        }
+        return points;
     }
 
     private boolean canAdvance(ProgressionSettings rules, ProgressSource source, int level, long today) {
@@ -180,8 +256,7 @@ public final class FactionProgress {
         return false;
     }
 
-    private int accept(ProgressionSettings rules, ProgressSource source, Source rule, String memberId,
-                       int amount, String victim, long today, long now) {
+    private void startSeason(ProgressionSettings rules) {
         if (!rules.getSeason().equals(season)) {
             season = rules.getSeason();
             xp = 0;
@@ -189,25 +264,66 @@ public final class FactionProgress {
             members.clear();
             victims.clear();
             windows.clear();
+            perks = null;
+            if (achievements != null) achievements.values().removeIf(history -> !history.visibleIn(false));
         }
+    }
 
+    private int accept(ProgressionSettings rules, ProgressSource source, Source rule, String memberId,
+                       int amount, String victim, long today, long now) {
+        startSeason(rules);
         if (victim != null && rules.getVictimCooldown() > 0) {
             Long last = victims.get(victim);
             if (last != null && now - last < rules.getVictimCooldown()) return 0;
         }
         Member member = members.computeIfAbsent(memberId, ignored -> new Member());
         Counter counter = member.sources.computeIfAbsent(source.key(), ignored -> new Counter());
-        int units = counter.accept(rule, amount, today, now);
+        int limit = Math.min(1000000, boosted(rule.getDailyLimit(), bonus(rules, Effect.DAILY_LIMIT)));
+        int units = counter.accept(rule, limit, amount, today, now);
         if (units == 0) return 0;
         if (victim != null && rules.getVictimCooldown() > 0) {
             victims.values().removeIf(last -> now - last >= rules.getVictimCooldown());
             victims.put(victim, now);
         }
 
-        long earned = rules.isLevelsEnabled() ? (long) rule.getXp() * units : 0;
+        int percent = 0;
+        if (source == ProgressSource.WALL_CHECKS || source == ProgressSource.BUFFER_CHECKS) {
+            percent = bonus(rules, Effect.CHECK_XP);
+        } else if (source == ProgressSource.RAID_HITS) {
+            percent = bonus(rules, Effect.RAID_XP);
+        }
+        long earned = rules.isLevelsEnabled() ? (long) boosted(rule.getXp(), percent) * units : 0;
         member.xp = sum(member.xp, earned);
         xp = sum(xp, earned);
         return units;
+    }
+
+    private static int boosted(int value, int percent) {
+        return value + (int) ((value * (long) percent + 50) / 100);
+    }
+
+    private boolean earned(ProgressionSettings rules, String id) {
+        Achievement rule = rules.getRewards().getAchievements().get(id);
+        AchievementHistory saved = achievements == null ? null : achievements.get(id);
+        return rule != null && saved != null && saved.matches(rule) && saved.complete()
+                && saved.visibleIn(rules.getSeason().equals(season));
+    }
+
+    public synchronized int bonus(ProgressionSettings rules, Effect effect) {
+        if (!rules.getRewards().isPerksEnabled() || perks == null || !rules.getSeason().equals(season)) return 0;
+        return perks.bonus(rules.getRewards(), level(rules), id -> earned(rules, id), effect);
+    }
+
+    public synchronized PerkSelection.Result changePerk(ProgressionSettings rules, String id, long now, boolean raiding) {
+        if (!rules.getRewards().isPerksEnabled() || now <= 0) return PerkSelection.Result.LOCKED;
+        PerkSelection current = perks != null && rules.getSeason().equals(season) ? perks : new PerkSelection();
+        PerkSelection.Result result = current.change(rules.getRewards(), level(rules),
+                key -> earned(rules, key), id, now, raiding);
+        if (result == PerkSelection.Result.ACTIVATED || result == PerkSelection.Result.RESET) {
+            startSeason(rules);
+            perks = current;
+        }
+        return result;
     }
 
     private static long sum(long current, long amount) {
@@ -227,7 +343,11 @@ public final class FactionProgress {
         return member != null && rules.isLevelsEnabled() && rules.getSeason().equals(season) ? member.xp : 0;
     }
 
-    public synchronized View view(ProgressionSettings rules, String memberId, long now) {
+    public View view(ProgressionSettings rules, String memberId, long now) {
+        return view(rules, memberId, now, false);
+    }
+
+    public synchronized View view(ProgressionSettings rules, String memberId, long now, boolean raiding) {
         boolean current = rules.getSeason().equals(season);
         int level = level(rules);
         int next = rules.isLevelsEnabled() && level < rules.getLevels().size()
@@ -235,17 +355,32 @@ public final class FactionProgress {
         List<Objective> objectives = new ArrayList<>();
         if (rules.isQuestsEnabled()) {
             long today = day(rules, now);
+            int questBonus = bonus(rules, Effect.QUEST_XP);
             for (Quest quest : rules.getQuests()) {
                 Window window = current ? windows.get(quest.getId()) : null;
-                objectives.add(objective(rules, quest, level, window, memberId, today));
+                objectives.add(objective(rules, quest, level, window, memberId, today, questBonus));
             }
         }
+        List<AchievementHistory.Entry> entries = new ArrayList<>();
+        for (Achievement rule : rules.getRewards().getAchievements().values()) {
+            AchievementHistory saved = achievements == null ? null : achievements.get(rule.getId());
+            if (saved != null && !saved.visibleIn(current)) saved = null;
+            if (saved != null && !saved.matches(rule)) continue;
+            if (rule.isHidden() && (saved == null || !saved.complete())) continue;
+            if (saved == null) saved = new AchievementHistory(rule);
+            entries.add(saved.entry(rule, memberId, rules.isLevelsEnabled()));
+        }
+        PerkSelection.View choices = null;
+        if (rules.getRewards().isPerksEnabled()) {
+            PerkSelection active = current && perks != null ? perks : new PerkSelection();
+            choices = active.view(rules.getRewards(), level, id -> earned(rules, id), now, raiding);
+        }
         return new View(totalXp(rules), memberXp(rules, memberId), level, next,
-                Collections.unmodifiableList(objectives));
+                Collections.unmodifiableList(objectives), Collections.unmodifiableList(entries), choices);
     }
 
     private static Objective objective(ProgressionSettings rules, Quest quest, int level, Window window,
-                                       String memberId, long today) {
+                                       String memberId, long today, int bonus) {
         long start = start(quest, today);
         boolean active = window != null && window.start == start;
         boolean complete = active && window.complete;
@@ -253,7 +388,7 @@ public final class FactionProgress {
         boolean pinned = active && window.target > 0;
         int target = pinned ? window.target : quest.getTarget();
         if (active && !pinned) target = complete ? window.progress : Math.max(target, window.progress + 1);
-        int reward = pinned ? window.rewardXp : questXp(rules, quest, complete ? streak - 1 : streak);
+        int reward = pinned ? window.rewardXp : boosted(questXp(rules, quest, complete ? streak - 1 : streak), bonus);
         if (!rules.isLevelsEnabled() && !complete) reward = 0;
         long reset = LocalDate.ofEpochDay(start + days(quest)).atStartOfDay(rules.getZone()).toInstant().toEpochMilli();
         return new Objective(quest, target, active ? window.progress : 0,
@@ -284,6 +419,11 @@ public final class FactionProgress {
 
     public synchronized FactionProgress copy() {
         FactionProgress copy = new FactionProgress();
+        if (achievements != null) {
+            copy.achievements = new HashMap<>();
+            achievements.forEach((id, history) -> copy.achievements.put(id, history.copy()));
+        }
+        if (perks != null) copy.perks = perks.copy();
         copy.season = season;
         copy.xp = xp;
         copy.rewardedLevel = rewardedLevel;
@@ -318,6 +458,13 @@ public final class FactionProgress {
     public boolean isValid() {
         if (!ProgressionSettings.validId(season) || xp < 0 || rewardedLevel < 0 || rewardedLevel > 100
                 || members == null || victims == null || windows == null) return false;
+        if (perks != null && !perks.valid()) return false;
+        if (achievements != null) {
+            for (Map.Entry<String, AchievementHistory> entry : achievements.entrySet()) {
+                if (!ProgressionSettings.validId(entry.getKey()) || entry.getValue() == null
+                        || !entry.getValue().valid()) return false;
+            }
+        }
         for (Map.Entry<String, Long> entry : victims.entrySet()) {
             if (!validPlayer(entry.getKey()) || entry.getValue() == null || entry.getValue() <= 0) return false;
         }
@@ -336,7 +483,7 @@ public final class FactionProgress {
             if (!ProgressionSettings.validId(entry.getKey()) || window == null || window.start < 0
                     || window.streak < 0 || window.streak > window.start + 1 || (window.complete && window.streak == 0)
                     || window.contributions == null || window.progress <= 0 || window.progress > 10000000) return false;
-            if (window.target < 0 || window.target > 10000000 || window.rewardXp < 0 || window.rewardXp > 20000000
+            if (window.target < 0 || window.target > 10000000 || window.rewardXp < 0 || window.rewardXp > 40000000
                     || window.rewardPoints < 0 || window.rewardPoints > 1000000) return false;
             if (window.target == 0 && (window.rewardXp != 0 || window.rewardPoints != 0
                     || (!window.complete && window.progress == 10000000))) return false;
@@ -353,7 +500,7 @@ public final class FactionProgress {
         return true;
     }
 
-    private static boolean validPlayer(String id) {
+    static boolean validPlayer(String id) {
         if (id == null || id.length() != 36) return false;
         try {
             return UUID.fromString(id).toString().equals(id);

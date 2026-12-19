@@ -53,7 +53,8 @@ const guides = new Map()
 // Prefer the owning feature when several walkthroughs use the same command.
 const preferred = {
     menu: 'faction-dashboard', contributions: 'faction-dashboard', levels: 'faction-progression',
-    quests: 'faction-progression', help: 'staff-commands', reload: 'staff-commands',
+    achievements: 'faction-progression', perks: 'faction-progression', quests: 'faction-progression',
+    help: 'staff-commands', reload: 'staff-commands',
     invite: 'invitations-and-bans', kick: 'invitations-and-bans', join: 'invitations-and-bans',
     tnt: 'tnt-vault', 'tnt fill': 'tnt-fill', 'tnt menu': 'tnt-fill'
 }

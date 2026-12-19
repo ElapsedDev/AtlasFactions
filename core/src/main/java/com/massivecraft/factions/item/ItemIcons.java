@@ -20,6 +20,8 @@ public enum ItemIcons implements ItemKey {
     DASHBOARD_FILL("dashboard.fill"),
     LEVEL_SUMMARY("dashboard.stats.level-summary"),
     LEVEL_ENTRY("dashboard.stats.level-entry"),
+    ACHIEVEMENT_ENTRY("dashboard.stats.achievement-entry"),
+    PERK_ENTRY("dashboard.stats.perk-entry"),
     QUEST_ENTRY("dashboard.stats.quest-entry"),
     ACTIVITY_ENTRY("dashboard.stats.activity"),
     CONTRIBUTIONS_ENTRY("dashboard.stats.contributions"),

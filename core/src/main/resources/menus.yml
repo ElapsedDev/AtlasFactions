@@ -43,6 +43,16 @@ dashboard:
       material: MAP
       title: "&eFaction quests"
       lore: ["&7Daily and weekly team objectives"]
+    achievements:
+      slot: 18
+      material: GOLD_INGOT
+      title: "&eFaction achievements"
+      lore: ["&7View milestones and honors"]
+    perks:
+      slot: 25
+      material: EMERALD
+      title: "&eFaction perks"
+      lore: ["&7Review bonuses and available slots"]
     upgrades:
       slot: 14
       material: DIAMOND
@@ -227,6 +237,8 @@ dashboard:
     contributions-title: "&8Contributions"
     levels-title: "&8Faction levels"
     quests-title: "&8Faction quests"
+    achievements-title: "&8Faction achievements"
+    perks-title: "&8Faction perks"
     # Set to false to use the configured materials for member entries.
     player-heads: true
     labels:
@@ -235,6 +247,28 @@ dashboard:
       complete: "&aComplete"
       unlocked: "&aUnlocked"
       locked: "&cLocked"
+      seasonal: "Seasonal"
+      permanent: "Permanent"
+      contributors: "Unique contributors"
+      quests: "Completed quests"
+      quest-streak: "Best quest streak"
+      level: "Faction level"
+      top-minutes: "Best run at #1 (minutes)"
+      check-xp: "Check XP (%)"
+      raid-xp: "Raid XP (%)"
+      quest-xp: "Quest XP (%)"
+      daily-limit: "Daily limits (%)"
+      shop-discount: "Shop discount (%)"
+      warps: "Extra warps"
+      travel: "Shorter AtlasFactions home and warp delays (%)"
+      ready: "Ready"
+      activate: "&eClick to activate"
+      perk-full: "&cNo free perk slots"
+      perk-conflict: "&cThis effect is already active"
+      perk-cooldown: "&cPerk changes are on cooldown"
+      perk-raid: "&cCannot change perks during a raid"
+      perk-restricted: "&cPerk activation is restricted here"
+      requires-achievement: "Achievement required"
       max-level: "Maximum level"
       fish: "Fish caught"
       enemy-kills: "Enemies defeated"
@@ -302,6 +336,26 @@ dashboard:
         - "<status>"
         - "&7Required XP &f<xp>"
         - "&7Reward &f<points> faction points"
+    achievement-entry:
+      material: GOLD_INGOT
+      title: "&e<name> &7· <tier>"
+      lore:
+        - "<status> &7· <scope>"
+        - "&7<source> &f<progress>/<target>"
+        - "&7Your contribution &f<personal>"
+        - "&7Reward &f<xp> XP and <points> points"
+        - "&6<badge> <title>"
+    perk-entry:
+      material: EMERALD
+      title: "&e<name> &7· <category>"
+      lore:
+        - "<status> &7· Level <level> <requirement>"
+        - "&7<effect> &f<bonus>"
+        - "&7Slots used &f<used>/<slots>"
+        - "&7Next change &f<remaining>"
+        - "&7Perk ID &f<id>"
+        - "&7/f perks reset &8· Clears all slots"
+        - "<action>"
     quest-entry:
       material: BOOK
       title: "&e<name> &7· <period>"
@@ -597,6 +651,8 @@ warp-settings:
       material: "STAINED_GLASS_PANE"
       data: 15
       url: ""
+  # Seconds for unprotected menu warps. Password replies use faction-settings.warmups.f-warp.
+  warm-up: 0
   password-timeout: 5
   max-warps: 5
   cost:
@@ -1437,7 +1493,8 @@ upgrade-settings:
           lore:
             - ""
             - "&7Current warp amount &e<current-expansion>"
-            - "&7Increase the amount of warps by &e<next-expansion>"
+            - "&7Purchased &e<purchased-expansion> &8· &7Perk &e+<perk-expansion>"
+            - "&7Next warp amount &e<next-expansion>"
             - ""
             - "&6&lINFO:"
             - "&6&l* &eMax Level: &f<max-level>"

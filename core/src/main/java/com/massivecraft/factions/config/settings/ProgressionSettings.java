@@ -26,6 +26,7 @@ public final class ProgressionSettings {
 
     private static final Pattern ID = Pattern.compile("[a-zA-Z0-9_-]{1,48}");
 
+    private final RewardSettings rewards;
     private final boolean levelsEnabled;
     private final boolean questsEnabled;
     private final boolean includeAlts;
@@ -95,13 +96,14 @@ public final class ProgressionSettings {
                     number(row, "points", 0, 1000000)));
         }
         quests = Collections.unmodifiableList(objectives);
+        rewards = new RewardSettings(config, enabled, this);
         if ((levelsEnabled && tiers.isEmpty()) || (questsEnabled && objectives.isEmpty())) {
             throw new IllegalArgumentException("An enabled progression feature needs at least one entry");
         }
     }
 
     public boolean enabled() {
-        return levelsEnabled || questsEnabled;
+        return levelsEnabled || questsEnabled || rewards.isAchievementsEnabled() || rewards.isPerksEnabled();
     }
 
     public int level(long xp) {
@@ -115,7 +117,7 @@ public final class ProgressionSettings {
         return id != null && ID.matcher(id).matches();
     }
 
-    private static List<Map<?, ?>> rows(ConfigurationSection config, String path) {
+    static List<Map<?, ?>> rows(ConfigurationSection config, String path) {
         List<?> entries = config.getList(path);
         if (entries == null || entries.size() > 100) {
             throw new IllegalArgumentException("Expected up to 100 entries for " + path);
@@ -128,7 +130,7 @@ public final class ProgressionSettings {
         return result;
     }
 
-    private static String text(Map<?, ?> row, String key) {
+    static String text(Map<?, ?> row, String key) {
         Object raw = row.get(key);
         if (!(raw instanceof String) || ((String) raw).trim().isEmpty() || ((String) raw).length() > 64
                 || ((String) raw).chars().anyMatch(Character::isISOControl)) {
@@ -137,7 +139,7 @@ public final class ProgressionSettings {
         return (String) raw;
     }
 
-    private static int number(Map<?, ?> row, String key, int min, int max) {
+    static int number(Map<?, ?> row, String key, int min, int max) {
         Object value = row.get(key);
         if (!(value instanceof Integer) || (int) value < min || (int) value > max) {
             throw new IllegalArgumentException("Expected " + key + " between " + min + " and " + max);

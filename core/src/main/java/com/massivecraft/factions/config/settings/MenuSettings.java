@@ -73,6 +73,12 @@ public final class MenuSettings {
     @ConfigValue(value = "dashboard.stats.quests-title", file = "menus.yml")
     private String questsTitle = "&8Faction quests";
 
+    @ConfigValue(value = "dashboard.stats.achievements-title", file = "menus.yml")
+    private String achievementsTitle = "&8Faction achievements";
+
+    @ConfigValue(value = "dashboard.stats.perks-title", file = "menus.yml")
+    private String perksTitle = "&8Faction perks";
+
     @ConfigValue(value = "dashboard.stats.activity-title", file = "menus.yml")
     private String activityTitle = "&8Member activity";
 

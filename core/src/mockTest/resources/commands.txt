@@ -1,5 +1,6 @@
 # Primary path,aliases | factions.* node | sender | minimum role | faction action | argument count | lock policy
 # Includes inspect when a block history provider is available.
+achievements,achievement | achievements | member | RECRUIT | - | 0..1 | locked
 activity,playtime | activity | member | RECRUIT | - | 0..0 | locked
 admin,setadmin,leader,setleader | admin | any | LEADER | - | 1..1 | locked
 ahome | ahome | member | - | - | 1..1 | always
@@ -94,6 +95,7 @@ owner | owner | member | - | CLAIM | 0..1 | locked
 ownerlist | ownerlist | member | - | - | 0..0 | locked
 panic | panic | member | NORMAL | - | 0..0 | locked
 particle,particles | particles | member | - | - | 0..0 | locked
+perks,perk | perks | member | RECRUIT | - | 0..2 | locked
 perm,perms,permission,permissions | permissions | member | - | PERMISSION | 0..0 | locked
 permanent | setpermanent | any | - | - | 1..1 | locked
 permanentpower | setpermanentpower | any | - | - | 2..2 | locked

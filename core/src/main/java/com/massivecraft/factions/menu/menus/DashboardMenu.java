@@ -25,6 +25,7 @@ import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
+import com.massivecraft.factions.modules.progression.PerkSelection;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.util.HeadBuilder;
 import com.massivecraft.factions.util.Times;
@@ -41,12 +42,14 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 public final class DashboardMenu extends Menu {
 
     private final Faction faction;
     private final CmdDashboard command;
     private final String historyMemberId;
+    private final String filter;
     private final MenuSettings layout = AtlasConfig.getInstance().getMenu();
     private final ActivitySettings settings = AtlasConfig.getInstance().getActivity();
     private final ItemLibrary items = ItemLibrary.getInstance();
@@ -82,6 +85,7 @@ public final class DashboardMenu extends Menu {
         this.command = command;
         this.faction = context.faction;
         this.historyMemberId = memberId;
+        this.filter = context.args.isEmpty() ? "" : context.argAsString(0);
         if (view == MenuType.CHECK_RANKINGS) sorts.add("checks-total");
         for (ActivityMetric metric : ActivityMetric.values()) {
             if (shows(metric) && settings.tracks(metric)) sorts.add(metric.key());
@@ -95,6 +99,8 @@ public final class DashboardMenu extends Menu {
         MenuSettings menu = AtlasConfig.getInstance().getMenu();
         if (view == MenuType.DASHBOARD) return menu.getDashboardTitle();
         if (view == MenuType.LEVELS) return menu.getLevelsTitle();
+        if (view == MenuType.ACHIEVEMENTS) return menu.getAchievementsTitle();
+        if (view == MenuType.PERKS) return menu.getPerksTitle();
         if (view == MenuType.QUESTS) return menu.getQuestsTitle();
         if (view == MenuType.DEFENSE) return menu.getDefenseTitle();
         if (view == MenuType.ALERTS) return menu.getAlertsTitle();
@@ -148,10 +154,20 @@ public final class DashboardMenu extends Menu {
         getInventory().clear();
         if (getType() == MenuType.DASHBOARD) {
             shortcuts(context);
-        } else if (getType() == MenuType.LEVELS || getType() == MenuType.QUESTS) {
+        } else if (getType() == MenuType.LEVELS || getType() == MenuType.QUESTS
+                || getType() == MenuType.ACHIEVEMENTS || getType() == MenuType.PERKS) {
             ProgressionDisplay display = new ProgressionDisplay((MemoryFaction) faction, context.fPlayer.getId());
             if (getType() == MenuType.LEVELS) {
                 history(context, display.levels(), display::level, ItemIcons.STATS_EMPTY);
+            } else if (getType() == MenuType.ACHIEVEMENTS) {
+                history(context, display.achievements(filter), display::achievement, ItemIcons.STATS_EMPTY);
+            } else if (getType() == MenuType.PERKS) {
+                boolean manage = CmdDashboard.canManagePerks(context);
+                CommandRestrictions restrictions = CommandRestrictions.forPlayer(viewer, context.fPlayer);
+                Predicate<PerkSelection.Choice> allowed = choice -> restrictions.allows(context.alias, activationCommand(choice));
+                history(context, display.perks(filter), choice -> display.perk(choice, manage, allowed.test(choice)),
+                        ItemIcons.STATS_EMPTY, choice -> manage && choice.canActivate() && allowed.test(choice)
+                                ? event -> navigate(activationCommand(choice)) : null);
             } else {
                 history(context, display.quests(), display::quest, ItemIcons.STATS_EMPTY);
             }
@@ -213,12 +229,20 @@ public final class DashboardMenu extends Menu {
     }
 
     private <T> void history(CommandContext context, List<T> entries, Function<T, ItemStack> render, ItemIcons empty) {
+        history(context, entries, render, empty, ignored -> null);
+    }
+
+    private <T> void history(CommandContext context, List<T> entries, Function<T, ItemStack> render,
+                             ItemIcons empty, Function<T, ClickRunnable> action) {
         int size = getInventory().getSize() - 9;
         int last = Math.max(0, (entries.size() - 1) / size);
         page = Math.min(page, last);
         int start = page * size;
         for (int i = start; i < Math.min(start + size, entries.size()); i++) {
-            setItem(i - start, render.apply(entries.get(i)));
+            T entry = entries.get(i);
+            ClickRunnable click = action.apply(entry);
+            if (click == null) setItem(i - start, render.apply(entry));
+            else setItem(i - start, render.apply(entry), click);
         }
         if (entries.isEmpty()) setItem(size / 2, items.create(empty));
         footer(context, size, last);
@@ -243,10 +267,17 @@ public final class DashboardMenu extends Menu {
         }
     }
 
+    private static String activationCommand(PerkSelection.Choice choice) {
+        return "perks activate " + choice.getPerk().getId();
+    }
+
     private FCommand destination(String id) {
         FCmdRoot root = FactionsPlugin.getInstance().getBaseCommand();
         FactionSettings config = AtlasConfig.getInstance().getFaction();
+        if (id.startsWith("perks activate ")) return root.cmdPerks;
         switch (id) {
+            case "achievements": return root.cmdAchievements;
+            case "perks": return root.cmdPerks;
             case "menu": return root.cmdMenu;
             case "levels": return root.cmdLevels;
             case "quests": return root.cmdQuests;
@@ -391,7 +422,8 @@ public final class DashboardMenu extends Menu {
 
     private void footer(CommandContext context, int start, int last) {
         boolean history = getType() == MenuType.CHECK_HISTORY || getType() == MenuType.ALERTS
-                || getType() == MenuType.LEVELS || getType() == MenuType.QUESTS;
+                || getType() == MenuType.LEVELS || getType() == MenuType.QUESTS
+                || getType() == MenuType.ACHIEVEMENTS || getType() == MenuType.PERKS;
         String back = backDestination();
         for (MenuEntry.Item button : layout.getStatsButtons()) {
             int slot = start + button.getSlot();

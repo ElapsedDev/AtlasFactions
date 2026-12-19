@@ -24,6 +24,8 @@ Use `/f alert #walls`, `/f alert #buffers` or `/f alert #defend` for the bundled
 
 Alerts go to eligible online members. The confirmation means the server accepted the request. Every recipient may still have delivery muted or blocked. The history records the sender, time and message. A panic entry records who asked for help and when. Its automatic coordinates appear only in the live message. Anything you type into a regular alert, including coordinates, can be read later by members with history access.
 
+![Rowan’s alert asks the team to meet at the cannon on the west wall.](../assets/gameplay/coordination.png)
+
 Under **Notification settings**, mute regular alerts, emergencies or location chat independently. You can also turn off titles, sounds or the navigation bar. Muting delivery leaves the history available. Preferences follow your player account.
 
 ## Finding a rally point

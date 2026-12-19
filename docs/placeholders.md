@@ -54,7 +54,7 @@ Normal placeholders require an online player. Missing player context returns an 
 | `%factionsuuid_faction_bank_balance_human%` | Short balance or the off label at zero |
 | `%factionsuuid_faction_tnt_balance%` | Stored TNT |
 
-## Levels and quests
+## Faction progression
 
 Progression values return zero when the system is disabled, the faction is special or the player is an excluded alt.
 
@@ -64,6 +64,10 @@ Progression values return zero when the system is disabled, the faction is speci
 | `%factionsuuid_faction_xp%` | Total XP |
 | `%factionsuuid_faction_xp_remaining%` | XP until the next level or zero at the cap |
 | `%factionsuuid_player_faction_xp%` | Personal XP contribution |
+| `%factionsuuid_faction_achievements_total%` | Visible achievements, excluding locked secrets |
+| `%factionsuuid_faction_achievements_completed%` | Earned achievements including permanent tiers |
+| `%factionsuuid_faction_perks_active%` | Number of active perks |
+| `%factionsuuid_faction_perks_slots%` | Total perk slots at the current level |
 | `%factionsuuid_faction_quests_total%` | Number of configured quests when enabled |
 | `%factionsuuid_faction_quests_completed%` | Completed objectives in the current periods |
 

@@ -130,6 +130,9 @@ permissions:
       factions.menu: true
       factions.levels: true
       factions.quests: true
+      factions.achievements: true
+      factions.perks: true
+      factions.perks.manage: true
       factions.activity: true
       factions.contributions: true
       factions.check: true
@@ -167,6 +170,12 @@ permissions:
     description: View faction levels and XP subject to the configured faction role
   factions.quests:
     description: View faction quests subject to the configured faction role
+  factions.achievements:
+    description: View unlocked and in-progress achievements
+  factions.perks:
+    description: View faction perks
+  factions.perks.manage:
+    description: Activate or reset perks subject to the configured management role
   factions.menu:
     description: Open the faction dashboard
   factions.activity:

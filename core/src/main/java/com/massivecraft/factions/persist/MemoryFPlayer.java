@@ -34,6 +34,7 @@ import com.massivecraft.factions.relation.RelationUtil;
 import com.massivecraft.factions.spi.WarmupScheduler;
 import com.massivecraft.factions.structure.ClaimAttempt;
 import com.massivecraft.factions.structure.FactionChatMode;
+import com.massivecraft.factions.structure.FactionWarp;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.Role;
 import com.massivecraft.factions.tasks.FlyControl;
@@ -82,6 +83,8 @@ public abstract class MemoryFPlayer implements FPlayer {
     protected boolean ignoreAllianceChat = false;
     protected boolean isFlying = false;
     protected boolean enteringPassword = false;
+    @Getter
+    private transient volatile WarpPrompt warpPrompt;
     protected boolean isAdminBypassing = false;
     protected boolean spyingChat = false;
     protected boolean inspectMode = false;
@@ -1015,20 +1018,63 @@ public abstract class MemoryFPlayer implements FPlayer {
         this.shouldTakeFallDamage = fallDamage;
     }
 
+    // The two legacy JSON fields describe the prompt. Only a live session owns its timeout and reply.
     public boolean isEnteringPassword() {
-        return enteringPassword;
+        return warpPrompt != null;
     }
 
-    public void setEnteringPassword(boolean toggle, String warp) {
-        enteringPassword = toggle;
-        enteringPasswordWarp = warp;
+    public synchronized void setEnteringPassword(boolean toggle, String warp) {
+        if (toggle) {
+            beginWarpPrompt(warp, null);
+            return;
+        }
+        enteringPasswordWarp = "";
+        enteringPassword = false;
+        warpPrompt = null;
+    }
+
+    public synchronized WarpPrompt beginWarpPrompt(String name, FactionWarp destination) {
+        enteringPasswordWarp = name;
+        enteringPassword = true;
+        warpPrompt = new WarpPrompt(name, destination);
+        return warpPrompt;
+    }
+
+    public synchronized boolean finishWarpPrompt(WarpPrompt expected) {
+        if (expected == null || warpPrompt != expected) return false;
+        setEnteringPassword(false, "");
+        return true;
+    }
+
+    public static final class WarpPrompt {
+        @Getter
+        private final String name;
+        private final FactionWarp destination;
+        private boolean claimed;
+
+        private WarpPrompt(String name, FactionWarp destination) {
+            this.name = name;
+            this.destination = destination;
+        }
+
+        public boolean matches(FactionWarp current) {
+            // The legacy name-only API has no destination until the player replies.
+            return current != null && (destination == null || destination == current);
+        }
+
+        // A reply received before the deadline owns this attempt even if its entity task runs later.
+        public synchronized boolean claim() {
+            if (claimed) return false;
+            claimed = true;
+            return true;
+        }
     }
 
     // -------------------------------------------- //
     // Message Sending Helpers
     // -------------------------------------------- //
 
-    public String getEnteringWarp() {
+    public synchronized String getEnteringWarp() {
         return enteringPasswordWarp;
     }
 

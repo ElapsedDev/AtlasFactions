@@ -8,4 +8,8 @@ Open `/f upgrades` to select the next level of a faction upgrade. For example, a
 | SHIELD_TIME and RAID_CLAIMS | The shield duration and the number of temporary raid chunks available to the faction. |
 | WARPS and ALTS | The limits for faction warps and alternate accounts. |
 
-**Payment.** The bundled `upgrade-settings.vault` value in `menus.yml` is true, so a purchase uses the buying player's economy balance. Set it to false to spend faction points instead. Configure each level's cost and benefit in the same section.
+The WARPS entry shows purchased capacity and the active perk bonus separately. In custom `menus.yml` entries, use `<purchased-expansion>` and `<perk-expansion>` for that breakdown. The current and next limits (`<current-expansion>` and `<next-expansion>`) both include the active bonus.
+
+![The warp upgrade shows ten purchased slots, no perk bonus and a next capacity of fifteen.](../assets/gameplay/faction-upgrades.png)
+
+**Payment.** The tooltip in this example says “points” because the currency label is part of the item lore. The bundled `upgrade-settings.vault` value in `menus.yml` is true, so a purchase uses the buying player's economy balance. Set it to false to spend faction points. Match the lore to your payment setting when you configure each level's cost and benefit.

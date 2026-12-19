@@ -2,6 +2,26 @@
 
 ## Community source release candidate
 
+- Add optional tiered faction achievements, personal credit, seasonal and permanent honors,
+  verified Faction Top records and configurable rewards under `progression.achievements`.
+- Add level-based perk slots, achievement prerequisites, a management permission and raid
+  and cooldown checks under `progression.perks`. Both features default to off.
+- Connect both features to the dashboard, PlaceholderAPI and AtlasGateway. Update the
+  gateway before enabling the new progression webhook events.
+- Keep season data and action limits intact when no goal can advance. Apply raid
+  locks to perk changes on both sides and explain unavailable choices in the menu.
+- Paginate faction warps and show purchased and bonus capacity in the upgrade menu.
+  Preserve travel and deletion above the limit while blocking new or replacement warps.
+- Handle warp passwords on the player's scheduler even when travel is instant.
+  Give each retry its own timeout, preserve both player JSON fields and cancel
+  pending trips if the selected destination changes or disappears.
+- Charge paid menu warps after the warmup, stop travel on payment failure and
+  refund cancelled teleports. Report failed refunds for staff review.
+- Disable restricted perk activations in the menu and clarify that the travel
+  perk applies to AtlasFactions warmups. EssentialsX retains its own home delays.
+- Illustrate every feature guide with in-game screenshots. Follow a patrol from
+  the first wall check through a raid in the showcase and printable handbook.
+
 - Support Paper 26.4.1 in the Modern JAR. Recognize calendar versions in server and API
   strings, update XSeries to 13.7.1 and declare the Modern material API so Faction Top
   counts configured blocks correctly. The Legacy JAR keeps its existing server targets.

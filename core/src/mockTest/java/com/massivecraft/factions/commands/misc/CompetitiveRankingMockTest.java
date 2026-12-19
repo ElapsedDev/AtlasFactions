@@ -76,6 +76,17 @@ class CompetitiveRankingMockTest {
     }
 
     @Test
+    void achievementsRequireAnOutrightVerifiedLeader() {
+        measured(first, 5);
+        measured(second, 5);
+        assertNull(FactionRanking.verifiedLeader());
+        FactionValue runnerUp = measured(second, 4);
+        assertEquals(first, FactionRanking.verifiedLeader());
+        runnerUp.setScanIncomplete(true);
+        assertNull(FactionRanking.verifiedLeader());
+    }
+
+    @Test
     void currentPositionsFollowRenamesAndForgetDisbandedFactions() {
         measured(first, 5);
         measured(second, 2);

@@ -11,7 +11,9 @@ import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
+import com.massivecraft.factions.modules.progression.AchievementHistory;
 import com.massivecraft.factions.modules.progression.FactionProgress;
+import com.massivecraft.factions.modules.progression.PerkSelection;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.Role;
 
@@ -126,6 +128,45 @@ final class GatewaySnapshot {
                 quests.add(entry);
             }
             result.put("quests", quests);
+        }
+        if (rules.getRewards().isAchievementsEnabled()) {
+            List<Map<String, Object>> achievements = new ArrayList<>();
+            for (AchievementHistory.Entry milestone : view.getAchievements()) {
+                Map<String, Object> entry = new HashMap<>();
+                entry.put("id", milestone.getAchievement().getId());
+                entry.put("name", milestone.getAchievement().getName());
+                entry.put("tier", milestone.getAchievement().getTier());
+                entry.put("source", milestone.getAchievement().getSource());
+                entry.put("target", milestone.getTarget());
+                entry.put("progress", milestone.getProgress());
+                entry.put("permanent", milestone.isPermanent());
+                entry.put("complete", milestone.isComplete());
+                entry.put("completedAt", milestone.getCompletedAt());
+                entry.put("rewardXp", milestone.getRewardXp());
+                entry.put("points", milestone.getRewardPoints());
+                entry.put("badge", milestone.getAchievement().getBadge());
+                entry.put("title", milestone.getAchievement().getTitle());
+                achievements.add(entry);
+            }
+            result.put("achievements", achievements);
+        }
+        if (view.getPerks() != null) {
+            result.put("perkSlots", view.getPerks().getSlots());
+            result.put("nextPerkChange", view.getPerks().getNextChange());
+            List<Map<String, Object>> perks = new ArrayList<>();
+            for (PerkSelection.Choice choice : view.getPerks().getChoices()) {
+                Map<String, Object> entry = new HashMap<>();
+                entry.put("id", choice.getPerk().getId());
+                entry.put("name", choice.getPerk().getName());
+                entry.put("category", choice.getPerk().getCategory());
+                entry.put("minimumLevel", choice.getPerk().getMinimumLevel());
+                entry.put("effect", choice.getPerk().getEffect().key());
+                entry.put("bonus", choice.getPerk().getBonus());
+                entry.put("unlocked", choice.isUnlocked());
+                entry.put("active", choice.isActive());
+                perks.add(entry);
+            }
+            result.put("perks", perks);
         }
         return result;
     }

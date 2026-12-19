@@ -8,6 +8,8 @@ Use the rankings to see which faction has the highest measured value. Leaders ca
 | `/f ptop` | Show the leaderboard ordered by potential value. |
 | `/f top update` | Request a fresh calculation as an operator or bypassing administrator. |
 
+![Ember’s Faction Top tooltip breaks down $300,000 in current value by spawner type.](../assets/showcase/top.png)
+
 The bundled rules count owned chunks inside the base region. Set block and spawner values under `factiontop-settings` in `factions.yml`. The bundled ranking shows ten entries per page. The scan submits up to 30 chunks per batch every five ticks and caps outstanding loads at the same number. The update interval below is 30 minutes.
 
 ```yaml
@@ -31,6 +33,12 @@ A scan publishes a result only when every selected chunk succeeds and the set of
 Ties use the faction ID in lexical order. The change shown in the tooltip compares current value with the last complete scan. Live spawner maturation can change the current figure between scans.
 
 Only changes in current value trigger takeover announcements. A change in potential value alone is silent. Announcements require two verified standings and a positive lead over the displaced faction. A rename, a tie or a removed faction alone produces no announcement.
+
+## Earning Summit
+
+With [achievements](faction-progression.md#achievements) enabled, the bundled **Summit** tier requires 60 continuous minutes as the sole verified leader with a positive current score. With scans 30 minutes apart, the first scan starts the clock, the second records 30 minutes and the third reaches 60. A tie breaks the run even when the leaderboard displays one faction first.
+
+An incomplete scan, a new leader, a reload, a restart or a gap over `progression.achievements.top-max-gap-seconds` also starts the clock over. The best recorded duration survives. The default gap is 2,700 seconds. Allow time for the update interval and the scan itself.
 
 ## Before awarding prizes
 

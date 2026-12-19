@@ -9,4 +9,6 @@ The team can pool TNT before a raid. Deposits come from the player's inventory, 
 | `/f tnt deposit <amount>`, `/f tnt withdraw <amount>` | Move TNT between your inventory and faction storage. |
 | `/f tnt add <faction> <amount>`, `/f tnt remove <faction> <amount>` | Administrative adjustments to the stored balance. |
 
+![The TNT icon in Faction Vaults shows 64 TNT in storage.](../assets/gameplay/tnt-vault.png)
+
 For example, deposit 64 TNT with `/f tnt deposit 64`. That supply is available to the faction's dispenser-filling command.

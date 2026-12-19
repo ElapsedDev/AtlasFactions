@@ -2,7 +2,7 @@
 
 Choose a starting point or browse the [full table of contents](SUMMARY.md). These guides follow the source in this checkout. The [printable handbook](AtlasFactions-Feature-Guide.pdf) is a snapshot of the gameplay guides.
 
-[Explore the visual showcase](showcase.md) for six in-game views of a faction's territory, defenses and progress.
+[Explore the visual showcase](showcase.md) for a patrol, a raid and the rewards Ember earns on wall duty.
 
 ## Players
 

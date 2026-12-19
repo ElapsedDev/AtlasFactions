@@ -136,7 +136,10 @@ export function checkExample(example, defaults, path) {
     if (example === null || defaults === null || typeof example !== typeof defaults ||
         Array.isArray(example) !== Array.isArray(defaults)) throw new Error('Wrong type at ' + path)
     if (Array.isArray(example)) {
-        for (const value of example) checkExample(value, defaults[0], path + '[]')
+        // Optional fields such as achievement badges can first appear on a later tier.
+        const row = defaults.length && defaults.every(item => item && typeof item === 'object' && !Array.isArray(item))
+            ? Object.assign({}, ...defaults) : defaults[0]
+        for (const value of example) checkExample(value, row, path + '[]')
     } else if (typeof example === 'object') {
         for (const [key, value] of Object.entries(example)) {
             // Phase durations are server-defined keys. Compare each entry to a bundled phase.

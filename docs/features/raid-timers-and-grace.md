@@ -4,9 +4,12 @@ Raid timers track the attacking faction and the defending base. Cooldowns and co
 
 | Command | What it does |
 | --- | --- |
-| `/f raid`, `/f raidinfo <faction>` | Inspect raid activity or look up the attacker, target, and remaining raid grace for a faction. |
+| `/f raid` | See the raid your faction is leading. Staff in admin bypass see all active raids. |
+| `/f raidinfo <faction>` | Look up the attacker, target and remaining raid grace for a faction. |
 | `/f raidcontrol` | Open the staff raid-control panel. |
 | `/f grace`, `/f sotw`, `/f lockspawners` | Staff toggles for server-wide grace, start-of-the-world mode, and spawner locking. |
+
+![The staff panel identifies Grove as the attacker and Ember as the defender in phase three.](../assets/gameplay/raid-timers-and-grace.png)
 
 Use `raidtimer-settings` in `menus.yml` for raid phases and cooldowns. Server-wide grace also affects roster changes and recruitment.
 

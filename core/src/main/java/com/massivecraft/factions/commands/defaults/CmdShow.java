@@ -1,6 +1,11 @@
 package com.massivecraft.factions.commands.defaults;
 
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.config.settings.ProgressionSettings;
+import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.modules.progression.AchievementHistory;
+import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.commands.CommandContext;
@@ -11,7 +16,9 @@ import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.tag.TagResolver;
 import com.massivecraft.factions.message.AtlasMessage;
 
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 
 public class CmdShow extends FCommand {
 
@@ -91,6 +98,20 @@ public class CmdShow extends FCommand {
                 }
                 TL.message(context.player, FactionsPlugin.getInstance().getTextUtil().parse(parsed));
             }
+        }
+        ProgressionSettings rules = AtlasConfig.getInstance().getFaction().getProgression();
+        if (faction instanceof MemoryFaction && rules.getRewards().isAchievementsEnabled()
+                && rules.getRewards().isShowcase()) {
+            Set<String> honors = new LinkedHashSet<>();
+            for (AchievementHistory.Entry entry : ((MemoryFaction) faction).getProgress()
+                    .view(rules, null, GameTime.millis()).getAchievements()) {
+                if (!entry.isComplete()) continue;
+                honors.add(entry.getAchievement().getBadge());
+                honors.add(entry.getAchievement().getTitle());
+            }
+            honors.remove("");
+            if (!honors.isEmpty()) TL.PROGRESSION_SHOWCASE.send(context.player,
+                    new Refactor("<honors>", String.join(" · ", honors)));
         }
     }
 

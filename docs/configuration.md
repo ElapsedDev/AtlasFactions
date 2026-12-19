@@ -30,6 +30,25 @@ with a regular faction member. See [quest definitions](features/faction-progress
 [dashboard customization](menus.md) and [diagnosing failed reloads](troubleshooting.md).
 Keep the season ID stable to preserve the current season's totals.
 
+## Enable achievements and perks
+
+Keep `progression.enabled` on. Both features start off and can run independently. If you use
+[AtlasGateway](gateway.md), update the gateway first so it recognizes the new events.
+Merge these switches into the existing section. Keep the bundled lists or supply your own.
+
+```yaml
+# factions.yml > progression
+achievements:
+  enabled: true
+perks:
+  enabled: true
+```
+
+Run `/f reload` and check `/f achievements progress` and `/f perks` as a member.
+With the [default rewards](features/faction-progression.md#perks), a leader can activate
+Watchtower at level one. The first change starts a 24-hour cooldown, including for resets.
+Review [backup and downgrade behavior](storage.md#downgrade-preservation) before switching versions.
+
 ## Bundled defaults
 
 Compare your files to the [startup settings](https://github.com/ElapsedDev/AtlasFactions/blob/main/core/src/main/resources/config.yml),

@@ -12,3 +12,5 @@ Use these tools for diagnostics, moderation, and map administration. Individual 
 | `/f pm <player> <power>`, `/f permanentpower <faction> <power>`, `/f powerboost <type> <name> <amount>` | Adjust player power, faction permanent power, or a power boost. Use `player` or `faction` as the boost target type. |
 | `/f wand give [player]`, `/f wand claim <faction>` | Issue a selection wand and assign the selected chunks to a faction. |
 | `/f safeunclaimall [world]`, `/f warunclaimall [world]` | Remove SafeZone or WarZone claims for the chosen world. |
+
+![The version command identifies the Atlas Factions Community Edition in chat.](../assets/gameplay/staff-commands.png)

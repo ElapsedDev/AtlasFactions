@@ -112,6 +112,20 @@ Only schedulers that own all players during disable can enable compass overrides
 keeps action-bar and chat guidance available without changing compass targets.
 The JSON writer receives the alert history snapshot without live locations or player objects.
 
+## Progression and warp prompts
+
+Reward calculations record completion and credit faction points under the faction lock.
+The save path takes the same lock for the snapshot. After the update, announcements run on
+each recipient's entity scheduler and optional achievement commands run on the global scheduler.
+Perk changes take the faction registry lock before the faction lock so a raid cannot start
+between checking the two raid flags and updating the selection.
+
+Each warp password attempt has its own prompt. The asynchronous chat listener cancels the
+reply and claims that prompt before scheduling validation on the player's entity scheduler.
+The timeout competes for the same prompt. A late callback cannot clear a newer attempt.
+The entity task rechecks the connection and destination even when a travel bonus removes
+the entire warmup. Paid menu trips recheck the destination before withdrawing the fee.
+
 ## Player-head lookups
 
 Player-head rendering never performs remote work on a server, region, or entity owner. A cache

@@ -50,8 +50,10 @@ public class FactionUpgradeMenu extends Menu {
 
         for (MenuEntry.Upgrade entry : menuSettings.getUpgradeItems()) {
             UpgradeType upgradeType = entry.getType();
-            int currentLevel = faction.getUpgrade(upgradeType).getLevel();
             if (!upgradeSettings.getUpgrades().containsKey(upgradeType)) continue;
+            FactionUpgrade effective = faction.getUpgrade(upgradeType);
+            if (effective == null) continue;
+            int currentLevel = effective.getLevel();
 
             int maxLevels = upgradeSettings.getUpgrades().get(upgradeType).size() - 1;
             FactionUpgrade currentUpgrade = upgradeSettings.getUpgrades().get(upgradeType).get(currentLevel);
@@ -73,13 +75,17 @@ public class FactionUpgradeMenu extends Menu {
                         new Refactor("<current-chance>", currentUpgrade.getChance())
                 );
             } else {
+                int bonus = effective.getExpansion() - currentUpgrade.getExpansion();
+                long nextExpansion = Math.min(Integer.MAX_VALUE, (long) nextUpgrade.getExpansion() + bonus);
                 showcase = ItemLibrary.getInstance().create(
                         entry,
                         new Refactor("<current-level>", currentLevel),
                         new Refactor("<max-level>", maxLevels),
                         new Refactor("<cost>", currentLevel >= maxLevels ? "Maxed Out" : String.valueOf(nextUpgrade.getCost())),
-                        new Refactor("<next-expansion>", nextUpgrade.getExpansion()),
-                        new Refactor("<current-expansion>", currentUpgrade.getExpansion())
+                        new Refactor("<next-expansion>", nextExpansion),
+                        new Refactor("<current-expansion>", effective.getExpansion()),
+                        new Refactor("<purchased-expansion>", currentUpgrade.getExpansion()),
+                        new Refactor("<perk-expansion>", bonus)
                 );
             }
 

@@ -370,6 +370,20 @@ finishing a mission and unlocking a quest, competing point purchases and target 
 quest. The full release check exercises shop gates, JSON recovery, snapshots after reward edits,
 the packaged Gateway and webhook subscriptions.
 
+Run the focused achievement, perk and warp checks with the following commands.
+
+```sh
+./gradlew :core:mockTest --tests '*FactionRewardsTest' --tests '*PerkWarpTest'
+./gradlew :core:mockTest --tests '*CompetitiveRankingMockTest' --tests '*CompetitiveScansMockTest'
+./gradlew :storage:json:test --tests '*JSONFactionsStoreTest' --tests '*JSONFPlayersStoreTest'
+```
+
+These tests cover seasonal and permanent rewards, unique contributors, verified leads, raid locks,
+perk restrictions, shop prices, warp capacity and JSON recovery. Travel scenarios include retries,
+timeouts, destination changes, interrupted trips, declined payments and refunds. The gameplay
+tests simulate the economy provider and EssentialsX. For a live release check, confirm the balance
+after a cancelled paid warp and verify the home delay with your installed teleport provider.
+
 ## AtlasGateway
 
 Run `./gradlew :gateway:test` for request authentication, replay checks, scope enforcement,

@@ -29,6 +29,14 @@ FEATURE_PAGES = (
     "faction-upgrades", "faction-progression", "faction-missions", "faction-top", "faction-logs-and-inspection",
     "faction-strikes", "staff-commands", "faction-payout-contact", "faction-disguise",
 )
+GAMEPLAY_CAPTURES = (
+    "achievements", "alternate-accounts", "base-regions-and-shields", "contributions", "coordination", "diplomacy",
+    "experience-vault", "faction-bank", "faction-chat-and-rules", "faction-chest-and-vaults", "faction-dashboard",
+    "faction-disguise", "faction-logs-and-inspection", "faction-missions", "faction-payout-contact", "faction-points",
+    "faction-profiles", "faction-roster", "faction-shop", "faction-strikes", "faction-upgrades", "flight-and-player-settings",
+    "homes-and-warps", "invitations-and-bans", "land-claims-and-power", "perk-raid-lock", "perks", "pvp", "raid",
+    "raid-claims", "raid-timers-and-grace", "ranks-and-permissions", "staff-commands", "tnt-fill", "tnt-vault", "west-wall",
+)
 ROOT_FILES = (".gitbook.yaml", ".github/workflows/verify.yml", ".gitattributes", ".gitignore", "README.md", "CHANGELOG.md", "LICENSE", "build.gradle",
               "settings.gradle", "gradlew", "gradlew.bat", "gradle/libs.versions.toml",
               "gateway/deploy/compose.yaml", "gateway/deploy/egg-atlasgateway.json",
@@ -43,6 +51,7 @@ def public_files():
     files.update(ROOT / name for name in WIKI_FILES)
     files.update(ROOT / "docs" / (name + ".md") for name in DOCS)
     files.update(ROOT / "docs/assets/showcase" / name for name in SHOWCASE_FILES)
+    files.update(ROOT / "docs/assets/gameplay" / (slug + ".png") for slug in GAMEPLAY_CAPTURES)
     files.update(ROOT / "docs/features" / (slug + ".md") for slug in FEATURE_PAGES)
     files.update(ROOT / "docs/features/menus" / name for name in ("shop-layout.png", "tnt-fill-layout.png"))
     files.add(ROOT / "docs/AtlasFactions-Feature-Guide.pdf")

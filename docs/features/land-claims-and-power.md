@@ -10,6 +10,10 @@ Each claim assigns a Minecraft chunk to a faction. Check the map and your power 
 | `/f power [player]`, `/f lowpower` | Check power or find members with low power. |
 | `/f owner [player]`, `/f ownerlist` | Manage or display the owners assigned to the current claim. |
 
+Run `/f showclaims` to check which chunks your faction owns. Here the player has full power and the faction owns one chunk.
+
+![Chat shows 100 out of 100 power and one claim at chunk 0, 0.](../assets/gameplay/land-claims-and-power.png)
+
 Use `/f owner <player>` to add or remove a member. An unknown name leaves the claim unchanged. With no name, `/f owner` assigns you to an unowned claim or clears all owners from an owned claim.
 
 The owned claim limit counts chunks with named owners. You can edit existing owners at the limit. Removing the last owner frees a slot and restores the usual faction rules for unclaiming that chunk.

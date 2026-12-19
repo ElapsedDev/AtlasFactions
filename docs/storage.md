@@ -44,6 +44,8 @@ JSON is the default and first-class single-server backend. It must support all f
 without MySQL or Redis. The bundled configuration selects it explicitly with
 `storage.backend: json`.
 
+Player saves retain the existing `enteringPassword` and `enteringPasswordWarp` fields in `players.json`. The active prompt belongs to the current connection. Loading player data clears the prompt so a restart cannot consume the player's first chat message as a warp password. Saving during a prompt leaves the live attempt active.
+
 ### Save process
 
 The file engine and ordered writer are implemented in `:storage:json`. Every active
@@ -122,10 +124,10 @@ miscellaneous state contain an opaque `featureData` object with stable lowercase
 atlasfactions:<feature>
 ```
 
-Builds released from this baseline preserve every value inside that object even when they do not
-understand the owning feature. An older build can therefore load and save the shared faction data
-while leaving newer feature state dormant. Returning to the newer build makes that retained state
-available again.
+An older build preserves feature keys it does not recognize. A build that recognizes a key can
+rewrite its contents on save. For example, a build that supports only levels and quests can drop
+achievement history and perk selections when it rewrites progression. Back up the full data
+directory before upgrading. If you roll back, restore a matching backup with the server stopped.
 
 Member activity and contribution totals live in each faction's
 `featureData["atlasfactions:member-stats"]`, keyed by player UUID. The optional entry holds
@@ -138,6 +140,17 @@ The optional `featureData["atlasfactions:progression"]` entry stores the current
 highest rewarded level, member credit, source limits, repeat-victim cooldowns and quest
 windows. Saves capture progression and the faction point balance together. Factions without
 the entry start at level zero. Disabling progression preserves recorded totals.
+
+Two optional fields extend that same entry in `factions.json`. Existing saves need no conversion.
+
+| Field | What survives a restart |
+| --- | --- |
+| `achievements` | Progress by achievement ID, fixed source, target, permanence, XP and points, member credit and completion time. A Faction Top record keeps its best run. A new run needs fresh scans. |
+| `perks` | Selected IDs in activation order and the next allowed change time in Unix milliseconds. The current settings determine which bonuses apply. |
+
+The server validates these fields when present. Missing completion times or change timers in
+saved entries trigger the usual backup recovery. See [season changes](features/faction-progression.md#objectives-and-resets)
+before resetting progress.
 
 Quest windows store the target and rewards from the first contribution and retain actual payouts
 until reset. Earlier windows without these fields keep their progress and completion state. An

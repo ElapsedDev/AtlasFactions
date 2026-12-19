@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
@@ -125,6 +125,19 @@ test('examples reject unknown settings, invalid nested list fields and quoted bo
     assert.throws(() => checkExample({ quests: [{ total: 1 }] }, schema, 'progression'), /Unknown.*total/)
 })
 
+test('reward examples allow optional fields from later rows and still check their names and types', () => {
+    const defaults = { 'factions.yml': { progression: {
+        achievements: { entries: [{ id: 'bronze' }, { id: 'gold', badge: 'Sentinel' }] },
+        perks: { entries: [{ id: 'watch' }, { id: 'elite', achievement: 'gold' }] }
+    } } }
+    const achievement = '# factions.yml > progression.achievements.entries\n- id: angler\n  badge: Angler'
+    const perk = '# factions.yml > progression.perks.entries\n- id: harbor\n  achievement: angler'
+    checkYaml(achievement, defaults)
+    checkYaml(perk, defaults)
+    assert.throws(() => checkYaml(achievement.replace('badge:', 'badges:'), defaults), /Unknown.*badges/)
+    assert.throws(() => checkYaml(perk.replace('angler', '12'), defaults), /Wrong type.*achievement/)
+})
+
 test('the README Documentation button opens the published wiki at its configured base', () => {
     const readme = readFileSync('README.md', 'utf8')
     const button = readme.match(/\[!\[Documentation\]\(([^)]+)\)\]\(([^)]+)\)/)
@@ -133,21 +146,34 @@ test('the README Documentation button opens the published wiki at its configured
     assert.equal(button[2], 'https://elapseddev.github.io' + wiki.base)
 })
 
-test('the README previews use the full wiki captures and link to the published showcase', () => {
-    const readme = readFileSync('README.md', 'utf8')
-    const guide = readFileSync('docs/showcase.md', 'utf8')
-    assert.ok(readme.includes('](https://elapseddev.github.io' + wiki.base + 'showcase.html)'))
+function screenshots(markdown) {
     const captures = new Set()
-    for (const [, file] of guide.matchAll(/!\[[^\]]+\]\((assets\/showcase\/[\w-]+\.png)\)/g)) {
+    for (const [, alt, file] of markdown.matchAll(/!\[([^\]]*)\]\((?:docs\/|\.\.\/)?(assets\/(?:showcase|gameplay)\/[\w-]+\.png)\)/g)) {
+        assert.ok(alt.trim(), 'Missing screenshot description for ' + file)
         const png = readFileSync('docs/' + file)
         assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', file)
         assert.equal(png.readUInt32BE(16) * 2, png.readUInt32BE(20) * 3, file + ' must fit the 3:2 preview')
         captures.add(file)
     }
-    assert.equal(captures.size, 6)
-    const previews = [...readme.matchAll(/!\[[^\]]+\]\(docs\/(assets\/showcase\/[\w-]+\.png)\)/g)]
-    assert.ok(previews.length > 0)
-    for (const [, file] of previews) assert.ok(captures.has(file), file)
+    return captures
+}
+
+test('each feature guide illustrates the in-game controls or response', () => {
+    for (const file of readdirSync('docs/features').filter(name => name.endsWith('.md'))) {
+        const captures = screenshots(readFileSync(join('docs/features', file), 'utf8'))
+        assert.ok(captures.size, 'Missing in-game example for ' + file)
+    }
+})
+
+test('the README previews use the full wiki captures and link to the published showcase', () => {
+    const readme = readFileSync('README.md', 'utf8')
+    const guide = readFileSync('docs/showcase.md', 'utf8')
+    assert.ok(readme.includes('](https://elapseddev.github.io' + wiki.base + 'showcase.html)'))
+    const captures = screenshots(guide)
+    assert.equal(captures.size, 11)
+    const previews = screenshots(readme)
+    assert.equal(previews.size, 6)
+    for (const file of previews) assert.ok(captures.has(file), file)
 })
 
 test('checks relative, project-prefixed, published and fragment links on rendered HTML', t => {

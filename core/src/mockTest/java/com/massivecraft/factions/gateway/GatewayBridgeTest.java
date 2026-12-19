@@ -116,6 +116,38 @@ class GatewayBridgeTest extends GameplayTest {
     }
 
     @Test
+    void progressionSnapshotOmitsSecretObjectivesCommandTemplatesAndContributorIds() {
+        PlayerMock leader = player("Alice", Permission.CREATE, Permission.PERKS, Permission.PERKS_MANAGE);
+        Faction faction = create(leader, "Ember");
+        String ref = GatewaySnapshot.reference(faction);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.enabled", true);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.entries", List.of(
+                Map.of("id", "watch", "name", "Watch", "tier", "Bronze", "source", "wall-checks",
+                        "target", 3, "points", 2, "xp", 60),
+                Map.of("id", "secret", "name", "Surprise", "tier", "Gold", "source", "wall-checks",
+                        "target", 20, "points", 10, "xp", 10, "hidden", true),
+                Map.of("id", "catch", "name", "Catch", "tier", "Gold", "source", "fish",
+                        "target", 20, "points", 10, "xp", 10, "commands", List.of("private-reward <player>"))));
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.perks.enabled", true);
+        AtlasConfig.getInstance().reload();
+        Progression.record(faction, member(leader), ProgressSource.WALL_CHECKS, 3);
+        dispatch(leader, "perks activate watchtower");
+        JsonObject shared = gson.toJsonTree(GatewaySnapshot.capture(ref, false)).getAsJsonObject()
+                .getAsJsonObject("progression");
+        assertEquals(2, shared.getAsJsonArray("achievements").size());
+        assertTrue(shared.getAsJsonArray("achievements").get(0).getAsJsonObject().get("complete").getAsBoolean());
+        assertFalse(shared.toString().contains("secret"));
+        assertFalse(shared.toString().contains("private-reward"));
+        assertFalse(shared.toString().contains(member(leader).getId()));
+        assertEquals(1, shared.get("perkSlots").getAsInt());
+        assertTrue(shared.getAsJsonArray("perks").get(0).getAsJsonObject().get("active").getAsBoolean());
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.gateway", false);
+        AtlasConfig.getInstance().reload();
+        assertFalse(GatewaySnapshot.capture(ref, false).containsKey("progression"));
+    }
+
+    @Test
     void progressIsOptInAndIndividualXpRequiresBothSharingSettings() {
         PlayerMock leader = player("Alice", Permission.CREATE);
         Faction faction = create(leader, "Ember");
@@ -438,7 +470,8 @@ class GatewayBridgeTest extends GameplayTest {
     @Test
     void publishesCommittedEventsOnlyAndWithholdsCoordinates() throws Exception {
         PlayerMock leader = player("Alice", Permission.CREATE, Permission.CHECK_WALLS, Permission.CHECK_BUFFERS,
-                Permission.ALERT, Permission.PING, Permission.RALLY_SET, Permission.RALLY_CLEAR);
+                Permission.ALERT, Permission.PING, Permission.RALLY_SET, Permission.RALLY_CLEAR,
+                Permission.PERKS, Permission.PERKS_MANAGE);
         Faction faction = create(leader, "Ember");
         String ref = GatewaySnapshot.reference(faction);
         List<String> recorded = new CopyOnWriteArrayList<>();
@@ -460,6 +493,12 @@ class GatewayBridgeTest extends GameplayTest {
             ConfigurationTestFiles.set(plugin, "factions.yml", "wall-checks.require-location", false);
             ConfigurationTestFiles.set(plugin, "factions.yml", "buffer-checks.require-location", false);
             ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
+            ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.enabled", true);
+            ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.entries", List.of(
+                    Map.of("id", "level-one", "name", "Outpost", "source", "level", "tier", "Bronze",
+                            "target", 1, "points", 2, "xp", 0)));
+            ConfigurationTestFiles.set(plugin, "factions.yml", "progression.perks.enabled", true);
+            ConfigurationTestFiles.set(plugin, "factions.yml", "progression.perks.change-cooldown-seconds", 0);
             ConfigurationTestFiles.set(plugin, "factions.yml", "progression.quests",
                     List.of(Map.of("id", "watch", "name", "Watch", "source", "wall-checks", "period", "daily",
                             "target", 1, "minimum-level", 0, "points", 2, "xp", 95)));
@@ -468,6 +507,10 @@ class GatewayBridgeTest extends GameplayTest {
             dispatch(leader, "check walls");
             dispatch(leader, "check walls");
             dispatch(leader, "check buffers");
+            dispatch(leader, "perks activate watchtower");
+            dispatch(leader, "perks activate watchtower");
+            dispatch(leader, "perks reset");
+            dispatch(leader, "perks reset");
             dispatch(leader, "alert #unknown");
             dispatch(leader, "alert Take cover");
             dispatch(leader, "ping");
@@ -483,7 +526,7 @@ class GatewayBridgeTest extends GameplayTest {
             ticks(45);
             await(() -> recorded.contains("BUFFERS_OVERDUE"));
             for (String type : new String[] {"WALLS_CHECKED", "BUFFERS_CHECKED", "WALLS_OVERDUE", "BUFFERS_OVERDUE",
-                    "LEVEL_UP", "QUEST_COMPLETED",
+                    "LEVEL_UP", "QUEST_COMPLETED", "ACHIEVEMENT_UNLOCKED", "PERK_ACTIVATED", "PERKS_RESET",
                     "ALERT", "PING", "RALLY_SET", "BANK", "MEMBER_JOINED", "PROMOTED", "DEMOTED", "MEMBER_LEFT"}) {
                 assertEquals(1, Collections.frequency(recorded, type), type);
             }

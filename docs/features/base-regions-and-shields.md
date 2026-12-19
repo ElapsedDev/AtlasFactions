@@ -8,6 +8,8 @@ Mark the part of your own territory that counts as your base, then choose its sh
 | `/f shield` | Open the shield menu, select a start time, and confirm the change. |
 | `/f lockshield`, `/f resetshield <faction>` | Staff controls for locking shield changes or clearing a faction's shield. |
 
+![The shield clock offers a five-hour window from 11 am to 4 pm.](../assets/gameplay/base-regions-and-shields.png)
+
 An active shield is checked for explosions in the base region. Owners can set the delay before a shield change takes effect with `shield-settings.pending-time` in `menus.yml`.
 
 The selected chunks survive a restart. If an older build lost the selection, your land claims

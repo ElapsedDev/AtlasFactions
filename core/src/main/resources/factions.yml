@@ -142,6 +142,41 @@ progression:
     - {id: catch, name: "Fresh catch", period: daily, source: fish, target: 10, minimum-level: 0, xp: 20, points: 2}
     - {id: patrol, name: "Buffer patrol", period: weekly, source: buffer-checks, target: 15, minimum-level: 0, xp: 75, points: 5}
     - {id: teamwork, name: "Mission crew", period: weekly, source: mission-completions, target: 5, minimum-level: 1, xp: 100, points: 10}
+  # Use a unique stable ID per tier. Optional commands run as console on first unlock.
+  achievements:
+    enabled: false
+    role: recruit
+    showcase: true
+    top-max-gap-seconds: 2700
+    entries:
+      - {id: watch-1, name: Sentinels, tier: Bronze, source: wall-checks, target: 10, xp: 20, points: 2}
+      - {id: watch-2, name: Sentinels, tier: Silver, source: wall-checks, target: 50, xp: 50, points: 5}
+      - {id: watch-3, name: Sentinels, tier: Gold, source: wall-checks, target: 100, xp: 100, points: 10, badge: Sentinel}
+      - {id: watch-4, name: Sentinels, tier: Legendary, source: wall-checks, target: 500, xp: 250, points: 25, title: Ever Vigilant, permanent: true}
+      - {id: crew, name: All Hands, tier: Bronze, source: contributors, target: 5, xp: 25, points: 2}
+      - {id: dedicated, name: Dedicated, tier: Silver, source: quests, target: 10, xp: 50, points: 5}
+      - {id: consistent, name: Consistent, tier: Gold, source: quest-streak, target: 7, xp: 100, points: 10, badge: Reliable}
+      - {id: rivals, name: Rivals, tier: Gold, source: enemy-kills, target: 50, xp: 100, points: 10}
+      - {id: dominion, name: Dominion, tier: Legendary, source: level, target: 4, xp: 0, points: 20, title: Sovereign}
+      - {id: summit, name: Summit, tier: Legendary, source: top-minutes, target: 60, xp: 200, points: 20, title: Champions, hidden: true}
+  perks:
+    enabled: false
+    role: recruit
+    manage-role: leader
+    change-cooldown-seconds: 86400
+    raid-lock: true
+    # Slots by level, starting at zero. The final count applies to higher levels.
+    slots: [0, 1, 2, 3, 3]
+    # Bonuses are percentages except for warps (extra destinations).
+    entries:
+      - {id: watchtower, name: Watchtower, category: Defense, minimum-level: 1, effect: check-xp, bonus: 20}
+      - {id: siege, name: Siege, category: Offense, minimum-level: 1, effect: raid-xp, bonus: 50}
+      - {id: merchant, name: Merchant, category: Economy, minimum-level: 2, effect: shop-discount, bonus: 10}
+      - {id: outposts, name: Outposts, category: Infrastructure, minimum-level: 2, effect: warps, bonus: 2}
+      - {id: scholars, name: Scholars, category: Progression, minimum-level: 2, effect: quest-xp, bonus: 20}
+      - {id: swift, name: Swift Travel, category: Utility, minimum-level: 3, effect: travel, bonus: 25}
+      - {id: endurance, name: Endurance, category: Progression, minimum-level: 4, effect: daily-limit, bonus: 20}
+      - {id: elite, name: Elite Watch, category: Defense, minimum-level: 4, achievement: watch-3, effect: check-xp, bonus: 40}
 
 coordination:
   enabled: true

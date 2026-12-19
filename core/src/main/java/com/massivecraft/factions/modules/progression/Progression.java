@@ -6,12 +6,14 @@ import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.ProgressionSettings;
+import com.massivecraft.factions.config.settings.RewardSettings.Effect;
 import com.massivecraft.factions.gateway.GatewayBridge;
 import com.massivecraft.factions.gateway.GatewayEvent;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.relation.Relation;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import java.util.Collections;
@@ -74,27 +76,86 @@ public final class Progression {
             if (award.getPoints() > 0) faction.addPoints(award.getPoints());
         }
 
+        publish(faction, member.getName(), settings, award);
+    }
+
+    public static int bonus(Faction faction, Effect effect) {
+        if (!(faction instanceof MemoryFaction) || !faction.isNormal()) return 0;
+        ProgressionSettings settings = AtlasConfig.getInstance().getFaction().getProgression();
+        if (settings == null || !settings.getRewards().isPerksEnabled()) return 0;
+        return ((MemoryFaction) faction).getProgress().bonus(settings, effect);
+    }
+
+    public static void top(Faction faction, ProgressionSettings settings, int minutes, long now) {
+        if (!(faction instanceof MemoryFaction) || !faction.isNormal()) return;
+        FactionProgress.Award award;
+        synchronized (faction) {
+            if (settings != AtlasConfig.getInstance().getFaction().getProgression()
+                    || FactionsPlugin.getInstance().isLocked()) return;
+            int capacity = Integer.MAX_VALUE - Math.max(0, faction.getPoints());
+            award = ((MemoryFaction) faction).getProgress().top(settings, minutes, now, capacity);
+            if (award == null) return;
+            if (award.getPoints() > 0) faction.addPoints(award.getPoints());
+        }
+        publish(faction, "", settings, award);
+    }
+
+    private static void publish(Faction faction, String player, ProgressionSettings settings, FactionProgress.Award award) {
         // Publish only after both the completion marker and native points have been committed.
         int remaining = award.getPoints();
         for (FactionProgress.Objective result : award.getCompleted()) {
             ProgressionSettings.Quest quest = result.getQuest();
             remaining -= result.getRewardPoints();
             if (settings.isGateway()) {
-                GatewayBridge.publish(faction, GatewayEvent.QUEST_COMPLETED, member.getName(), quest.getId());
+                GatewayBridge.publish(faction, GatewayEvent.QUEST_COMPLETED, player, quest.getId());
             }
             announce(faction, settings, TL.PROGRESSION_QUEST_COMPLETE, new Refactor("<name>", quest.getName()),
                     new Refactor("<xp>", result.getRewardXp()), new Refactor("<points>", result.getRewardPoints()),
                     new Refactor("<streak>", result.getStreak()));
+        }
+        for (AchievementHistory.Entry result : award.getUnlocked()) {
+            remaining -= result.getRewardPoints();
+            String id = result.getAchievement().getId();
+            if (settings.isGateway()) GatewayBridge.publish(faction, GatewayEvent.ACHIEVEMENT_UNLOCKED, player, id);
+            announce(faction, settings, TL.PROGRESSION_ACHIEVEMENT, new Refactor("<name>", result.getAchievement().getName()),
+                    new Refactor("<tier>", result.getAchievement().getTier()), new Refactor("<xp>", result.getRewardXp()),
+                    new Refactor("<points>", result.getRewardPoints()));
+            if (!result.getAchievement().getCommands().isEmpty()) {
+                FactionsPlugin.getInstance().getTaskScheduler().runGlobal("achievement-" + faction.getId() + "-" + id,
+                        () -> dispatch(faction, settings, result, player));
+            }
         }
         for (int number = award.getFirstLevel(); number <= award.getLastLevel(); number++) {
             ProgressionSettings.Level level = settings.getLevels().get(number - 1);
             int credited = Math.min(remaining, level.getPoints());
             remaining -= credited;
             if (settings.isGateway()) {
-                GatewayBridge.publish(faction, GatewayEvent.LEVEL_UP, member.getName(), Integer.toString(number));
+                GatewayBridge.publish(faction, GatewayEvent.LEVEL_UP, player, Integer.toString(number));
             }
             announce(faction, settings, TL.PROGRESSION_LEVEL_UP, new Refactor("<level>", number),
                     new Refactor("<name>", level.getName()), new Refactor("<points>", credited));
+        }
+    }
+
+    private static void dispatch(Faction faction, ProgressionSettings settings, AchievementHistory.Entry entry,
+                                 String player) {
+        FactionsPlugin plugin = FactionsPlugin.getInstance();
+        for (String template : entry.getAchievement().getCommands()) {
+            if (settings != AtlasConfig.getInstance().getFaction().getProgression() || plugin.isLocked()
+                    || !faction.getId().matches("[0-9]+")
+                    || (template.contains("<player>") && !player.matches("[a-zA-Z0-9_]{1,16}"))) {
+                plugin.getLogger().warning("Skipped achievement command for " + entry.getAchievement().getId());
+                return;
+            }
+            String command = template.replace("<faction-id>", faction.getId()).replace("<player>", player);
+            try {
+                if (Bukkit.dispatchCommand(Bukkit.getConsoleSender(), command)) continue;
+            } catch (RuntimeException failure) {
+                plugin.getLogger().warning("Achievement command failed with " + failure.getClass().getSimpleName());
+            }
+            // External commands may have partially succeeded. Never replay the batch automatically.
+            plugin.getLogger().warning("Review achievement " + entry.getAchievement().getId() + " for faction " + faction.getId());
+            return;
         }
     }
 

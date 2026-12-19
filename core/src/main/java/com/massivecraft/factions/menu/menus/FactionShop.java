@@ -6,11 +6,13 @@ import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.MenuEntry;
 import com.massivecraft.factions.config.settings.MenuSettings;
+import com.massivecraft.factions.config.settings.RewardSettings.Effect;
 import com.massivecraft.factions.item.ItemLibrary;
 import com.massivecraft.factions.menu.Menu;
 import com.massivecraft.factions.menu.MenuType;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.modules.progression.Progression;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.Permission;
 import org.bukkit.Bukkit;
@@ -28,6 +30,7 @@ public class FactionShop extends Menu {
     private final FPlayer member;
     private final Faction faction;
     private MenuSettings displayedSettings;
+    private int displayedDiscount;
 
     public FactionShop(Player player) {
         super(
@@ -45,26 +48,32 @@ public class FactionShop extends Menu {
 
     public void init() {
         MenuSettings settings = AtlasConfig.getInstance().getMenu();
-        if (displayedSettings == settings) return;
+        int discount = Progression.bonus(faction, Effect.SHOP_DISCOUNT);
+        if (displayedSettings == settings && displayedDiscount == discount) return;
+        displayedDiscount = discount;
         displayedSettings = settings;
         clearExecutors();
         getInventory().clear();
         for (MenuEntry.Shop item : settings.getShopItems()) {
             if (item.getSlot() >= getInventory().getSize()) continue;
+            int cost = price(item, discount);
             setItem(item.getSlot(), ItemLibrary.getInstance().create(item,
-                    line -> formatPrice(line, item)), event -> purchase(settings, item));
+                    line -> formatPrice(line, item, cost)), event -> purchase(settings, item, cost));
         }
     }
 
-    private String formatPrice(String line, MenuEntry.Shop item) {
-        int cost = item.getCost();
+    private int price(MenuEntry.Shop item, int discount) {
+        return item.getCost() - (int) ((long) item.getCost() * discount / 100);
+    }
+
+    private String formatPrice(String line, MenuEntry.Shop item, int cost) {
         // Older bundled offers used a literal number in this line.
         if (line.matches("&6&l\\* &ePrice: &f[0-9]+ Points")) return "&6&l* &ePrice: &f" + cost + " Points";
         return line.replace("<cost>", Integer.toString(cost))
                 .replace("<level>", Integer.toString(item.getMinimumLevel()));
     }
 
-    private void purchase(MenuSettings settings, MenuEntry.Shop item) {
+    private void purchase(MenuSettings settings, MenuEntry.Shop item, int cost) {
         AtlasConfig config = AtlasConfig.getInstance();
         if (config.getMenu() != settings || !config.getFaction().isFactionShopCommand()
                 || !faction.isNormal() || member.getFaction() != faction || !player.isOnline()
@@ -94,8 +103,11 @@ public class FactionShop extends Menu {
             commands.add(command);
         }
 
-        int cost = item.getCost();
         synchronized (faction) {
+            if (cost != price(item, Progression.bonus(faction, Effect.SHOP_DISCOUNT))) {
+                TL.COMMAND_SHOP_UNAVAILABLE.send(player);
+                return;
+            }
             if (faction.getPoints() < cost) {
                 TL.COMMAND_SHOP_NOTENOUGH.send(player);
                 return;
@@ -108,7 +120,7 @@ public class FactionShop extends Menu {
                 // Bukkit reports command lookup and dispatch. The executor's return value is not exposed.
                 if (Bukkit.dispatchCommand(Bukkit.getConsoleSender(), commands.get(index))) continue;
             } catch (RuntimeException failure) {
-                review(item, index, failure.getClass().getSimpleName());
+                review(item, cost, index, failure.getClass().getSimpleName());
                 return;
             }
             if (index == 0) {
@@ -117,7 +129,7 @@ public class FactionShop extends Menu {
                 }
                 TL.COMMAND_SHOP_UNAVAILABLE.send(player);
             } else {
-                review(item, index, "dispatch rejected");
+                review(item, cost, index, "dispatch rejected");
             }
             return;
         }
@@ -134,11 +146,11 @@ public class FactionShop extends Menu {
         return Bukkit.getHelpMap().getHelpTopic("/" + label) != null;
     }
 
-    private void review(MenuEntry.Shop item, int index, String reason) {
+    private void review(MenuEntry.Shop item, int cost, int index, String reason) {
         // An earlier command or the throwing plugin may already have granted the reward.
         TL.print(Level.SEVERE, "Shop delivery needs review for faction " + faction.getId()
                 + ", player " + player.getUniqueId() + ", offer " + item.getId()
-                + ", cost " + item.getCost() + ", command " + (index + 1) + "/" + item.getCommands().size()
+                + ", cost " + cost + ", command " + (index + 1) + "/" + item.getCommands().size()
                 + " (" + reason + "). Points retained. Check delivery before refunding.");
         TL.COMMAND_SHOP_REVIEW.send(player);
     }

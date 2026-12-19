@@ -2,7 +2,14 @@
 
 Run `/f shop` to open the inventory shop. A purchase spends the team's faction points. The reward commands run for the member who clicked the item.
 
+![The Creeper Egg offer shows a price of five points and a quantity of three.](../assets/gameplay/faction-shop.png)
+
+<details>
+<summary>Example layout with a third offer</summary>
+
 ![Example layout with a configured third reward in slot 16.](menus/shop-layout.png)
+
+</details>
 
 | Bundled offer | Price and delivery |
 | --- | --- |
@@ -17,6 +24,8 @@ Each entry in `menus.yml` under `shop-settings.items` needs a slot, display item
 An explicit item list replaces the bundled offers. Atlas leaves missing prices and commands unset so a partial definition cannot charge for a different reward. Replace any hardcoded prices in custom lore with `<cost>`.
 
 For an optional [faction level](faction-progression.md) requirement, set `minimum-level` on the offer and use `<level>` in its lore. The shop checks the current level before charging. Omit the setting or use zero for unrestricted offers. A positive requirement keeps the offer locked while levels are disabled.
+
+The bundled [Merchant perk](faction-progression.md#perks) takes 10% off point prices. The shop rounds the saving down, so the 500-point hoe costs 450 points and the 5-point egg still costs 5. If the price changes between display and purchase, the shop rejects the old price without spending points. Reopen the offer to see its current cost.
 
 Test each command as console with your installed plugins and server version. Atlas checks every command label before spending points. Bukkit can report a successful dispatch even when a registered command returns `false` or prints usage. Later commands can still run. The shop confirms submission only. Check actual delivery in the receiving plugin.
 

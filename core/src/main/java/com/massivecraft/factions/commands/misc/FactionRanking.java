@@ -25,7 +25,15 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-final class FactionRanking implements Runnable {
+public final class FactionRanking implements Runnable {
+
+    public static Faction verifiedLeader() {
+        List<Entry> ranked = entries(false);
+        if (ranked.isEmpty() || ranked.get(0).getScore() <= 0
+                || (ranked.size() > 1 && ranked.get(0).getScore() == ranked.get(1).getScore())) return null;
+        for (Entry entry : ranked) if (!entry.getValue().isVerified()) return null;
+        return Factions.getInstance().getFactionById(ranked.get(0).getId());
+    }
 
     private final NumberFormat format = NumberFormat.getNumberInstance(Locale.US);
     private List<String> previousOrder = Collections.emptyList();

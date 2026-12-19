@@ -64,7 +64,10 @@ public class JSONFPlayersStore implements FPlayersStore {
 
     @Override
     public Map<String, FPlayer> load() {
-        return new HashMap<>(storage.load());
+        Map<String, FPlayer> players = new HashMap<>(storage.load());
+        // The save validator also runs on detached snapshots. Only clear expired sessions on actual load.
+        players.values().forEach(player -> player.setEnteringPassword(false, ""));
+        return players;
     }
 
     @Override

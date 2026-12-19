@@ -17,6 +17,7 @@ import com.massivecraft.factions.modules.checks.DefenseChecks;
 import com.massivecraft.factions.modules.coordination.Alert;
 import com.massivecraft.factions.modules.coordination.Coordination;
 import com.massivecraft.factions.modules.progression.FactionProgress;
+import com.massivecraft.factions.modules.progression.PerkSelection;
 import com.massivecraft.factions.modules.progression.ProgressSource;
 import com.massivecraft.factions.persist.store.StorageTestSupport;
 import com.massivecraft.factions.storage.json.JsonStorageException;
@@ -187,6 +188,9 @@ class JSONFactionsStoreTest {
         JsonObject saved = StorageTestSupport.readVersionedData(file).getAsJsonObject("10");
         assertFalse(saved.has("progress"));
         assertEquals(2, saved.getAsJsonObject("featureData").getAsJsonArray("other:flags").size());
+        JsonObject history = saved.getAsJsonObject("featureData").getAsJsonObject("atlasfactions:progression");
+        assertFalse(history.has("achievements"));
+        assertFalse(history.has("perks"));
         assertEquals(15, saved.getAsJsonObject("featureData").getAsJsonObject("atlasfactions:progression")
                 .get("xp").getAsInt());
         JSONFaction restored = (JSONFaction) store.load().get("10");
@@ -208,6 +212,56 @@ class JSONFactionsStoreTest {
         assertNull(next.contribute(rules, ProgressSource.ENEMY_KILLS, id, 1, other, now + 20000));
         assertEquals(20, next.totalXp(rules));
         assertEquals(15, progress.totalXp(rules));
+    }
+
+    @Test
+    void achievementsAndPerkCooldownSurviveSnapshotsAndRejectLostMarkers() throws Exception {
+        File file = temporaryDirectory.resolve("rewards.json").toFile();
+        Files.write(file.toPath(), "{\"10\":{\"tag\":\"Atlas\"}}".getBytes(StandardCharsets.UTF_8));
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        Map<String, Faction> loaded = store.load();
+        JSONFaction faction = (JSONFaction) loaded.get("10");
+        YamlConfiguration config = new YamlConfiguration();
+        config.loadFromString("enabled: true\nlevels-enabled: true\nquests-enabled: false\nseason: winter\n"
+                + "level-role: recruit\nquest-role: recruit\nrepeat-victim-seconds: 0\n"
+                + "streak-bonus-xp: 0\nstreak-bonus-limit: 0\nquests: []\n"
+                + "sources:\n  - {source: fish, xp: 5, daily-limit: 20, cooldown-seconds: 0}\n"
+                + "levels:\n  - {name: First, xp: 10, points: 2}\n"
+                + "achievements:\n  enabled: true\n  entries:\n"
+                + "    - {id: catch, name: Catch, tier: Gold, source: fish, target: 2, xp: 5, points: 3, permanent: true}\n"
+                + "perks:\n  enabled: true\n  slots: [0, 1]\n  entries:\n"
+                + "    - {id: swift, name: Swift, category: Travel, effect: travel, minimum-level: 1, bonus: 20}\n");
+        ProgressionSettings rules = new ProgressionSettings(config);
+        long now = 1735732800000L;
+        String id = UUID.randomUUID().toString();
+        FactionProgress progress = faction.getProgress();
+        assertNull(progress.contribute(rules, ProgressSource.FISH, id, 1, null, now));
+        JSONFaction snapshot = faction.snapshotForSave(gson, now);
+        faction.addPoints(progress.contribute(rules, ProgressSource.FISH, id, 1, null, now).getPoints());
+        assertEquals(PerkSelection.Result.ACTIVATED, progress.changePerk(rules, "swift", now, false));
+        assertEquals(1, snapshot.getProgress().view(rules, id, now).getAchievements().get(0).getProgress());
+        store.save(loaded, true);
+        JSONFaction restored = (JSONFaction) store.load().get("10");
+        FactionProgress next = restored.getProgress();
+        assertEquals(5, restored.getPoints());
+        assertEquals(progress.view(rules, id, now), next.view(rules, id, now));
+        assertTrue(next.view(rules, id, now).getPerks().getChoices().get(0).isActive());
+        assertEquals(PerkSelection.Result.COOLDOWN, next.changePerk(rules, null, now + 1, false));
+        assertNull(next.contribute(rules, ProgressSource.FISH, id, 1, null, now + 1));
+        assertEquals(20, next.totalXp(rules));
+
+        JsonObject data = StorageTestSupport.readVersionedData(file);
+        JsonObject history = data.getAsJsonObject("10").getAsJsonObject("featureData")
+                .getAsJsonObject("atlasfactions:progression");
+        JsonObject achievement = history.getAsJsonObject("achievements").getAsJsonObject("catch");
+        achievement.remove("completedAt");
+        File damaged = temporaryDirectory.resolve("damaged.json").toFile();
+        Files.write(damaged.toPath(), gson.toJson(data).getBytes(StandardCharsets.UTF_8));
+        assertThrows(JsonStorageException.class, new JSONFactionsStore(damaged, gson)::load);
+        achievement.addProperty("completedAt", now);
+        history.getAsJsonObject("perks").remove("nextChange");
+        Files.write(damaged.toPath(), gson.toJson(data).getBytes(StandardCharsets.UTF_8));
+        assertThrows(JsonStorageException.class, new JSONFactionsStore(damaged, gson)::load);
     }
 
     @Test

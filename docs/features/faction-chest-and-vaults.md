@@ -8,6 +8,8 @@ Use the chest for shared items and the vault menu for balances. Leaders can gran
 | `/f vault` | Choose the money, experience, or TNT balance. Each has its own transfer controls and corresponding commands. |
 | `/f invsee <player>` | Inspect an online teammate's inventory when authorized. |
 
+![Ember’s shared chest has nine empty slots above the player’s personal inventory.](../assets/gameplay/faction-chest-and-vaults.png)
+
 The chest title uses `chest-settings.title` in `factions.yml`. After a faction rename or a title
 change, everyone viewing the chest keeps sharing the same inventory. The new title appears
 on the next open after all viewers close it. Chest records continue under the same faction.

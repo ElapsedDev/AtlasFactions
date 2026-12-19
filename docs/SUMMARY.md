@@ -53,7 +53,7 @@
 * [Faction bank](features/faction-bank.md)
 * [Experience vault](features/experience-vault.md)
 * [Faction points](features/faction-points.md)
-* [Levels and quests](features/faction-progression.md)
+* [Levels, quests, achievements and perks](features/faction-progression.md)
 * [Faction Shop](features/faction-shop.md)
 * [Faction upgrades](features/faction-upgrades.md)
 * [Faction missions](features/faction-missions.md)

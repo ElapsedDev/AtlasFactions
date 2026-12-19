@@ -45,22 +45,23 @@ public class CmdSetFWarp extends FCommand {
         }
 
         String warp = context.argAsString(0);
+        String password = context.argAsString(1);
+        FactionWarp data = new FactionWarp(warp, context.player.getLocation(), password != null ? password : "",
+                ItemLibrary.getInstance().create(ItemIcons.WARP_DEFAULT));
 
-        // Checks if warp with same name already exists and ignores maxWarp check if it does.
-        boolean warpExists = context.faction.isWarp(warp);
-
-        int maxWarps = context.faction.getUpgrade(UpgradeType.WARPS).getExpansion();
-        boolean tooManyWarps = maxWarps <= context.faction.getWarps().size();
-        if (tooManyWarps && !warpExists) {
-            TL.COMMAND_SETFWARP_LIMIT.send(context.player, new Refactor("<max>", maxWarps));
+        int limit;
+        boolean allowed;
+        synchronized (context.faction) {
+            limit = context.faction.getUpgrade(UpgradeType.WARPS).getExpansion();
+            int count = context.faction.getWarps().size();
+            // A lost perk preserves travel and deletion, but excess destinations cannot be repurposed.
+            allowed = count < limit || (count == limit && context.faction.isWarp(warp));
+            if (allowed) context.faction.setWarp(warp, data);
+        }
+        if (!allowed) {
+            TL.COMMAND_SETFWARP_LIMIT.send(context.player, new Refactor("<max>", limit));
             return;
         }
-
-        String password = context.argAsString(1);
-
-        FactionWarp data = new FactionWarp(warp, context.player.getLocation(), password != null ? password : "", ItemLibrary.getInstance().create(ItemIcons.WARP_DEFAULT));
-
-        context.faction.setWarp(warp, data);
 
         TL.COMMAND_SETFWARP_SET.send(context.player, new Refactor("<warp>", warp), new Refactor("<password>", password != null ? password : ""));
     }

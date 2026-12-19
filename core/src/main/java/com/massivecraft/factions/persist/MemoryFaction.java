@@ -12,6 +12,7 @@ import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.Records;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.RaidSettings;
+import com.massivecraft.factions.config.settings.RewardSettings.Effect;
 import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.event.FPlayerLeaveEvent;
@@ -25,6 +26,7 @@ import com.massivecraft.factions.modules.activity.MemberStats;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
 import com.massivecraft.factions.modules.coordination.Coordination;
 import com.massivecraft.factions.modules.progression.FactionProgress;
+import com.massivecraft.factions.modules.progression.Progression;
 import com.massivecraft.factions.modules.missions.Mission;
 import com.massivecraft.factions.modules.missions.MissionType;
 import com.massivecraft.factions.modules.permissions.Access;
@@ -671,11 +673,16 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     }
 
     public synchronized FactionUpgrade getUpgrade(UpgradeType upgrade) {
-        return AtlasConfig.getInstance()
+        FactionUpgrade base = AtlasConfig.getInstance()
                 .getUpgrade()
                 .getUpgrades()
                 .get(upgrade)
                 .get(this.upgrades.get(upgrade.name()));
+        if (upgrade != UpgradeType.WARPS || base == null) return base;
+        int extra = Progression.bonus(this, Effect.WARPS);
+        if (extra == 0) return base;
+        int capacity = (int) Math.min(Integer.MAX_VALUE, (long) base.getExpansion() + extra);
+        return new FactionUpgrade(base.getLevel(), capacity, base.getCost());
     }
 
     @Override
