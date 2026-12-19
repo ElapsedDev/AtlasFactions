@@ -214,6 +214,8 @@ public enum TL {
     PROGRESSION_LEVEL_UP("&6Your faction reached level <level> &e(<name>) &6and earned <points> points."),
     PROGRESSION_QUEST_COMPLETE("&aQuest complete! &f<name> &7• &e+<xp> XP &7• &e+<points> points &7• Streak <streak>"),
     COMMAND_SHOP_LEVEL("&cYour faction must reach level <level> to buy this offer."),
+    COMMAND_CHEST_BLACKLISTED("&cYou cannot store this item in the faction chest."),
+    COMMAND_CHEST_UNPACK("&eTake the item out of the bundle before placing it in the faction chest."),
     COMMAND_API_DESCRIPTION("&eManage faction API access"),
     COMMAND_API_CONNECTED("&aGateway connected. Use /f api read <fingerprint> to approve a key."),
     COMMAND_API_OFFLINE("&eGateway awaiting synchronization."),

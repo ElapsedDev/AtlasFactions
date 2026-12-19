@@ -64,7 +64,10 @@ public class JSONFactionsStore implements FactionsStore {
 
     @Override
     public Map<String, Faction> load() {
-        return new HashMap<>(storage.load());
+        Map<String, JSONFaction> factions = storage.load();
+        // Save validation reserializes the normalized document. Consume the snapshot only on a real load.
+        for (JSONFaction faction : factions.values()) faction.restoreBaseRegion(gson);
+        return new HashMap<>(factions);
     }
 
     @Override

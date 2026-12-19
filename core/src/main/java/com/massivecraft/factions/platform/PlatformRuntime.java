@@ -117,6 +117,9 @@ public final class PlatformRuntime implements AutoCloseable {
         if (equipmentSender == null) {
             throw new UnsupportedOperationException("Equipment packet updates are unavailable");
         }
+        if (equipmentSender.requiresOwnerThread() && !taskScheduler.isOwnedByCurrentThread(recipient)) {
+            throw new IllegalStateException("Equipment updates must run on the recipient's owner thread");
+        }
 
         equipmentSender.send(recipient, target, itemStack, armorSlot);
     }
@@ -157,6 +160,10 @@ public final class PlatformRuntime implements AutoCloseable {
     }
 
     public interface EquipmentSender {
+
+        default boolean requiresOwnerThread() {
+            return true;
+        }
 
         /**
          * Sends a read-only equipment template. Implementations must not mutate or retain it.

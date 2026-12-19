@@ -22,6 +22,17 @@ class ModernCompatibilityProviderTest {
     }
 
     @Test
+    void selectsModernForCalendarVersionsFromTheApiOrServerBanner() {
+        ModernCompatibilityProvider provider = new ModernCompatibilityProvider();
+        String banner = "26.4.1-74-main@9f4248b";
+        assertTrue(provider.supports(new ServerEnvironment(
+                "Paper", banner, "26.4.1.build.74-alpha", "org.bukkit.craftbukkit", 25)));
+        assertTrue(provider.supports(new ServerEnvironment(
+                "Paper", banner, "unknown", "org.bukkit.craftbukkit", 25)));
+        assertFalse(provider.supports(environment("unknown", 25)));
+    }
+
+    @Test
     void containsOnlyVersionCompatibilityCapabilities() {
         ModernCompatibilityProvider provider = new ModernCompatibilityProvider();
         ServerEnvironment environment = environment("Spigot", "1.21.4", 21);

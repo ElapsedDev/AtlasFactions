@@ -3,6 +3,7 @@
 ## Start here
 
 * [Your first faction](players.md)
+* [Visual showcase](showcase.md)
 * [Feature directory](features.md)
 * [Install or upgrade](install.md)
 * [Troubleshooting](troubleshooting.md)

@@ -7,6 +7,7 @@ import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
 import com.massivecraft.factions.structure.FactionChatMode;
 import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.structure.Role;
 import com.massivecraft.factions.message.TL;
 import com.mojang.brigadier.builder.ArgumentBuilder;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -46,6 +47,13 @@ public class CmdChat extends FCommand {
                     break;
                 case "a":
                     modeTarget = FactionChatMode.ALLIANCE;
+                    break;
+                case "m":
+                    if (!context.fPlayer.getRole().isAtLeast(Role.MODERATOR)) {
+                        TL.COMMAND_CHAT_MOD_ONLY.send(context.player);
+                        return;
+                    }
+                    modeTarget = FactionChatMode.MOD;
                     break;
                 case "f":
                     modeTarget = FactionChatMode.FACTION;

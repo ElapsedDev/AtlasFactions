@@ -100,7 +100,7 @@ public class FactionsChatListener implements Listener {
         } else if (chat == FactionChatMode.FACTION) {
             Faction myFaction = me.getFaction();
 
-            String message = String.format(Conf.factionChatFormat, me.describeTo(myFaction), msg);
+            String message = String.format(Conf.factionChatFormat, me.getNameAndTitle(), msg);
 
             for (FPlayer fPlayer : myFaction.getFPlayersWhereOnline(true)) {
 

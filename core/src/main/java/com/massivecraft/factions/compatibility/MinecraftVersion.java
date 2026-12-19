@@ -8,7 +8,7 @@ import java.util.regex.Pattern;
 public final class MinecraftVersion implements Comparable<MinecraftVersion> {
 
     private static final Pattern VERSION_PATTERN =
-            Pattern.compile("(?:^|[^0-9])(1)\\.([0-9]+)(?:\\.([0-9]+))?");
+            Pattern.compile("(?:^|[^0-9.])(1|26)\\.([0-9]+)(?:\\.([0-9]+))?");
 
     private final int major;
     private final int minor;

@@ -11,12 +11,14 @@ MODULES = ("commons", "core", "gateway", "platform", "compatibility", "nms", "st
 DOCS = ("README", "STYLE", "SUMMARY", "architecture", "build-system", "commands", "compatibility", "configuration",
         "contributing", "core-api", "dependencies", "developers", "failure-policy", "features", "gateway", "gateway-client",
         "index", "install", "integrations", "menus", "permissions", "placeholders", "players", "release", "roadmap",
-        "storage", "tags", "testing", "threading", "troubleshooting")
+        "showcase", "storage", "tags", "testing", "threading", "troubleshooting")
 WIKI_FILES = ("package.json", "package-lock.json", "docs/.vitepress/config.mjs", "docs/.vitepress/theme/Handbook.vue",
+              "docs/.vitepress/theme/Showcase.vue",
               "docs/.vitepress/theme/index.js", "docs/.vitepress/theme/style.css", "docs/assets/frontier.svg",
               "docs/assets/install.svg", "docs/assets/documentation.svg", "docs/assets/features.svg", "docs/public/crest.svg",
               "scripts/docs/checks.test.mjs", "scripts/docs/guides.mjs", "scripts/docs/inventory.mjs",
               "scripts/docs/links.mjs", "scripts/docs/reference.mjs")
+SHOWCASE_FILES = ("hall.svg", "dashboard.png", "territory.png", "defense.png", "quests.png", "levels.png", "top.png")
 FEATURE_PAGES = (
     "faction-dashboard", "faction-profiles", "faction-roster", "invitations-and-bans", "alternate-accounts",
     "ranks-and-permissions", "diplomacy", "faction-chat-and-rules", "land-claims-and-power",
@@ -40,6 +42,7 @@ def public_files():
     files = {ROOT / name for name in ROOT_FILES}
     files.update(ROOT / name for name in WIKI_FILES)
     files.update(ROOT / "docs" / (name + ".md") for name in DOCS)
+    files.update(ROOT / "docs/assets/showcase" / name for name in SHOWCASE_FILES)
     files.update(ROOT / "docs/features" / (slug + ".md") for slug in FEATURE_PAGES)
     files.update(ROOT / "docs/features/menus" / name for name in ("shop-layout.png", "tnt-fill-layout.png"))
     files.add(ROOT / "docs/AtlasFactions-Feature-Guide.pdf")

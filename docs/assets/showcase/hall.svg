@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1344" height="320" viewBox="0 0 336 80" shape-rendering="crispEdges" role="img" aria-labelledby="title">
+  <title id="title">The faction hall at dusk, with a trail map, lanterns and a chest of gold</title>
+  <defs>
+    <pattern id="wall" width="24" height="12" patternUnits="userSpaceOnUse">
+      <path fill="#29191d" d="M0 0h24v12H0z"/>
+      <path fill="#402328" d="M0 0h11v5H0zm12 0h11v5H12zM0 6h5v5H0zm6 0h11v5H6zm12 0h6v5h-6z"/>
+      <path fill="#542829" d="M1 0h6v1H1zm6 6h8v1H7zm12 0h3v1h-3z"/>
+    </pattern>
+    <g id="window">
+      <path fill="#1d1319" d="M0 54V19h3v-5h4V9h5V5h6V2h4V0h6v2h4v3h6v4h5v5h4v5h3v35z"/>
+      <path fill="#773326" d="M0 54V19h3v-5h4v-4h3v5H7v5H5v34zm50 0V19h-3v-5h-4v-4h-3v5h3v5h2v34z"/>
+      <path fill="#ec561b" d="M6 51V21h2v-5h4v-4h5V9h5V6h6v3h5v3h5v4h4v5h2v30z"/>
+      <path fill="#ff8c28" d="M6 51V22h7v-3h15v-2h9v3h4v4h3v27z"/>
+      <path fill="#ffb941" d="M6 28h12v-2h15v2h11v23H6zM10 22h10v1H10zm16-8h9v1h-9z"/>
+      <path fill="#c55120" d="M6 50V30h4v-3h3v3h3v3h4v3h5v-3h5v-4h4v-4h3v4h3v2h4v19z"/>
+      <path fill="#782c22" d="M6 51V34h6v-2h3v2h4v3h5v3h7v-2h4v-4h4v-3h5v20z"/>
+      <path fill="#3c1c20" d="M6 52V38h4v2h6v2h4v3h8v-2h5v-2h7v-3h4v14z"/>
+      <path fill="#a44424" d="M2 52h46v2H2zM3 27h2v4H3zm42 5h2v6h-2z"/>
+    </g>
+    <g id="lamp">
+      <path fill="#120f15" d="M-1 0h2v12h2v3h3v3H5v10h1v3H-6v-3h1V18h-1v-3h3v-3h2z"/>
+      <path fill="#a6481c" d="M-4 17h8v1h-8zm1 2h6v9h-6zm-2 10H5v1H-5z"/>
+      <path fill="#ff8521" d="M-3 20h6v7h-6z"/>
+      <path fill="#ffec90" d="M-2 22h1v-2h2v2h1v4h-4z"/>
+    </g>
+    <g id="standard">
+      <path fill="#221318" d="M0 0h24v40h-4v3h-5v3H9v-3H4v-3H0z"/>
+      <path fill="#ac3516" d="M2 0h20v38h-4v3h-5v2h-2v-2H6v-3H2z"/>
+      <path fill="#de5019" d="M4 0h2v37H4zm14 0h2v37h-2zM7 38h10v2H7z"/>
+      <path fill="#ffb63d" fill-rule="evenodd" d="M5 27v-3h2v-5h2v-4h6v4h2v5h2v3h-4v-2H9v2zm6-5h2v-4h-2zM11 28h2v3h-2z"/>
+    </g>
+    <g id="coin">
+      <path fill="#843116" d="M0 0h8v3H0z"/>
+      <path fill="#ff9c1c" d="M0 0h8v2H0z"/>
+      <path fill="#ffeb89" d="M1 0h3v1H1z"/>
+    </g>
+    <g id="books">
+      <path fill="#130f14" d="M0 15V2h4V0h4v3h5V1h5v14z"/>
+      <path fill="#852d21" d="M1 4h3v10H1zm13-2h3v12h-3z"/>
+      <path fill="#33504b" d="M5 1h3v13H5z"/>
+      <path fill="#ae612b" d="M10 5h2v9h-2zM1 6h3v1H1zm4-3h3v1H5zm9 8h3v1h-3z"/>
+    </g>
+  </defs>
+  <path fill="url(#wall)" d="M0 0h336v80H0z"/>
+  <use xlink:href="#window" x="81" y="5"/>
+  <use xlink:href="#window" x="143" y="5"/>
+  <use xlink:href="#window" x="205" y="5"/>
+  <path fill="#ffec98" d="M159 29h1v-3h3v-2h3v-1h5v1h3v2h2v3h1v6h-2v3h-3v2h-8v-2h-3v-3h-2z"/>
+  <path fill="#ffb941" d="M151 33h13v1h-13zm19-4h15v1h-15z"/>
+  <path fill="#5b2220" d="M149 40h7v-2h3v3h4v2h6v-3h4v-4h3v-2h3v3h3v2h5v12h-38z"/>
+  <path fill="#2b151a" d="M149 57V44h6v3h3v2h6v3h3v-2h4v-2h4v-6h2v2h2v-2h2v2h2v-2h2v4h2v11z"/>
+  <path fill="#161014" d="M0 0h336v4H0zm0 4h19v5h5v5h4v9h5v41H0zm336 0h-19v5h-5v5h-4v9h-5v41h33zM22 0h7v6h6v6h6v5h7v5H38v-4h-6v-5h-5V8h-5z"/>
+  <use xlink:href="#standard" x="41"/><use xlink:href="#standard" x="271"/>
+  <use xlink:href="#lamp" transform="translate(74 -1) scale(1.45)"/>
+  <use xlink:href="#lamp" transform="translate(262 -1) scale(1.45)"/>
+  <use xlink:href="#lamp" x="137" y="1"/><use xlink:href="#lamp" x="199" y="1"/>
+  <path fill="#211318" d="M2 26h36v37H2zm296-6h38v43h-38zM0 60h336v20H0z"/>
+  <use xlink:href="#books" x="1" y="26"/><use xlink:href="#books" x="18" y="26"/>
+  <use xlink:href="#books" x="2" y="43"/><use xlink:href="#books" x="17" y="43"/>
+  <use xlink:href="#books" x="299" y="24"/><use xlink:href="#books" x="317" y="24"/>
+  <path fill="#633022" d="M0 41h39v2H0zm296-2h40v3h-40zM0 60h336v5H0zm0 6h336v5H0zm0 7h336v3H0z"/>
+  <path fill="#af5023" d="M38 60h251v2H38zm56 7h64v1H94zm70-3h28v1h-28zm48 3h31v1h-31zm-14 6h19v1h-19z"/>
+  <!-- Rolled parchment and a marked route -->
+  <path fill="#311819" d="M45 74h5v-5h6v-5h6v-5h7v-5h39v2h11v-2h13v5h5v6h5v6h5v6H45z"/>
+  <path fill="#de832e" d="M51 74v-4h6v-5h7v-5h7v-5h33v2h18v-2h7v5h5v6h5v5h5v3z"/>
+  <path fill="#ffbd50" d="M59 71h5v-5h6v-5h6v-4h24v3h26v3h4v5h5v4h-30v-2H88v2H59z"/>
+  <path fill="#976032" d="M75 63h6v-3h6v2h4v3h-6v2H74zm34 7v-4h5v-2h6v3h6v3z"/>
+  <path fill="#ab3817" d="M66 70h4v1h-4zm7-2h4v1h-4zm7-1h3v1h-3zm6 0h3v1h-3zm6-2h3v1h-3zm5-2h3v1h-3zm5-2h2v1h2v-1h2v2h-2v1h2v2h-2v-1h-2v1h-2v-2h2v-1h-2z"/>
+  <!-- Brass-bound chest -->
+  <path fill="#160f14" d="M237 68V40h3v-4h5v-3h44v3h5v4h3v28h-3v3h-54v-3z"/>
+  <path fill="#a8431c" d="M241 49v-8h4v-4h44v4h4v8zm0 6h52v12h-52z"/>
+  <path fill="#f17a1f" d="M243 42h48v3h-48zm1 14h46v2h-46z"/>
+  <path fill="#61231b" d="M241 46h52v3h-52zm0 15h52v2h-52z"/>
+  <path fill="#dc7d26" d="M247 36h5v32h-5zm35 0h5v32h-5zm-43 14h56v3h-56z"/>
+  <path fill="#ffcc59" d="M247 36h3v13h-3zm35 0h3v13h-3zm-43 14h56v1h-56z"/>
+  <path fill="#251519" d="M260 46h14v15h-14z"/>
+  <path fill="#ffa727" d="M262 48h10v11h-10z"/>
+  <path fill="#ffed99" d="M262 48h10v2h-10z"/>
+  <path fill="#4b241b" d="M265 52h4v3h-1v2h-2v-2h-1z"/>
+  <use xlink:href="#coin" x="223" y="66"/><use xlink:href="#coin" x="225" y="63"/>
+  <use xlink:href="#coin" x="224" y="60"/><use xlink:href="#coin" x="215" y="69"/>
+  <use xlink:href="#coin" x="234" y="72"/><use xlink:href="#coin" x="249" y="73"/>
+  <path fill="#130f14" d="M0 65h28v5h16v6h8v4H0zm336-11h-25v8h-6v8h-10v6h-9v4h50z"/>
+</svg>

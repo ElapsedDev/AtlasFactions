@@ -6,7 +6,7 @@ The root LICENSE reproduces the SavageFactions GPL version 3 license. The upstre
 
 | Bundled component | License material |
 | --- | --- |
-| XSeries 13.6.0 | [MIT license](XSeries-MIT.txt) |
+| XSeries 13.7.1 | [MIT license](XSeries-MIT.txt) |
 | Apache Commons IO 2.18.0 | [Apache License 2.0](Apache-2.0.txt) and [IO notice](Commons-IO-NOTICE.txt) |
 | Apache Commons Lang 3.18.0 | [Apache License 2.0](Apache-2.0.txt) and [Lang notice](Commons-Lang-NOTICE.txt) |
 | AtlasGateway — Xerial SQLite JDBC 3.54.1.0 | [Apache License 2.0](Apache-2.0.txt) and the driver’s bundled LICENSE and LICENSE.zentus under META-INF/maven/org.xerial/sqlite-jdbc |

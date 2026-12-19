@@ -17,6 +17,17 @@ class MinecraftVersionTest {
     }
 
     @Test
+    void parsesPaperCalendarVersionsWithoutConfusingBuildNumbersWithPatches() {
+        MinecraftVersion version = new MinecraftVersion(26, 4, 1);
+        assertEquals(version, MinecraftVersion.parse("26.4.1.build.74-alpha"));
+        assertEquals(version, MinecraftVersion.parse("Paper 26.4.1-74-main@9f4248b"));
+        assertEquals(new MinecraftVersion(26, 1, 0), MinecraftVersion.parse("26.1.build.42-beta"));
+        assertTrue(version.isAtLeast(1, 21, 11));
+        assertNull(MinecraftVersion.parse("2026.4.1"));
+        assertNull(MinecraftVersion.parse("unrecognized 2.1.20"));
+    }
+
+    @Test
     void comparesVersionComponentsNumerically() {
         MinecraftVersion version = new MinecraftVersion(1, 20, 5);
 

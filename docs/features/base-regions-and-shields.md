@@ -10,4 +10,15 @@ Mark the part of your own territory that counts as your base, then choose its sh
 
 An active shield is checked for explosions in the base region. Owners can set the delay before a shield change takes effect with `shield-settings.pending-time` in `menus.yml`.
 
-Unclaiming a chunk, losing it to an overclaim or letting its raid claim expire removes it from the previous owner's base region. Cancelling an unclaim leaves the region intact. The new owner must select the chunk for their own base. Faction Top scans check current board ownership even when an older saved region contains extra chunks.
+The selected chunks survive a restart. If an older build lost the selection, your land claims
+can still be intact. Stand in your base and run `/f setbaseregion [radius]` again. Ask an
+operator to [refresh Faction Top](faction-top.md#before-awarding-prizes) before checking the standings.
+
+Unclaiming a chunk, losing it to an overclaim or letting its raid claim expire removes it from
+the previous owner's base region. Cancelling an unclaim leaves the region intact. At startup,
+the server also removes saved base chunks your faction no longer owns. If you reclaim one,
+run `/f setbaseregion [radius]` to include it again. Faction Top also checks current ownership
+on each scan.
+
+When no selected chunks remain, members receive the missing-base reminder if
+`baseregion-notification.enabled` is on in `factions.yml`. Selecting a base stops the reminder.

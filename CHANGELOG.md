@@ -2,10 +2,35 @@
 
 ## Community source release candidate
 
+- Support Paper 26.4.1 in the Modern JAR. Recognize calendar versions in server and API
+  strings, update XSeries to 13.7.1 and declare the Modern material API so Faction Top
+  counts configured blocks correctly. The Legacy JAR keeps its existing server targets.
+- Keep territory checks active for new items that XSeries cannot identify. Verify Paper
+  version detection in a fresh JVM as part of the automated test suite.
+- Track faction chest clicks by inventory ownership across older and newer Bukkit versions.
+  Preserve contents and records across renames. Log partial transfers and both sides of
+  swaps, and skip cancelled clicks and clicks that move nothing.
+- Recheck access to open faction chests, keep admin previews read-only and record only
+  the items dragged into chest slots. Enforce `chest-settings.blacklisted-items` on new
+  deposits. The shipped `STONE:0` entry now blocks stone. Set the list to `[]` to allow all items.
+- Accept server material names missing from XSeries and resolve legacy variants such as
+  `STONE:1` to granite. Record the actual items and quantities transferred through bundles,
+  including partial stacks and successive clicks by different viewers.
+- Keep tracker highlights specific to each faction and clear stale focus after disconnects
+  and restarts. Send equipment on the viewer's owning thread and retry failed armor restores.
+
+- Preserve selected base chunks across restarts so Faction Top, shields and defense checks
+  can use them after a reload. If an earlier build already dropped the selection, run
+  `/f setbaseregion` again from the base.
+- Remove stale base selections at startup so reclaiming land cannot restore shield coverage
+  or base-only Faction Top eligibility. Resume reminders when the last selected chunk is lost.
+
 - Add a searchable VitePress wiki with player, server and developer guides. Check command,
   permission, placeholder and Gateway references against the source and include the wiki in
   the public source archive.
 - Publish the verified wiki to GitHub Pages from `main` and link to it from the README.
+- Add a visual showcase to the README and wiki with six in-game screenshots, a command
+  preview on the homepage and an original pixel-art faction hall.
 - Refresh the README and wiki with original pixel art, light and dark themes and quick links.
   Clarify key approval, faction action checks and command help. Validate command examples,
   permission tables and YAML excerpts against their source files before refreshing the indexes.

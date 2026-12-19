@@ -62,6 +62,44 @@ class AtlasConfigMockTest {
     }
 
     @Test
+    void emptyShopCommandListIsQuietButMalformedOffersStillWarn() {
+        String path = "shop-settings.items.3";
+        AtlasConfig config = AtlasConfig.getInstance();
+        List<String> messages = new ArrayList<>();
+        Handler handler = new Handler() {
+            @Override
+            public void publish(LogRecord record) {
+                if (record.getMessage().contains(path)) messages.add(record.getMessage());
+            }
+
+            @Override
+            public void flush() {}
+
+            @Override
+            public void close() {}
+        };
+        plugin.getLogger().addHandler(handler);
+        try {
+            config.reload();
+            assertTrue(messages.isEmpty());
+            assertEquals(2, config.getMenu().getShopItems().size());
+
+            ConfigurationTestFiles.set(plugin, "menus.yml", path + ".commands", "not a list");
+            config.reload();
+            assertFalse(messages.isEmpty());
+            assertEquals(2, config.getMenu().getShopItems().size());
+
+            messages.clear();
+            ConfigurationTestFiles.set(plugin, "menus.yml", path + ".commands", Collections.singletonList("give <player> bread 1"));
+            config.reload();
+            assertTrue(messages.isEmpty());
+            assertEquals(3, config.getMenu().getShopItems().size());
+        } finally {
+            plugin.getLogger().removeHandler(handler);
+        }
+    }
+
+    @Test
     void publishedCollectionsAndConfiguredItemsCannotMutateTheirGeneration() {
         FactionSettings faction = AtlasConfig.getInstance().getFaction();
         FlySettings fly = AtlasConfig.getInstance().getFly();

@@ -2,6 +2,8 @@
 
 Choose a starting point or browse the [full table of contents](SUMMARY.md). These guides follow the source in this checkout. The [printable handbook](AtlasFactions-Feature-Guide.pdf) is a snapshot of the gameplay guides.
 
+[Explore the visual showcase](showcase.md) for six in-game views of a faction's territory, defenses and progress.
+
 ## Players
 
 [Start a faction](players.md) with a friend, then explore the [dashboard](features/faction-dashboard.md), [defense](features/defense-checks.md) and [progression](features/faction-progression.md). Check [all features](features.md) or look up a [command and its aliases](commands.md).

@@ -1,29 +1,43 @@
 package com.massivecraft.factions.listeners;
 
-import com.massivecraft.factions.message.AdvancedMessage;
-import com.massivecraft.factions.message.Refactor;
-import com.massivecraft.factions.message.TL;
-import com.massivecraft.factions.*;
+import com.cryptomorin.xseries.XMaterial;
+import com.massivecraft.factions.Board;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.FLocation;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
+import com.massivecraft.factions.Records;
+import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRestrictions;
+import com.massivecraft.factions.commands.misc.CmdChest;
 import com.massivecraft.factions.compatibility.Compatibility;
 import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.config.settings.FactionSettings;
 import com.massivecraft.factions.databases.Cache;
-import com.massivecraft.factions.modules.records.FactionAction;
-import com.cryptomorin.xseries.XMaterial;
-import com.massivecraft.factions.modules.records.FactionChestAction;
-import com.massivecraft.factions.util.*;
 import com.massivecraft.factions.event.FPlayerBlockCancelEvent;
 import com.massivecraft.factions.event.FactionDisbandEvent;
+import com.massivecraft.factions.integration.blockhistory.BlockHistoryEntry;
+import com.massivecraft.factions.integration.blockhistory.BlockHistoryHook;
 import com.massivecraft.factions.integration.economy.EconomyHook;
+import com.massivecraft.factions.menu.Menu;
+import com.massivecraft.factions.menu.menus.FactionChestMenu;
 import com.massivecraft.factions.menu.menus.SettingsMenu;
+import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.permissions.Access;
 import com.massivecraft.factions.modules.permissions.PermissableAction;
-import com.massivecraft.factions.tasks.FlyParticles;
+import com.massivecraft.factions.persist.MemoryFPlayer;
+import com.massivecraft.factions.structure.FactionChest;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.Role;
-import com.massivecraft.factions.persist.MemoryFPlayer;
-import com.massivecraft.factions.integration.blockhistory.BlockHistoryHook;
-import com.massivecraft.factions.integration.blockhistory.BlockHistoryEntry;
+import com.massivecraft.factions.tasks.FlyParticles;
+import com.massivecraft.factions.util.HeadBuilder;
+import com.massivecraft.factions.util.TextUtil;
+import com.massivecraft.factions.util.Times;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -36,15 +50,29 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
+import org.bukkit.event.inventory.InventoryCloseEvent;
+import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.inventory.InventoryInteractEvent;
 import org.bukkit.event.inventory.InventoryType;
-import org.bukkit.event.player.*;
+import org.bukkit.event.player.PlayerBucketEmptyEvent;
+import org.bukkit.event.player.PlayerBucketFillEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerJoinEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerRespawnEvent;
 import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.*;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
 import java.util.logging.Level;
 
 public class FactionsPlayerListener implements Listener {
+
+    private final FactionChestTransactions chestTransactions = new FactionChestTransactions();
 
     public FactionsPlayerListener() {
         for (Player player : FactionsPlugin.getInstance().getServer().getOnlinePlayers()) initPlayer(player);
@@ -201,74 +229,98 @@ public class FactionsPlayerListener implements Listener {
         }
     }
 
-    /*
-     * Faction Chest Logger
-     */
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onPlayerInteractInChest(InventoryClickEvent event) {
-
-        Player player = (Player) event.getWhoClicked();
-        FPlayer fPlayer = FPlayers.getInstance().getByPlayer(player);
-        Faction faction = fPlayer.getFaction();
-        String chestTitle = getFactionChestTitle(fPlayer);
-
-        if (event.getClickedInventory() == null || event.getView().getTitle() == null) return;
-        if (!event.getView().getTitle().equalsIgnoreCase(chestTitle)) return;
-
+        Inventory top = event.getInventory();
+        Inventory clicked = event.getClickedInventory();
+        if (clicked == null || !validateChestAccess(event)) return;
         if (event.getClick() == ClickType.UNKNOWN) {
             event.setCancelled(true);
             return;
         }
 
-        ItemStack currentItem = event.getCurrentItem();
-        if (event.getClick() == ClickType.NUMBER_KEY) currentItem = event.getClickedInventory().getItem(event.getSlot());
-
-        Material currentItemType = currentItem != null ? currentItem.getType() : Material.AIR;
-        ItemStack cursorItem = event.getCursor();
-
-        if (event.getClick() == ClickType.NUMBER_KEY) cursorItem = player.getInventory().getItem(event.getHotbarButton());
-
-        Material cursorItemType = cursorItem != null ? cursorItem.getType() : Material.AIR;
-
-        if (fPlayer.getFaction().isSystemFaction() || !faction.getId().equalsIgnoreCase(fPlayer.getFaction().getId())) {
-            player.closeInventory();
+        Player player = (Player) event.getWhoClicked();
+        ItemStack current = event.getCurrentItem();
+        if (clicked.getType() != InventoryType.PLAYER && current != null
+                && current.getType() != Material.AIR && !top.contains(current)) {
+            rejectChestInteraction(event, player, top);
             return;
         }
 
-        if (event.getClickedInventory() == null) return;
-
-        if (event.getView().getTitle().equalsIgnoreCase(chestTitle) && !event.getClick().isShiftClick()) {
-
-            if (event.getClickedInventory().getType() == InventoryType.PLAYER) return;
-
-            if (currentItemType != Material.AIR) {
-                Inventory ours = faction.getChestInventory();
-                if (event.getClickedInventory() == ours) {
-                    if (ours == null || !ours.contains(currentItem)) {
-                        event.setCancelled(true);
-                        player.closeInventory();
-                        return;
-                    }
-                }
-                Records.getInstance().addRecord(faction, FactionAction.CHEST, new FactionChestAction(player, false, currentItem));
-            } else if (cursorItemType != Material.AIR && !event.isShiftClick()) {
-                Records.getInstance().addRecord(faction, FactionAction.CHEST, new FactionChestAction(player, true, cursorItem));
-            }
-        } else if (event.isShiftClick() && currentItemType != Material.AIR) {
-
-            if (event.getClickedInventory().getViewers().get(0).getOpenInventory().getTitle().equalsIgnoreCase(chestTitle)) {
-                Records.getInstance().addRecord(faction, FactionAction.CHEST, new FactionChestAction(player, false, currentItem));
-            } else {
-                Records.getInstance().addRecord(faction, FactionAction.CHEST, new FactionChestAction(player, true, currentItem));
-            }
+        FactionSettings settings = AtlasConfig.getInstance().getFaction();
+        if (!settings.hasChestBlacklist()) return;
+        if (clicked.getType() != InventoryType.PLAYER && "PLACE_FROM_BUNDLE".equals(event.getAction().name())) {
+            // The cursor is the bundle, not the stack selected for placement.
+            event.setCancelled(true);
+            TL.COMMAND_CHEST_UNPACK.send(player);
+        } else if (settings.isChestItemBlacklisted(FactionChestTransactions.incomingItem(event, player))) {
+            event.setCancelled(true);
+            TL.COMMAND_CHEST_BLACKLISTED.send(player);
         }
     }
 
-    String getFactionChestTitle(FPlayer fPlayer) {
-        return AdvancedMessage.legacyString(
-                AtlasConfig.getInstance().getFaction().getChestTitle(),
-                new Refactor("<faction>", fPlayer.getFaction().getTag())
-        );
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onChestDrag(InventoryDragEvent event) {
+        if (!FactionChestTransactions.touchesChest(event) || !validateChestAccess(event)) return;
+        if (AtlasConfig.getInstance().getFaction().isChestItemBlacklisted(event.getOldCursor())) {
+            event.setCancelled(true);
+            TL.COMMAND_CHEST_BLACKLISTED.send(event.getWhoClicked());
+        }
+    }
+
+    // Use the inventory holder because InventoryView changes from a class to an interface across server versions.
+    private boolean validateChestAccess(InventoryInteractEvent event) {
+        Inventory top = event.getInventory();
+        if (top.getType() != InventoryType.CHEST || !(event.getWhoClicked() instanceof Player)) return false;
+        Player player = (Player) event.getWhoClicked();
+        InventoryHolder holder = top.getHolder();
+        if (!(holder instanceof FactionChest)) {
+            // The admin preview is a read-only copy without a faction chest holder.
+            Menu menu = Menu.getMenu(player);
+            if (menu instanceof FactionChestMenu && menu.getInventory().equals(top)) event.setCancelled(true);
+            return false;
+        }
+
+        CommandContext context = new CommandContext(player, Collections.emptyList(), "chest");
+        CmdChest command = FactionsPlugin.getInstance().getBaseCommand().cmdChest;
+        if (context.faction.isSystemFaction() || ((FactionChest) holder).getFaction() != context.faction
+                || context.faction.getChestInventory().getHolder() != holder
+                || !command.isEnabled(context) || !command.requirements.computeRequirements(context, false)) {
+            rejectChestInteraction(event, player, top);
+            return false;
+        }
+        return true;
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void recordChestClick(InventoryClickEvent event) {
+        if (event.getClickedInventory() == null || !(event.getWhoClicked() instanceof Player)) return;
+        InventoryHolder holder = event.getInventory().getHolder();
+        if (!(holder instanceof FactionChest)) return;
+        chestTransactions.record(event, (FactionChest) holder, (Player) event.getWhoClicked());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void recordChestDrag(InventoryDragEvent event) {
+        if (!(event.getWhoClicked() instanceof Player)) return;
+        InventoryHolder holder = event.getInventory().getHolder();
+        if (!(holder instanceof FactionChest)) return;
+        chestTransactions.record(event, (FactionChest) holder, (Player) event.getWhoClicked());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onChestClose(InventoryCloseEvent event) {
+        InventoryHolder holder = event.getInventory().getHolder();
+        if (holder instanceof FactionChest) chestTransactions.finishBundleClick((FactionChest) holder);
+    }
+
+    private void rejectChestInteraction(InventoryInteractEvent event, Player player, Inventory chest) {
+        event.setCancelled(true);
+        // Closing a view during a click can interfere with Bukkit's inventory transaction.
+        FactionsPlugin.getInstance().getTaskScheduler().runForEntityDelayed(
+                "invalid-chest-" + player.getUniqueId(), player, 1L, () -> {
+                    if (chest.getViewers().contains(player)) player.closeInventory();
+                });
     }
 
     @EventHandler(priority = EventPriority.NORMAL)
@@ -433,20 +485,16 @@ public class FactionsPlayerListener implements Listener {
 
         if (block == null) return;
 
-        Material type;
-        if (event.getItem() != null) {
-            // Convert 1.8 Material Names -> 1.14
-            type = XMaterial.matchXMaterial(event.getItem().getType().toString()).get().parseMaterial();
-        } else {
-            type = null;
-        }
+        ItemStack item = event.getItem();
+        Material held = item == null ? null : item.getType();
+        // A new server can expose materials before XSeries knows their names.
+        Material type = held == null ? null : XMaterial.matchXMaterial(held.name())
+                .map(XMaterial::parseMaterial).orElse(held);
 
-        // territoryBypasssProtectedMaterials totally bypass the protection system
         if (Conf.territoryBypasssProtectedMaterials.contains(block.getType())) return;
-        // Do type null checks so if XMaterial has a parsing issue and fills null as a value it will not bypass.
-        // territoryCancelAndAllowItemUseMaterial bypass the protection system but only if they're not clicking on territoryDenySwitchMaterials
-        // if they're clicking on territoryDenySwitchMaterials, let the protection system handle the permissions
-        if (type != null && !Conf.territoryDenySwitchMaterials.contains(block.getType()) && Conf.territoryCancelAndAllowItemUseMaterial.contains(type)) return;
+        // A permitted item still needs the normal block check on a protected switch or container.
+        if (type != null && !Conf.territoryDenySwitchMaterials.contains(block.getType())
+                && Conf.territoryCancelAndAllowItemUseMaterial.contains(type)) return;
 
         if (GetPermissionFromUsableBlock(block.getType()) != null) {
             if (!canPlayerUseBlock(player, block, false)) {
@@ -456,14 +504,13 @@ public class FactionsPlayerListener implements Listener {
             }
         }
 
-        if (event.getItem() != null && event.getItem().getType() != null
-                && Compatibility.get().isArmor(event.getItem())) return;
+        if (held != null && Compatibility.get().isArmor(item)) return;
 
-        if (type != null && !playerCanUseItemHere(player, block.getLocation(), event.getItem().getType(), false, PermissableAction.BUILD)) {
+        if (held != null && !playerCanUseItemHere(player, block.getLocation(), held, false, PermissableAction.BUILD)) {
 
             FPlayer fPlayer = FPlayers.getInstance().getByPlayer(player);
 
-            FPlayerBlockCancelEvent fPlayerBlockCancelEvent = new FPlayerBlockCancelEvent(fPlayer, fPlayer.getFaction(), event.getItem(), event.getClickedBlock());
+            FPlayerBlockCancelEvent fPlayerBlockCancelEvent = new FPlayerBlockCancelEvent(fPlayer, fPlayer.getFaction(), item, block);
 
             Bukkit.getPluginManager().callEvent(fPlayerBlockCancelEvent);
 

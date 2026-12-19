@@ -430,6 +430,7 @@ tasks.register('verifyModernArtifact') {
                 'com/massivecraft/factions/FPlayers.class',
                 'com/massivecraft/factions/commands/admin/CmdHealth.class',
                 'com/massivecraft/factions/health/AdminHealthReport.class',
+                'com/massivecraft/factions/listeners/FactionsPlayerListener.class',
                 'com/massivecraft/factions/storage/json/JsonTreeCopier.class',
                 'com/massivecraft/factions/storage/json/JsonStorageProvider.class',
                 'com/massivecraft/factions/databases/engine/Persist.class',
@@ -553,6 +554,14 @@ tasks.register('verifyModernArtifact') {
                 throw new GradleException('Modern artifact is missing a required relocated runtime library.')
             }
 
+            // InventoryView changed from a class to an interface within the Modern server range.
+            def playerListener = archive.getEntry('com/massivecraft/factions/listeners/FactionsPlayerListener.class')
+            archive.getInputStream(playerListener).withCloseable { input ->
+                if (new String(input.bytes, 'ISO-8859-1').contains('org/bukkit/inventory/InventoryView')) {
+                    throw new GradleException('Faction chest clicks must work without linking to InventoryView.')
+                }
+            }
+
             if (hasTestCode) {
                 throw new GradleException('Modern artifact contains test-only classes.')
             }
@@ -665,6 +674,10 @@ tasks.register('verifyModernArtifact') {
                 throw new GradleException('Modern plugin.yml does not contain the project version.')
             }
 
+            if (!pluginDescriptor.readLines().contains("api-version: '1.17'")) {
+                throw new GradleException('Modern plugin.yml must declare the 1.17 material API baseline.')
+            }
+
             if (!pluginDescriptor.contains('folia-supported: true')) {
                 throw new GradleException('Modern plugin.yml does not declare Folia support.')
             }
@@ -735,6 +748,7 @@ tasks.register('verifyLegacyArtifact') {
                 'com/massivecraft/factions/integration/printermode/v1/PrinterModeV1Integration.class',
                 'com/massivecraft/factions/integration/printermode/v1/PrinterModeV1Listener.class',
                 'com/massivecraft/factions/compatibility/legacy/LegacyCompatibilityAdapter.class',
+                'com/massivecraft/factions/compatibility/legacy/LegacyEquipmentProvider.class',
                 'com/massivecraft/factions/nms/v1_8_R3/NmsAdapter1_8_R3.class',
                 'com/massivecraft/factions/nms/v1_12_R1/NmsAdapter1_12_R1.class',
                 'com/massivecraft/factions/nms/v1_16_R3/NmsAdapter1_16_R3.class',
@@ -909,11 +923,15 @@ tasks.register('verifyLegacyArtifact') {
                 throw new GradleException("Legacy artifact has an unsafe provider registry: ${serviceDescriptor}")
             }
 
-            String platformDescriptor = archive.getInputStream(archive.getEntry(
+            Set<String> platformDescriptor = archive.getInputStream(archive.getEntry(
                     'META-INF/services/com.massivecraft.factions.platform.PlatformProvider'
-            )).getText('UTF-8').trim()
+            )).getText('UTF-8').readLines().collect { it.trim() }.findAll { it } as Set
+            Set<String> expectedPlatformProviders = [
+                    'com.massivecraft.factions.platform.bukkit.BukkitPlatformProvider',
+                    'com.massivecraft.factions.compatibility.legacy.LegacyEquipmentProvider'
+            ] as Set
 
-            if (platformDescriptor != 'com.massivecraft.factions.platform.bukkit.BukkitPlatformProvider') {
+            if (platformDescriptor != expectedPlatformProviders) {
                 throw new GradleException(
                         "Legacy artifact has an unsafe platform registry: ${platformDescriptor}"
                 )

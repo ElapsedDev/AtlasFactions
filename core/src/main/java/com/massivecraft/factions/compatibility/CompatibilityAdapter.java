@@ -8,6 +8,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
@@ -26,6 +27,10 @@ public interface CompatibilityAdapter extends AutoCloseable {
     Material resolveMaterial(String name, int legacyData);
 
     ItemStack createItem(String name, int amount, int legacyData);
+
+    default List<ItemStack> getBundleItems(ItemStack item) {
+        return Collections.emptyList();
+    }
 
     void setItemString(ItemStack itemStack, String key, String value);
 
@@ -94,6 +99,14 @@ public interface CompatibilityAdapter extends AutoCloseable {
         String getItemString(ItemStack itemStack, String key);
 
         double getItemDouble(ItemStack itemStack, String key);
+
+        default boolean supportsActionBar() {
+            return false;
+        }
+
+        default void sendActionBar(Player player, String message) {
+            throw new UnsupportedOperationException("Legacy action bars are unavailable");
+        }
 
         boolean supportsColoredDust();
 

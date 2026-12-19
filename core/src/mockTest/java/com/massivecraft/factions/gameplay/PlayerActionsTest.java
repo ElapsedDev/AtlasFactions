@@ -1,17 +1,26 @@
 package com.massivecraft.factions.gameplay;
 
+import com.cryptomorin.xseries.XMaterial;
+import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.GameplayTest;
+import com.massivecraft.factions.listeners.FactionsPlayerListener;
 import com.massivecraft.factions.menu.menus.SettingsMenu.FactionSettings;
 import com.massivecraft.factions.structure.FactionChatMode;
 import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.structure.Role;
+import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
+import org.bukkit.block.BlockFace;
+import org.bukkit.event.Event;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent.DamageCause;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +70,35 @@ class PlayerActionsTest extends GameplayTest {
     }
 
     @Test
+    void unmappedHeldItemStillChecksContainerAndBuildAccess() {
+        PlayerMock outsider = player("Bob");
+        dispatch(leader, "claim");
+        Block block = leader.getLocation().getBlock();
+        // The pinned mock API has no Paper 26 items. Use an unmapped name to exercise the same lookup miss.
+        ItemStack item = new ItemStack(Material.STONE) {
+            @Override
+            @SuppressWarnings("removal")
+            public Material getType() {
+                return Material.LEGACY_STONE;
+            }
+        };
+        assertFalse(XMaterial.matchXMaterial(item.getType().name()).isPresent());
+        FactionsPlayerListener listener = new FactionsPlayerListener();
+        for (Material target : new Material[]{Material.CHEST, Material.STONE}) {
+            block.setType(target);
+            PlayerInteractEvent denied = new PlayerInteractEvent(outsider, Action.RIGHT_CLICK_BLOCK,
+                    item, block, BlockFace.UP);
+            listener.onPlayerInteract(denied);
+            assertEquals(Event.Result.DENY, denied.useInteractedBlock(), target.name());
+
+            PlayerInteractEvent allowed = new PlayerInteractEvent(leader, Action.RIGHT_CLICK_BLOCK,
+                    item, block, BlockFace.UP);
+            listener.onPlayerInteract(allowed);
+            assertEquals(Event.Result.ALLOW, allowed.useInteractedBlock(), target.name());
+        }
+    }
+
+    @Test
     void friendlyFireIsBlockedAndEnemyDamageIsAllowedOutsideSpawnProtection() {
         PlayerMock teammate = player("Bob");
         member(teammate).setFaction(faction, false);
@@ -99,6 +137,39 @@ class PlayerActionsTest extends GameplayTest {
         boolean ignoring = member(leader).isIgnoreAllianceChat();
         dispatch(leader, "tac");
         assertEquals(!ignoring, member(leader).isIgnoreAllianceChat());
+    }
+
+    @Test
+    void factionFormatOwnsTheSenderColorEvenWithADifferentMemberTag() {
+        ChatColor original = Conf.colorMember;
+        try {
+            Conf.colorMember = ChatColor.BLUE;
+            dispatch(leader, "chat f");
+            messages(leader);
+            sendFactionChat("Private message");
+            String line = leader.nextMessage();
+            assertTrue(line.contains("Alice"), line);
+            assertEquals(ChatColor.GREEN.toString(), ChatColor.getLastColors(line.substring(0, line.indexOf("Alice"))));
+        } finally {
+            Conf.colorMember = original;
+        }
+    }
+
+    @Test
+    void moderatorChatChecksRolesOnEntryAndDelivery() {
+        PlayerMock teammate = player("Bob", Permission.CHAT);
+        member(teammate).setFaction(faction, false);
+        dispatch(teammate, "chat f");
+        dispatch(teammate, "chat m");
+        assertEquals(FactionChatMode.FACTION, member(teammate).getChatMode());
+
+        dispatch(leader, "chat m");
+        assertEquals(FactionChatMode.MOD, member(leader).getChatMode());
+        sendFactionChat("Officers only");
+        assertFalse(messages(teammate).contains("Officers only"));
+        member(teammate).setRole(Role.MODERATOR);
+        sendFactionChat("Officers again");
+        assertTrue(messages(teammate).contains("Officers again"));
     }
 
     private void sendFactionChat(String text) {

@@ -4,10 +4,14 @@ Check [the integration profiles](integrations.md) before selecting adapters. The
 
 ## Status
 
-The separate artifacts, direct adapter selection, and initial direct Legacy NMS children are
-implemented. An earlier Legacy artifact passed the Spigot 1.16.5 startup, storage, restart, and
-shutdown harness; the current artifacts and remaining real-server matrix are not yet certified.
-Build verification or an earlier smoke pass alone is not a current support claim.
+Local checks used the public build in isolated worlds without third-party plugins.
+Full gameplay and integration certification is still pending.
+
+| Server | Runtime | Verified locally |
+| --- | --- | --- |
+| Paper 26.4.1 build 74 (alpha) | Java 25 | Startup, faction creation, menu, claims, base selection, Faction Top, stale selections and reminders after restart |
+| Paper 1.21.11 | Java 21 | Startup, health report, save and shutdown |
+| Spigot 1.8.8, 1.12.2 and 1.16.5 | Java 8 | Two cycles of startup, health report, save, shutdown and JSON checks on each version |
 
 ## Distribution strategy
 
@@ -31,9 +35,9 @@ capabilities. Paper-specific direct calls are contained inside their versioned p
 
 | Minecraft line | Distribution | Reason | Status |
 | --- | --- | --- | --- |
-| 1.8.8 | Legacy | Oldest intended release and `v1_8_R3` behavior | Direct adapter builds; smoke pending |
-| 1.12.2 | Legacy | Major surviving pre-flattening server population | Direct adapter builds; smoke pending |
-| 1.16.5 | Legacy | Last intended Legacy line | Earlier two-cycle smoke passed; current build pending |
+| 1.8.8 | Legacy | Oldest intended release and `v1_8_R3` behavior | Local two-cycle smoke passed |
+| 1.12.2 | Legacy | Major surviving pre-flattening server population | Local two-cycle smoke passed |
+| 1.16.5 | Legacy | Last intended Legacy line | Local two-cycle smoke passed |
 | 1.17.1 | Modern | First intended Modern line | API and bytecode verified; smoke pending |
 | 1.20.4 | Modern | Last pre-1.20.5 runtime-mapping behavior | Adapter implemented; smoke pending |
 | 1.20.5 or later transition | Modern | Mojang-mapped runtime transition | Public-API adapter; smoke pending |
@@ -94,8 +98,9 @@ they do not replace real-server certification.
 
 Legacy and Modern distributions contain separate `atlas-distribution.properties` metadata and
 provider registries. The shared `plugin.yml` intentionally omits `api-version` so the Legacy
-artifact can load before Minecraft 1.13. Modern assembly adds `folia-supported: true`; Legacy
-assembly leaves that key absent.
+artifact can load before Minecraft 1.13. Modern assembly adds `api-version: '1.17'` and
+`folia-supported: true`. This keeps Paper from applying legacy material conversions to
+the Modern JAR. The Legacy descriptor omits both keys.
 
 ## Feature parity
 
@@ -114,8 +119,8 @@ and storage must never silently degrade into unsafe behavior.
 | Item data | Direct NBT for `v1_8_R3`, `v1_12_R1`, and `v1_16_R3` | `PersistentDataContainer` |
 | Chunks | Synchronous Bukkit loading on the owner thread | Direct Paper 1.17+ async loading, Folia region-owned loading, or Bukkit fallback |
 | Rich chat | Direct Spigot components through `AtlasMessage` | Direct Spigot components through `AtlasMessage` |
-| Action bar | Disabled until a certified packet adapter exists | Spigot action-bar API |
-| Equipment packets | Disabled until a certified packet adapter exists | Direct on Paper 1.18+; disabled on Spigot and Paper 1.17 |
+| Action bar | Direct position-2 chat packet on `v1_8_R3`, disabled on other Legacy revisions | Spigot action-bar API |
+| Equipment packets | Direct viewer-only armor updates on `v1_8_R3`, disabled on other Legacy revisions | Direct on Paper 1.18+; disabled on Spigot and Paper 1.17 |
 | Player heads | Direct NMS texture properties for the three initial exact revisions | Direct Paper/Folia profile properties; plain-head fallback on Spigot |
 | Colored particles | Direct NMS packets for the three initial exact revisions | Bukkit colored-dust API |
 | Scheduling | Managed Bukkit scheduler | Managed Bukkit scheduler or direct Folia global/region/entity scheduler |

@@ -24,9 +24,9 @@ tasks.named('shadowJar') {
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     filesMatching('plugin.yml') {
         filter { String line ->
-            line.startsWith('main: ')
-                    ? line + System.lineSeparator() + 'folia-supported: true'
-                    : line
+            if (!line.startsWith('main: ')) return line
+            // Without an API version Paper rewrites material lookups to pre-1.13 names.
+            [line, "api-version: '1.17'", 'folia-supported: true'].join(System.lineSeparator())
         }
     }
     filesMatching('META-INF/services/**') {

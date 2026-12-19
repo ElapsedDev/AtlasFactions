@@ -1,6 +1,6 @@
 # Atlas Factions handbook
 
-[New player walkthrough](players.md) · [Server setup](install.md) · [Commands](commands.md) · [Permissions](permissions.md)
+[New player walkthrough](players.md) · [Visual showcase](showcase.md) · [Server setup](install.md) · [Commands](commands.md) · [Permissions](permissions.md)
 
 Choose a module for its commands, menu controls, permissions, and settings. The walkthrough below uses a fresh server with the bundled rules. [Download the printable snapshot](AtlasFactions-Feature-Guide.pdf)
 

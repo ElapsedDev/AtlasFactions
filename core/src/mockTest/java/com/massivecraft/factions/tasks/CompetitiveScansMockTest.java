@@ -32,6 +32,7 @@ import org.mockbukkit.mockbukkit.world.ChunkMock;
 
 import java.lang.reflect.Proxy;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -114,18 +115,47 @@ class CompetitiveScansMockTest {
     }
 
     @Test
-    void failedStackLookupRetriesAndRetainsThePreviousMeasurement() throws Exception {
+    void freshScanAfterReloadCountsOnlyTheSelectedBaseChunk() {
+        Factions factions = Factions.getInstance();
+        Board.getInstance().setFactionAt(faction, missing.getRelative(1, 0));
+        factions.save();
+        factions.load();
+        Faction restored = factions.getFactionById(faction.getId());
+        assertNotSame(faction, restored);
+
+        Chunk chunk = zombieSpawnerChunk();
+        List<FLocation> scanned = new ArrayList<>();
+        runScan(restored, (world, x, z, generate) -> {
+            scanned.add(new FLocation(world.getName(), x, z));
+            return CompletableFuture.completedFuture(new PlatformRuntime.ChunkLease(chunk, () -> {}));
+        });
+
+        assertEquals(Collections.singletonList(missing), scanned);
+        FactionValue measured = ValueData.get(restored.getId());
+        assertNotSame(previous, measured);
+        assertTrue(measured.isVerified());
+        assertTrue(measured.getLastCheckValue() > 0);
+        // The mock world also supplies a layer of valued bedrock beneath the spawner.
+        assertEquals(measured.getBlockTotal() + 500_000, measured.calculatePotential());
+    }
+
+    private Chunk zombieSpawnerChunk() {
         World world = server.addSimpleWorld("unavailable");
         Block block = world.getBlockAt(16, 64, 32);
         block.setType(Material.SPAWNER);
         CreatureSpawner spawner = (CreatureSpawner) block.getState();
         spawner.setSpawnedType(EntityType.ZOMBIE);
-        Chunk chunk = new ChunkMock(world, 1, 2) {
+        return new ChunkMock(world, 1, 2) {
             @Override
             public BlockState[] getTileEntities() {
                 return new BlockState[]{spawner};
             }
         };
+    }
+
+    @Test
+    void failedStackLookupRetriesAndRetainsThePreviousMeasurement() throws Exception {
+        Chunk chunk = zombieSpawnerChunk();
         AtomicInteger reads = new AtomicInteger();
         AtomicInteger releases = new AtomicInteger();
         SpawnerTestHooks.install(new BukkitSpawnerHook() {
@@ -135,6 +165,16 @@ class CompetitiveScansMockTest {
                 throw new IllegalStateException("provider unavailable");
             }
         });
+        runScan(faction, (requested, x, z, generate) ->
+                CompletableFuture.completedFuture(new PlatformRuntime.ChunkLease(chunk, releases::incrementAndGet)));
+        assertEquals(2, reads.get());
+        assertEquals(2, releases.get());
+        assertSame(previous, ValueData.get(faction.getId()));
+        assertEquals(500, previous.getLastCheckValue());
+        assertFalse(previous.isVerified());
+    }
+
+    private void runScan(Faction target, PlatformRuntime.ChunkLoader loader) {
         // Run the snapshot worker deterministically between the two scheduled region callbacks.
         AsyncExecutor.install(new AsyncExecutor.Provider() {
             @Override
@@ -143,17 +183,11 @@ class CompetitiveScansMockTest {
             }
         });
         try {
-            new FactionValueCheck(faction, (requested, x, z, generate) ->
-                    CompletableFuture.completedFuture(new PlatformRuntime.ChunkLease(chunk, releases::incrementAndGet)));
+            new FactionValueCheck(target, loader);
             server.getScheduler().performTicks(40);
         } finally {
             AsyncExecutor.install(FactionsPlugin.getInstance().getManagedExecutors());
         }
-        assertEquals(2, reads.get());
-        assertEquals(2, releases.get());
-        assertSame(previous, ValueData.get(faction.getId()));
-        assertEquals(500, previous.getLastCheckValue());
-        assertFalse(previous.isVerified());
     }
 
     @Test

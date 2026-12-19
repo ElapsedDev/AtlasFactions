@@ -226,11 +226,12 @@ anti-sethome:
 
 #
 # Faction Chest Settings
-# A private vault for factions to store valuable items shared acrossed
-# trusted/permissed ranks/players
+# Shared storage for members with the chest permission.
 #
 chest-settings:
   title: "&6&l<faction>'s &fFaction Chest"
+  # Block new deposits by MATERIAL or legacy MATERIAL:data. Use [] to allow all items.
+  # Members can still withdraw existing stacks. Container contents are not scanned.
   blacklisted-items:
     - STONE:0
 

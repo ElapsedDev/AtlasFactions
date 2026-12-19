@@ -19,7 +19,6 @@ import com.massivecraft.factions.event.FactionDisbandEvent;
 import com.massivecraft.factions.event.FactionDisbandEvent.PlayerDisbandReason;
 import com.massivecraft.factions.integration.economy.EconomyHook;
 import com.massivecraft.factions.integration.economy.EconomyParticipator;
-import com.massivecraft.factions.message.AdvancedMessage;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberStats;
@@ -39,6 +38,7 @@ import com.massivecraft.factions.relation.Relation;
 import com.massivecraft.factions.relation.RelationParticipator;
 import com.massivecraft.factions.relation.RelationUtil;
 import com.massivecraft.factions.structure.FactionBanInfo;
+import com.massivecraft.factions.structure.FactionChest;
 import com.massivecraft.factions.structure.FactionPhase;
 import com.massivecraft.factions.structure.FactionStrikeInfo;
 import com.massivecraft.factions.structure.FactionValue;
@@ -55,7 +55,6 @@ import org.bukkit.Location;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.ItemStack;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -681,32 +680,15 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
     @Override
     public Inventory getChestInventory() {
+        // Keep a single shared inventory until the last viewer closes it after a rename or reload.
+        if (chest != null && !chest.getViewers().isEmpty()) return chest;
 
-        if (chest == null) {
-            this.chest = Bukkit.createInventory(
-                    null,
-                    getChestSize(),
-                    AdvancedMessage.legacyString(
-                            AtlasConfig.getInstance().getFaction().getChestTitle(),
-                            new Refactor("<faction>", this.getTag())
-                    )
-            );
-            return chest;
+        int size = getChestSize();
+        String title = FactionChest.titleFor(this);
+        if (chest == null || chest.getSize() != size || !(chest.getHolder() instanceof FactionChest)
+                || !title.equals(((FactionChest) chest.getHolder()).getTitle())) {
+            replaceChest(size, title);
         }
-
-        if (this.chest.getSize() != getChestSize()) {
-            Inventory inventory = Bukkit.createInventory(
-                    null,
-                    getChestSize(),
-                    AdvancedMessage.legacyString(
-                            AtlasConfig.getInstance().getFaction().getChestTitle(),
-                            new Refactor("<faction>", this.getTag())
-                    )
-            );
-            inventory.setContents(this.chest.getContents());
-            this.chest = inventory;
-        }
-
         return chest;
     }
 
@@ -716,16 +698,13 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
     @Override
     public void setChestSize(int chestSize) {
-        ItemStack[] contents = this.getChestInventory().getContents();
-        chest = Bukkit.createInventory(
-                null,
-                chestSize,
-                AdvancedMessage.legacyString(
-                        AtlasConfig.getInstance().getFaction().getChestTitle(),
-                        new Refactor("<faction>", this.getTag())
-                )
-        );
-        chest.setContents(contents);
+        replaceChest(chestSize, FactionChest.titleFor(this));
+    }
+
+    private void replaceChest(int size, String title) {
+        Inventory replacement = new FactionChest(this, size, title).getInventory();
+        if (chest != null) replacement.setContents(chest.getContents());
+        chest = replacement;
     }
 
 
@@ -1010,7 +989,9 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     }
 
     public void resetPerms() {
-        TL.print(Level.WARNING, "Resetting permissions for Faction: " + this.tag);
+        if (!permissions.isEmpty()) {
+            TL.print(Level.WARNING, "Resetting permissions for Faction: " + this.tag);
+        }
 
         permissions.clear();
 

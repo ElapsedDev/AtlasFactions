@@ -1,5 +1,6 @@
 <script setup>
 import { withBase } from 'vitepress'
+import Showcase from './Showcase.vue'
 import landscape from '../../assets/frontier.svg'
 
 const guides = [
@@ -50,6 +51,7 @@ function link(path) {
         <p>{{ intro }}</p>
       </a>
     </div>
+    <Showcase />
     <nav class="references" aria-label="Quick reference">
       <h2>Quick reference</h2>
       <a v-for="[title, path] in references" :key="path" :href="link(path)">{{ title }}</a>

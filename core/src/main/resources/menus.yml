@@ -514,7 +514,7 @@ shop-settings:
       data: 14
       url: ""
     3:
-      # Supply working console commands to enable this example.
+      # An empty list disables this offer. Supply working console commands to enable it.
       commands: []
       slot: 16
       cost: 2

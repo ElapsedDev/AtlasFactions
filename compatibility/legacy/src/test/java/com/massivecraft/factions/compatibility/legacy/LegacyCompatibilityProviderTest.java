@@ -43,11 +43,31 @@ class LegacyCompatibilityProviderTest {
         assertEquals(5, modernName.getData().getData());
     }
 
+    @Test
+    void onlyMatchingLegacyRevisionContributesEquipment() {
+        LegacyEquipmentProvider provider = new LegacyEquipmentProvider();
+        assertTrue(provider.supports(environment("1.8.8", "v1_8_R3", 25)));
+        assertTrue(provider.requiresOwnerThread());
+        assertFalse(provider.supports(environment("1.8.3", "v1_8_R2", 8)));
+        assertFalse(provider.supports(environment("1.12.2", "v1_12_R1", 8)));
+        assertFalse(provider.supports(environment("1.16.5", "v1_16_R3", 8)));
+        assertFalse(provider.supports(environment("1.17.1", "v1_8_R3", 17)));
+    }
+
+    @Test
+    void reportsActionBarsOnlyWhenTheSelectedAdapterCanSendThem() {
+        LegacyCompatibilityAdapter fallback = new LegacyCompatibilityAdapter(
+                environment("1.12.2", "v1_12_R1", 8), unusedNms());
+        assertFalse(fallback.supportsActionBar());
+        assertTrue(fallback.getLimitations().containsKey("ACTION_BAR"));
+        assertFalse(fallback.getCapabilities().containsKey("ACTION_BAR"));
+    }
+
     private CompatibilityAdapter.Nms unusedNms() {
         return (CompatibilityAdapter.Nms) Proxy.newProxyInstance(
                 CompatibilityAdapter.Nms.class.getClassLoader(),
                 new Class<?>[]{CompatibilityAdapter.Nms.class},
-                (proxy, method, arguments) -> null
+                (proxy, method, arguments) -> "supportsActionBar".equals(method.getName()) ? false : null
         );
     }
 

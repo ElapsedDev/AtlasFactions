@@ -11,6 +11,7 @@ import com.massivecraft.factions.tasks.TrackerUpdate;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import org.bukkit.entity.Player;
 
 public class CmdFocus extends FCommand {
 
@@ -36,13 +37,11 @@ public class CmdFocus extends FCommand {
 
         FPlayer target = context.argAsFPlayer(0);
 
-        if (target == null) {
-            TL.GENERIC_NOPLAYERFOUND.send(context.player, new Refactor("<player>", target.getName()));
-            return;
-        }
+        if (target == null) return;
 
-        // If someone is vanished
-        if (EssentialsHook.getInstance().isVanished(target.getPlayer())) {
+        Player player = target.getPlayer();
+        if (player == null || !player.isOnline() || !context.player.canSee(player)
+                || EssentialsHook.getInstance().isVanished(player)) {
             TL.GENERIC_NOPLAYERFOUND.send(context.player, new Refactor("<player>", target.getName()));
             return;
         }
@@ -52,16 +51,9 @@ public class CmdFocus extends FCommand {
             return;
         }
 
-        if ((context.faction.getFocused() != null) && (context.faction.getFocused().equalsIgnoreCase(target.getName()))) {
-            context.faction.setFocused(null);
-            TrackerUpdate.unfocus(context.faction.getId());
-            TL.COMMAND_FOCUS_NO_LONGER.send(context.faction, new Refactor("<player>", target.getName()));
-            return;
-        }
-
-        TL.COMMAND_FOCUS_FOCUSING.send(context.faction, new Refactor("<player>", target.getName()));
-        context.faction.setFocused(target.getName());
-        TrackerUpdate.focus(context.faction.getId(), target.getPlayer().getUniqueId());
+        boolean focused = TrackerUpdate.toggleFocus(context.faction, player.getUniqueId(), target.getName());
+        TL message = focused ? TL.COMMAND_FOCUS_FOCUSING : TL.COMMAND_FOCUS_NO_LONGER;
+        message.send(context.faction, new Refactor("<player>", target.getName()));
     }
 
     public TL getUsageTranslation() {

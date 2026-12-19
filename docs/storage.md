@@ -29,6 +29,15 @@ adds the owning faction ID plus explicit creation and expiration times only for 
 or replacing a normal claim also removes its raid metadata, and faction-wide unclaims clear both.
 Callers receive location snapshots rather than either mutable map.
 
+Each faction's base selection is stored separately in `factions.json` under `baseRegion.claims`.
+Each entry holds the world name and chunk coordinates `x` and `z`. Both unversioned and format 1
+files can omit `baseRegion` or set it to `null`. Neither case implies that every claimed chunk
+belongs to the base. If the selection was lost, [select the base again](features/base-regions-and-shields.md).
+
+After loading both files, the server checks each selected chunk against `board.json` by world
+and coordinates. It removes selections the faction no longer owns and saves the corrected
+factions. An empty `claims` list is still valid and counts as a missing base for reminders.
+
 ## JSON backend
 
 JSON is the default and first-class single-server backend. It must support all faction features

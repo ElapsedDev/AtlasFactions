@@ -3,6 +3,7 @@ package com.massivecraft.factions.config.settings;
 import com.massivecraft.factions.config.annotation.ConfigValue;
 import com.massivecraft.factions.config.adapter.FactionAdapter;
 import com.massivecraft.factions.relation.Relation;
+import lombok.AccessLevel;
 import lombok.Getter;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
@@ -100,6 +101,19 @@ public final class FactionSettings {
 
     @ConfigValue(value = "chest-settings.title", file = "factions.yml")
     private String chestTitle = "&6&l<faction>'s &fFaction Chest";
+
+    @Getter(AccessLevel.NONE)
+    @ConfigValue(value = "chest-settings.blacklisted-items", file = "factions.yml",
+            adapter = ChestBlacklist.Adapter.class, writeDefault = false)
+    private ChestBlacklist chestBlacklist = new ChestBlacklist();
+
+    public boolean hasChestBlacklist() {
+        return !chestBlacklist.isEmpty();
+    }
+
+    public boolean isChestItemBlacklisted(ItemStack item) {
+        return chestBlacklist.matches(item);
+    }
 
     @ConfigValue(value = "faction-settings.title-bar.enabled", file = "factions.yml")
     private boolean titleBarEnabled = true;

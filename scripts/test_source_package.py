@@ -14,7 +14,7 @@ class SourcePackageTest(unittest.TestCase):
             for name in ("package.json", "package-lock.json", "docs/index.md", "docs/.vitepress/config.mjs",
                          "docs/.vitepress/theme/Handbook.vue", "docs/assets/frontier.svg", "docs/public/crest.svg",
                          "docs/assets/install.svg", "docs/assets/documentation.svg", "docs/assets/features.svg",
-                         ".github/workflows/verify.yml",
+                         "docs/showcase.md", "docs/.vitepress/theme/Showcase.vue", ".github/workflows/verify.yml",
                          "docs/commands.md", "docs/permissions.md", "docs/placeholders.md",
                          "scripts/docs/reference.mjs", "scripts/docs/guides.mjs", "scripts/docs/links.mjs"):
                 self.assertEqual(archive.read("AtlasFactions/" + name), (ROOT / name).read_bytes())
@@ -22,6 +22,15 @@ class SourcePackageTest(unittest.TestCase):
                 self.assertNotIn("node_modules", Path(name).parts)
                 self.assertNotIn("/.vitepress/dist/", name)
                 self.assertNotIn("/.vitepress/cache/", name)
+
+    def test_showcase_ships_only_the_reviewed_artwork_and_gameplay_captures(self):
+        folder = "docs/assets/showcase/"
+        names = {"hall.svg", "dashboard.png", "territory.png", "defense.png", "quests.png", "levels.png", "top.png"}
+        with ZipFile(SOURCE_ZIP) as archive:
+            prefix = "AtlasFactions/" + folder
+            self.assertEqual({path[len(prefix):] for path in archive.namelist() if path.startswith(prefix)}, names)
+            for name in names:
+                self.assertEqual(archive.read(prefix + name), (ROOT / folder / name).read_bytes())
 
     def test_packaged_command_tests_have_their_inputs(self):
         with ZipFile(SOURCE_ZIP) as archive:

@@ -28,6 +28,7 @@ export default defineConfig({
     themeConfig: {
         logo: '/crest.svg',
         nav: [
+            { text: 'Showcase', link: '/showcase' },
             { text: 'Play', link: '/players' },
             { text: 'Host', link: '/install' },
             { text: 'Develop', link: '/developers' },

@@ -13,6 +13,7 @@ import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.config.settings.FlySettings;
 import com.massivecraft.factions.concurrent.ManagedExecutors;
 import com.massivecraft.factions.databases.*;
+import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.gateway.GatewayBridge;
 import com.massivecraft.factions.integration.blockhistory.BlockHistoryHook;
 import com.massivecraft.factions.integration.combat.CombatHook;
@@ -33,6 +34,7 @@ import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.missions.listeners.MissionBukkitListener;
 import com.massivecraft.factions.modules.permissions.BukkitPermissionPresentation;
 import com.massivecraft.factions.modules.upgrades.listeners.UpgradeBukkitListener;
+import com.massivecraft.factions.objects.ChunkCoordinates;
 import com.massivecraft.factions.persist.store.backend.StorageBackend;
 import com.massivecraft.factions.persist.store.backend.StorageProviders;
 import com.massivecraft.factions.persist.store.backend.StorageRuntime;
@@ -389,7 +391,7 @@ public class FactionsPlugin extends JavaPlugin {
         if (flyParticles != null && player != null) flyParticles.removePlayer(player);
 
         FlyControl.disableFly(fPlayer);
-        TrackerUpdate.clearPlayer(playerId);
+        TrackerUpdate.clearPlayer(playerId, Factions.getInstance());
         Menu.clearPlayer(playerId);
         FactionRegionListener.clearPlayer(playerId);
 
@@ -566,11 +568,27 @@ public class FactionsPlugin extends JavaPlugin {
             }
         }
 
-        Board.getInstance().clean();
+        Board board = Board.getInstance();
+        board.clean();
+        int removedBaseChunks = 0;
 
         for (Faction faction : Factions.getInstance().getAllFactions()) {
 
             if (faction.isSystemFaction()) continue;
+
+            // Older saves carry a display name, but focus belongs to the current player session.
+            if (TrackerUpdate.getFocusedPlayer(faction.getId()) == null) faction.setFocused(null);
+
+            // The board and factions can recover from different save points.
+            Region base = faction.getBaseRegion();
+            if (base != null) {
+                for (ChunkCoordinates chunk : base.snapshotClaims()) {
+                    FLocation location = new FLocation(chunk.getWorld(), chunk.getX(), chunk.getZ());
+                    if (faction.getId().equals(board.getIdAt(location))) continue;
+                    base.removeClaim(chunk);
+                    removedBaseChunks++;
+                }
+            }
 
             faction.refreshFPlayers();
             Records.getInstance().setupRecords(faction);
@@ -580,9 +598,13 @@ public class FactionsPlugin extends JavaPlugin {
             FPlayers.getInstance().save(false);
         }
 
-        Board.getInstance().save(false);
+        if (removedBaseChunks > 0) {
+            Factions.getInstance().save(false);
+        }
+        board.save(false);
 
-        TL.print(Level.INFO,"Storage check complete. Repaired " + repairedPlayers + " invalid player faction reference(s).");
+        TL.print(Level.INFO, "Storage check complete. Repaired " + repairedPlayers
+                + " invalid player faction reference(s). Removed " + removedBaseChunks + " unowned base chunk(s).");
     }
 
     public void initializeListeners() {

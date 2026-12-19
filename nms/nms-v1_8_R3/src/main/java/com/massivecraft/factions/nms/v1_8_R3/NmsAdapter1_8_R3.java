@@ -2,9 +2,12 @@ package com.massivecraft.factions.nms.v1_8_R3;
 
 import com.mojang.authlib.properties.Property;
 import com.massivecraft.factions.compatibility.CompatibilityAdapter;
+import net.minecraft.server.v1_8_R3.ChatComponentText;
 import net.minecraft.server.v1_8_R3.EnumParticle;
 import net.minecraft.server.v1_8_R3.NBTTagCompound;
 import net.minecraft.server.v1_8_R3.NBTTagList;
+import net.minecraft.server.v1_8_R3.PacketPlayOutChat;
+import net.minecraft.server.v1_8_R3.PacketPlayOutEntityEquipment;
 import net.minecraft.server.v1_8_R3.PacketPlayOutWorldParticles;
 import org.bukkit.Location;
 import org.bukkit.craftbukkit.v1_8_R3.entity.CraftPlayer;
@@ -82,6 +85,30 @@ public final class NmsAdapter1_8_R3 implements CompatibilityAdapter.Nms {
     public double getItemDouble(ItemStack itemStack, String key) {
         NBTTagCompound compound = getCompound(itemStack);
         return compound == null ? 0.0D : compound.getDouble(key);
+    }
+
+    @Override
+    public boolean supportsActionBar() {
+        return true;
+    }
+
+    @Override
+    public void sendActionBar(Player player, String message) {
+        if (!(player instanceof CraftPlayer) || !player.isOnline()) return;
+
+        ((CraftPlayer) player).getHandle().playerConnection.sendPacket(
+                new PacketPlayOutChat(new ChatComponentText(message), (byte) 2)
+        );
+    }
+
+    public static void sendEquipment(Player recipient, Player target, ItemStack item, int slot) {
+        if (!(recipient instanceof CraftPlayer) || !recipient.isOnline() || !target.isOnline()
+                || recipient.getWorld() != target.getWorld() || !recipient.canSee(target)) return;
+
+        // The tracker uses the 1.8 wire order, from boots (1) to helmet (4).
+        ((CraftPlayer) recipient).getHandle().playerConnection.sendPacket(
+                new PacketPlayOutEntityEquipment(target.getEntityId(), slot, CraftItemStack.asNMSCopy(item))
+        );
     }
 
     @Override

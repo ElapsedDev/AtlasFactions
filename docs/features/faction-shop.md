@@ -12,7 +12,7 @@ Run `/f shop` to open the inventory shop. A purchase spends the team's faction p
 
 ## Set up a reward
 
-Each entry in `menus.yml` under `shop-settings.items` needs a slot, display item, nonnegative integer cost and a list of console commands. Use `<cost>` in the display text and `<player>` in commands. Empty commands and the old bundled placeholder disable the offer. The server logs the affected configuration path.
+Each entry in `menus.yml` under `shop-settings.items` needs a slot, display item, nonnegative integer cost and a list of console commands. Use `<cost>` in the display text and `<player>` in commands. Set `commands: []` to disable an example quietly. Missing commands, invalid entries and the old placeholder disable the offer and log its configuration path.
 
 An explicit item list replaces the bundled offers. Atlas leaves missing prices and commands unset so a partial definition cannot charge for a different reward. Replace any hardcoded prices in custom lore with `<cost>`.
 

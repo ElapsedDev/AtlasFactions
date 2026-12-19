@@ -1,6 +1,5 @@
 package com.massivecraft.factions.tasks;
 
-import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
@@ -9,7 +8,6 @@ import com.massivecraft.factions.elapsed.objects.CachedPlayers;
 import com.massivecraft.factions.platform.Platform;
 import com.massivecraft.factions.platform.PlatformRuntime;
 import com.massivecraft.factions.relation.Relation;
-import com.massivecraft.factions.spi.AsyncExecutor;
 import com.massivecraft.factions.spi.TaskScheduler;
 import com.massivecraft.factions.util.TickWorkDistributor;
 import lombok.Value;
@@ -21,17 +19,12 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.LeatherArmorMeta;
 
-import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.TimeUnit;
 import java.util.logging.Level;
 
 public class TrackerUpdate implements Runnable {
@@ -40,10 +33,11 @@ public class TrackerUpdate implements Runnable {
 
     private static final ConcurrentMap<String, UUID> FOCUS = new ConcurrentHashMap<>();
     private static final ConcurrentMap<UUID, CachedPlayers> TRACKING = new ConcurrentHashMap<>();
-    private static final Set<VisualPair> VISUAL_EQUIPMENT = ConcurrentHashMap.newKeySet();
+    private static final ConcurrentMap<VisualPair, Long> VISUAL_EQUIPMENT = new ConcurrentHashMap<>();
 
     private static volatile boolean visualsEnabled;
 
+    private volatile long tick;
     private final TickWorkDistributor<String> focusedFactions =
             new TickWorkDistributor<>(UPDATE_PARTITIONS);
     private final TickWorkDistributor<UUID> trackedPlayers =
@@ -69,7 +63,15 @@ public class TrackerUpdate implements Runnable {
         FOCUS.remove(factionId);
     }
 
-    static UUID getFocusedPlayer(String factionId) {
+    public static boolean toggleFocus(Faction faction, UUID targetId, String targetName) {
+        return FOCUS.compute(faction.getId(), (id, current) -> {
+            boolean active = !targetId.equals(current);
+            faction.setFocused(active ? targetName : null);
+            return active ? targetId : null;
+        }) != null;
+    }
+
+    public static UUID getFocusedPlayer(String factionId) {
         return FOCUS.get(factionId);
     }
 
@@ -86,15 +88,26 @@ public class TrackerUpdate implements Runnable {
     }
 
     public static void clearPlayer(UUID playerId) {
+        clearPlayer(playerId, null);
+    }
+
+    public static void clearPlayer(UUID playerId, Factions factions) {
         if (playerId == null) return;
 
         TRACKING.remove(playerId);
-        VISUAL_EQUIPMENT.removeIf(pair ->
+        VISUAL_EQUIPMENT.keySet().removeIf(pair ->
                 playerId.equals(pair.recipient) || playerId.equals(pair.target)
         );
 
         for (Map.Entry<String, UUID> focus : FOCUS.entrySet()) {
-            if (playerId.equals(focus.getValue())) FOCUS.remove(focus.getKey(), playerId);
+            if (!playerId.equals(focus.getValue())) continue;
+            FOCUS.computeIfPresent(focus.getKey(), (id, current) -> {
+                if (!playerId.equals(current)) return current;
+                if (factions != null && factions.isValidFactionId(id)) {
+                    factions.getFactionById(id).setFocused(null);
+                }
+                return null;
+            });
         }
     }
 
@@ -111,9 +124,7 @@ public class TrackerUpdate implements Runnable {
     public static void shutdown(TaskScheduler scheduler) {
         visualsEnabled = false;
 
-        Set<VisualPair> visuals = new HashSet<>(VISUAL_EQUIPMENT);
-        VISUAL_EQUIPMENT.removeAll(visuals);
-        restore(visuals, scheduler);
+        VISUAL_EQUIPMENT.forEach((pair, lastUpdate) -> restore(pair, lastUpdate, scheduler));
     }
 
     static int getFocusedFactionCount() {
@@ -132,19 +143,32 @@ public class TrackerUpdate implements Runnable {
     public void run() {
         reconcile(focusedFactions, FOCUS.keySet());
         reconcile(trackedPlayers, TRACKING.keySet());
-        Set<UUID> focusedTargets = new HashSet<>(FOCUS.values());
-        TaskScheduler scheduler = FactionsPlugin.getInstance().getTaskScheduler();
+        TaskScheduler scheduler = Platform.get().getTaskScheduler();
+
+        // Each source refreshes once per partition cycle. Restore armor after a complete missed cycle.
+        if (++tick % UPDATE_PARTITIONS == 0 && !VISUAL_EQUIPMENT.isEmpty()) {
+            long cutoff = tick - UPDATE_PARTITIONS;
+            VISUAL_EQUIPMENT.forEach((pair, lastUpdate) -> {
+                if (lastUpdate < cutoff) restore(pair, lastUpdate, scheduler);
+            });
+        }
 
         for (String factionId : focusedFactions.nextBatch()) {
             UUID targetId = getFocusedPlayer(factionId);
-            Player target = targetId == null ? null : Bukkit.getPlayer(targetId);
+            if (targetId == null) continue;
+            if (!Factions.getInstance().isValidFactionId(factionId)) {
+                FOCUS.remove(factionId, targetId);
+                focusedFactions.remove(factionId);
+                continue;
+            }
 
+            Player target = Bukkit.getPlayer(targetId);
             if (target == null) continue;
 
             scheduler.runForEntity(
                     "tracker-focus-" + targetId,
                     target,
-                    () -> updateFocusedFaction(factionId, target)
+                    () -> updateFocusedFaction(factionId, target, scheduler)
             );
         }
 
@@ -160,41 +184,28 @@ public class TrackerUpdate implements Runnable {
             scheduler.runForEntity(
                     "tracker-player-" + playerId,
                     player,
-                    () -> updateTrackedPlayer(player, focusedTargets)
+                    () -> updateTrackedPlayer(player)
             );
         }
     }
 
-    private void updateFocusedFaction(String factionId, Player target) {
-        if (!target.isOnline()) return;
-
-        Factions factions = Factions.getInstance();
-
-        if (!factions.isValidFactionId(factionId)) {
-            unfocus(factionId);
-            focusedFactions.remove(factionId);
-            return;
-        }
-
-        Faction faction = factions.getFactionById(factionId);
-
-        List<ArmorPacketRequest> packets = new ArrayList<>();
+    private void updateFocusedFaction(String factionId, Player target, TaskScheduler scheduler) {
+        UUID targetId = target.getUniqueId();
+        if (!visualsEnabled || !target.isOnline() || !targetId.equals(FOCUS.get(factionId))) return;
 
         for (Entity entity : target.getNearbyEntities(32, 55, 32)) {
             if (!(entity instanceof Player)) continue;
 
-            Player player = (Player) entity;
-            FPlayer fPlayer = FPlayers.getInstance().getByPlayer(player);
-
-            if (!fPlayer.getFaction().getId().equalsIgnoreCase(faction.getId())) continue;
-
-            packets.add(new ArmorPacketRequest(player, target, focusedEquipment));
+            Player viewer = (Player) entity;
+            onOwner(scheduler, viewer, "tracker-focus-viewer", () -> {
+                if (!visualsEnabled || !viewer.isOnline() || !targetId.equals(FOCUS.get(factionId))) return;
+                if (!factionId.equals(FPlayers.getInstance().getByPlayer(viewer).getFactionId())) return;
+                if (Bukkit.getPlayer(targetId) == target) highlight(viewer, target, focusedEquipment);
+            });
         }
-
-        sendPackets(packets);
     }
 
-    private void updateTrackedPlayer(Player player, Set<UUID> focusedTargets) {
+    private void updateTrackedPlayer(Player player) {
         UUID playerId = player.getUniqueId();
 
         if (!player.isOnline()) {
@@ -204,46 +215,27 @@ public class TrackerUpdate implements Runnable {
         }
 
         CachedPlayers cachedPlayers = getTrackedPlayers(playerId);
+        if (cachedPlayers == null || !visualsEnabled) return;
 
-        if (cachedPlayers == null) return;
+        String factionId = FPlayers.getInstance().getByPlayer(player).getFactionId();
+        UUID focused = factionId == null ? null : FOCUS.get(factionId);
+        for (Map.Entry<UUID, Relation> entry : cachedPlayers.getPlayers().entrySet()) {
+            UUID targetId = entry.getKey();
+            if (targetId == null || entry.getValue() == null || targetId.equals(focused)) continue;
 
-        List<ArmorPacketRequest> packets = new ArrayList<>();
+            Player target = Bukkit.getPlayer(targetId);
+            if (target == null) continue;
 
-        for (Map.Entry<UUID, Relation> cachedData : cachedPlayers.getPlayers().entrySet()) {
-
-            if (cachedData == null || cachedData.getKey() == null || cachedData.getValue() == null) continue;
-            if (focusedTargets.contains(cachedData.getKey())) continue;
-
-            Player cachedPlayer = Bukkit.getPlayer(cachedData.getKey());
-
-            if (cachedPlayer == null || !cachedPlayer.isOnline()) continue;
-
-            ArmorTemplate equipment = relationEquipment.get(cachedData.getValue());
-
-            if (equipment == null) equipment = relationEquipment.get(Relation.NEUTRAL);
-
-            packets.add(new ArmorPacketRequest(player, cachedPlayer, equipment));
+            ArmorTemplate equipment = relationEquipment.getOrDefault(
+                    entry.getValue(), relationEquipment.get(Relation.NEUTRAL));
+            highlight(player, target, equipment);
         }
-
-        sendPackets(packets);
     }
 
-    private void sendPackets(List<ArmorPacketRequest> packets) {
-        if (packets.isEmpty() || !visualsEnabled) return;
-
-        for (ArmorPacketRequest packet : packets) {
-            VISUAL_EQUIPMENT.add(packet.pair);
-        }
-
-        PlatformRuntime platform = Platform.get();
-
-        AsyncExecutor.runPacket("tracker-packets", () -> {
-            for (ArmorPacketRequest packet : packets) {
-                if (!visualsEnabled || !VISUAL_EQUIPMENT.contains(packet.pair)) continue;
-
-                packet.send(platform);
-            }
-        });
+    private void highlight(Player viewer, Player target, ArmorTemplate equipment) {
+        // A send can fail after updating only some slots. Keep the pair restorable in that case.
+        VISUAL_EQUIPMENT.put(new VisualPair(viewer.getUniqueId(), target.getUniqueId()), tick);
+        equipment.send(Platform.get(), viewer, target);
     }
 
     private <T> void reconcile(TickWorkDistributor<T> distributor, Set<T> current) {
@@ -256,93 +248,38 @@ public class TrackerUpdate implements Runnable {
         }
     }
 
-    private static void restore(Set<VisualPair> visuals, TaskScheduler scheduler) {
-        CountDownLatch completion = new CountDownLatch(visuals.size());
-
-        for (VisualPair visual : visuals) {
-            Player recipient = Bukkit.getPlayer(visual.recipient);
-            Player target = Bukkit.getPlayer(visual.target);
-
-            if (recipient == null || target == null) {
-                completion.countDown();
-                continue;
-            }
-
-            Runnable capture = () -> {
-                try {
-                    ArmorTemplate equipment = ArmorTemplate.capture(target);
-                    PlatformRuntime platform = Platform.get();
-
-                    AsyncExecutor.runPacket(
-                            "tracker-equipment-restore-" + visual.recipient + '-' + visual.target,
-                            () -> {
-                                if (VISUAL_EQUIPMENT.contains(visual)) return;
-                                if (!recipient.isOnline() || !target.isOnline()) return;
-
-                                equipment.send(platform, recipient, target);
-                            }
-                    );
-                } catch (RuntimeException exception) {
-                    FactionsPlugin.getInstance().getLogger().log(
-                            Level.WARNING,
-                            "Failed to restore tracker equipment for " + visual.target + ".",
-                            exception
-                    );
-                } finally {
-                    completion.countDown();
-                }
-            };
-
-            try {
-                if (scheduler.isOwnedByCurrentThread(target)) {
-                    capture.run();
-                } else {
-                    scheduler.runForEntity(
-                            "tracker-equipment-capture-" + visual.target,
-                            target,
-                            capture
-                    );
-                }
-            } catch (RuntimeException exception) {
-                FactionsPlugin.getInstance().getLogger().log(
-                        Level.WARNING,
-                        "Failed to schedule tracker equipment cleanup for " + visual.target + ".",
-                        exception
-                );
-                completion.countDown();
-            }
+    private static void restore(VisualPair pair, Long lastUpdate, TaskScheduler scheduler) {
+        Player viewer = Bukkit.getPlayer(pair.recipient);
+        Player target = Bukkit.getPlayer(pair.target);
+        if (viewer == null || target == null) {
+            VISUAL_EQUIPMENT.remove(pair, lastUpdate);
+            return;
         }
 
-        if (completion.getCount() == 0L) return;
+        onOwner(scheduler, target, "tracker-equipment-capture", () -> {
+            if (!lastUpdate.equals(VISUAL_EQUIPMENT.get(pair)) || !target.isOnline()) return;
+            ArmorTemplate equipment = ArmorTemplate.capture(target);
+            onOwner(scheduler, viewer, "tracker-equipment-restore", () -> {
+                // A refresh can supersede the capture while it travels between regions.
+                if (!lastUpdate.equals(VISUAL_EQUIPMENT.get(pair)) || !viewer.isOnline()) return;
+                if (Bukkit.getPlayer(pair.target) != target) return;
 
-        try {
-            if (!completion.await(1L, TimeUnit.SECONDS)) {
-                FactionsPlugin.getInstance().getLogger().warning(
-                        "Timed out waiting for " + completion.getCount()
-                                + " tracker equipment cleanup task(s)."
-                );
-            }
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-        }
+                equipment.send(Platform.get(), viewer, target);
+                VISUAL_EQUIPMENT.remove(pair, lastUpdate);
+            });
+        });
     }
 
-    private static final class ArmorPacketRequest {
-
-        private final Player recipient;
-        private final Player target;
-        private final ArmorTemplate equipment;
-        private final VisualPair pair;
-
-        private ArmorPacketRequest(Player recipient, Player target, ArmorTemplate equipment) {
-            this.recipient = recipient;
-            this.target = target;
-            this.equipment = equipment;
-            this.pair = new VisualPair(recipient.getUniqueId(), target.getUniqueId());
-        }
-
-        private void send(PlatformRuntime platform) {
-            equipment.send(platform, recipient, target);
+    private static void onOwner(TaskScheduler scheduler, Player player, String name, Runnable task) {
+        try {
+            if (scheduler.isOwnedByCurrentThread(player)) {
+                task.run();
+            } else if (visualsEnabled) {
+                scheduler.runForEntity(name + "-" + player.getUniqueId(), player, task);
+            }
+        } catch (RuntimeException failure) {
+            FactionsPlugin.getInstance().getLogger().log(Level.WARNING,
+                    "Failed " + name + " for " + player.getUniqueId() + ".", failure);
         }
     }
 

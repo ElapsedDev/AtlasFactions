@@ -3,8 +3,10 @@ package com.massivecraft.factions.persist.store.factions;
 import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.annotations.SerializedName;
 import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.GameTime;
+import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberStats;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
@@ -33,6 +35,10 @@ import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore
 public class JSONFaction extends MemoryFaction implements Cloneable {
 
     private JsonObject featureData = new JsonObject();
+
+    // The live reference is volatile and excluded by the persistence Gson. Keep the original wire name.
+    @SerializedName("baseRegion")
+    private JsonElement savedBaseRegion;
 
     public JSONFaction(MemoryFaction arg0) {
         super(arg0);
@@ -70,6 +76,13 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
                 throw new AssertionError(impossible);
             }
             snapshot.progress = progress.copy();
+        }
+        snapshot.savedBaseRegion = null;
+        Region region = snapshot.getBaseRegion();
+        if (region != null) {
+            synchronized (region) {
+                snapshot.savedBaseRegion = gson.toJsonTree(region);
+            }
         }
         snapshot.featureData = new JsonObject();
         for (Map.Entry<String, JsonElement> entry : featureData.entrySet()) {
@@ -122,7 +135,44 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber();
     }
 
+    private void validateBaseRegion() {
+        if (savedBaseRegion == null || savedBaseRegion.isJsonNull()) return;
+        JsonElement claims = savedBaseRegion.isJsonObject() ? savedBaseRegion.getAsJsonObject().get("claims") : null;
+        if (claims == null || !claims.isJsonArray()) {
+            throw new JsonStorageException("Invalid base region for faction " + getId());
+        }
+        for (JsonElement claim : claims.getAsJsonArray()) {
+            if (!claim.isJsonObject() || !validChunk(claim.getAsJsonObject())) {
+                throw new JsonStorageException("Invalid base region chunk for faction " + getId());
+            }
+        }
+    }
+
+    private static boolean validChunk(JsonObject chunk) {
+        JsonElement world = chunk.get("world");
+        if (world == null || !world.isJsonPrimitive() || !world.getAsJsonPrimitive().isString()
+                || world.getAsString().trim().isEmpty()) return false;
+        return validCoordinate(chunk, "x") && validCoordinate(chunk, "z");
+    }
+
+    private static boolean validCoordinate(JsonObject chunk, String key) {
+        if (!number(chunk, key)) return false;
+        try {
+            chunk.get(key).getAsBigDecimal().intValueExact();
+            return true;
+        } catch (ArithmeticException | NumberFormatException invalid) {
+            return false;
+        }
+    }
+
+    void restoreBaseRegion(Gson gson) {
+        if (savedBaseRegion == null) return;
+        setBaseRegion(gson.fromJson(savedBaseRegion, Region.class));
+        savedBaseRegion = null;
+    }
+
     void normalizeAfterLoad(Gson gson) {
+        validateBaseRegion();
         if (featureData == null) featureData = new JsonObject();
         if (featureData.has(PROGRESSION)) {
             JsonElement history = featureData.get(PROGRESSION);

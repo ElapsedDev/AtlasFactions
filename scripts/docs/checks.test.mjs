@@ -133,6 +133,23 @@ test('the README Documentation button opens the published wiki at its configured
     assert.equal(button[2], 'https://elapseddev.github.io' + wiki.base)
 })
 
+test('the README previews use the full wiki captures and link to the published showcase', () => {
+    const readme = readFileSync('README.md', 'utf8')
+    const guide = readFileSync('docs/showcase.md', 'utf8')
+    assert.ok(readme.includes('](https://elapseddev.github.io' + wiki.base + 'showcase.html)'))
+    const captures = new Set()
+    for (const [, file] of guide.matchAll(/!\[[^\]]+\]\((assets\/showcase\/[\w-]+\.png)\)/g)) {
+        const png = readFileSync('docs/' + file)
+        assert.equal(png.subarray(0, 8).toString('hex'), '89504e470d0a1a0a', file)
+        assert.equal(png.readUInt32BE(16) * 2, png.readUInt32BE(20) * 3, file + ' must fit the 3:2 preview')
+        captures.add(file)
+    }
+    assert.equal(captures.size, 6)
+    const previews = [...readme.matchAll(/!\[[^\]]+\]\(docs\/(assets\/showcase\/[\w-]+\.png)\)/g)]
+    assert.ok(previews.length > 0)
+    for (const [, file] of previews) assert.ok(captures.has(file), file)
+})
+
 test('checks relative, project-prefixed, published and fragment links on rendered HTML', t => {
     const root = mkdtempSync(join(tmpdir(), 'atlas-pages-'))
     t.after(() => rmSync(root, { recursive: true }))

@@ -151,10 +151,16 @@ reconciled once per minute as a missed-event failsafe. The per-tick particle tri
 next partition. It captures the location, color, and same-world recipients on the entity owner
 before the bounded packet lane performs transport.
 
-Tracker cache scans also run on each viewer's entity owner. They publish detached immutable maps
-of target UUIDs to faction relations. The packet phase selects one of six prebuilt, read-only armor
-templates from that snapshot; platform equipment senders must not retain or mutate a supplied
-template. Both tracker tasks remain disabled when no equipment-packet capability is available.
+Tracker cache scans run on each viewer's entity owner and publish immutable maps of target UUIDs
+to faction relations. Each viewer's faction can override a relation color with its own focus.
+Equipment updates run on the viewer's owner thread on Bukkit, Paper and Folia. Platform senders
+must keep the six shared armor templates read-only.
+
+After a missed refresh cycle, the target's owner captures the current armor. The viewer's owner
+checks for a newer highlight before restoring all four slots. A failed restore stays pending
+for the next cleanup pass. Shutdown restores equipment only where the current thread owns both
+players, without waiting for another region.
+Both tracker tasks remain disabled when no equipment-packet capability is available.
 
 Repeating jobs capture the current memory-backed settings generation before iterating or
 dispatching owner callbacks. Reload publishes new settings objects without changing a generation

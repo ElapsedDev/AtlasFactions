@@ -1,7 +1,7 @@
 package com.massivecraft.factions.listeners;
 
-import com.massivecraft.factions.FPlayer;
-import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.ConfigurationTestFiles;
@@ -34,16 +34,19 @@ class CachedConfigurationReloadMockTest {
     }
 
     @Test
-    void playerListenerReadsChestTitleFromCurrentConfiguration() {
+    void factionChestReadsTitleFromCurrentConfigurationWhenReopened() {
         PlayerMock player = server.addPlayer("ChestTester");
-        FPlayer fPlayer = FPlayers.getInstance().getByPlayer(player);
+        Faction faction = Factions.getInstance().createFaction();
+        faction.setTag("River");
 
         update("chest-settings.title", "&aOld <faction>");
-        FactionsPlayerListener listener = new FactionsPlayerListener();
-        assertTrue(listener.getFactionChestTitle(fPlayer).contains("Old"));
+        player.openInventory(faction.getChestInventory());
+        assertTrue(player.getOpenInventory().getTitle().contains("Old River"));
+        player.closeInventory();
 
         update("chest-settings.title", "&bReloaded <faction>");
-        assertTrue(listener.getFactionChestTitle(fPlayer).contains("Reloaded"));
+        player.openInventory(faction.getChestInventory());
+        assertTrue(player.getOpenInventory().getTitle().contains("Reloaded River"));
     }
 
     @Test

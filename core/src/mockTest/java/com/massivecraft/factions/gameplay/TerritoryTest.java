@@ -4,12 +4,14 @@ import com.massivecraft.factions.Board;
 import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.GameplayTest;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.databases.Cache;
 import com.massivecraft.factions.event.LandClaimEvent;
 import com.massivecraft.factions.menu.Menu;
 import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.tasks.MessageReminders;
 import org.bukkit.Location;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
@@ -156,6 +158,81 @@ class TerritoryTest extends GameplayTest {
         assertEquals(3, board.getAllClaims(faction).size(), "Opening confirmation must preserve the claims");
         assertTrue(Menu.getMenu(leader).execute(0, null));
         assertTrue(board.getAllClaims(faction).isEmpty());
+    }
+
+    @Test
+    void staleSelectionsDoNotReactivateWhenLandIsReclaimedAfterRestart() {
+        FLocation lost = chunk.getRelative(1, 0);
+        FLocation transferred = chunk.getRelative(2, 0);
+        FLocation otherWorld = new FLocation("other", (int) lost.getX(), (int) lost.getZ());
+        Faction rival = Factions.getInstance().createFaction();
+        dispatch(leader, "cl 3 east");
+        dispatch(leader, "setbaseregion 3");
+        ticks(5);
+        assertTrue(faction.isInsideBaseRegion(lost));
+        assertTrue(faction.isInsideBaseRegion(transferred));
+        board.setFactionAt(faction, otherWorld);
+        faction.getBaseRegion().addClaim(otherWorld);
+
+        // The board was saved after the last faction snapshot.
+        Factions.getInstance().save();
+        board.removeAt(lost);
+        board.setFactionAt(rival, transferred);
+        reloadTerritory();
+
+        assertEquals(rival.getId(), board.getIdAt(transferred));
+        assertTrue(faction.isInsideBaseRegion(chunk));
+        assertTrue(faction.isInsideBaseRegion(otherWorld));
+        board.setFactionAt(faction, lost);
+        board.setFactionAt(faction, transferred);
+        assertFalse(faction.isInsideBaseRegion(lost));
+        assertFalse(faction.isInsideBaseRegion(transferred));
+
+        // Flush the ordered writer without taking a new faction snapshot.
+        board.save(true);
+        Faction saved = plugin.getBackend().createFactionsStore().load().get(faction.getId());
+        assertFalse(saved.isInsideBaseRegion(lost));
+        assertFalse(saved.isInsideBaseRegion(transferred));
+        assertTrue(saved.isInsideBaseRegion(otherWorld));
+
+        dispatch(leader, "setbaseregion 3");
+        ticks(5);
+        assertTrue(faction.isInsideBaseRegion(lost));
+        assertTrue(faction.isInsideBaseRegion(transferred));
+    }
+
+    @Test
+    void losingTheLastSelectedChunkResumesRemindersAcrossRestart() {
+        dispatch(leader, "claim");
+        dispatch(leader, "setbaseregion 1");
+        ticks(5);
+        assertTrue(faction.isInsideBaseRegion(chunk));
+        dispatch(leader, "unclaim");
+        assertTrue(faction.getBaseRegion().isEmpty());
+        Factions.getInstance().save();
+        reloadTerritory();
+
+        messages(leader);
+        new MessageReminders().run();
+        ticks(2);
+        assertTrue(messages(leader).contains("/f setbaseregion"));
+
+        dispatch(leader, "claim");
+        dispatch(leader, "setbaseregion 1");
+        ticks(5);
+        assertTrue(faction.isInsideBaseRegion(chunk));
+        messages(leader);
+        new MessageReminders().run();
+        ticks(2);
+        assertFalse(messages(leader).contains("/f setbaseregion"));
+    }
+
+    private void reloadTerritory() {
+        board.save(true);
+        Factions.getInstance().load();
+        assertTrue(board.load());
+        plugin.runStorageChecks();
+        faction = member(leader).getFaction();
     }
 
     @Test

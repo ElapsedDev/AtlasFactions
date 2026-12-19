@@ -307,7 +307,7 @@ public class FactionsEntityListener implements Listener {
                     (Entity) thrower,
                     target,
                     EntityDamageEvent.DamageCause.CUSTOM,
-                    0
+                    0.0
             );
             if (!this.canDamagerHurtDamagee(sub, true)) {
                 // The affected-entity list is immutable, but zero intensity removes the effect.

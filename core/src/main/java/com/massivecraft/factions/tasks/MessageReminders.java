@@ -5,6 +5,7 @@ import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.spi.TaskScheduler;
 import com.massivecraft.factions.message.TL;
 import org.bukkit.entity.Player;
@@ -22,7 +23,8 @@ public class MessageReminders implements Runnable {
 
             if (faction.isSystemFaction()) continue;
 
-            if (faction.getBaseRegion() != null) continue;
+            Region base = faction.getBaseRegion();
+            if (base != null && !base.isEmpty()) continue;
 
             for (FPlayer fPlayer : faction.getFPlayersWhereOnline(true)) {
                 Player player = fPlayer.getPlayer();

@@ -167,7 +167,7 @@ public final class MenuAdapter {
                 String itemPath = path + '.' + key;
                 if (!config.isConfigurationSection(itemPath)) continue;
 
-                List<?> rawCommands = config.getList(itemPath + ".commands", Collections.emptyList());
+                List<?> rawCommands = config.getList(itemPath + ".commands", null);
                 int cost = config.getInt(itemPath + ".cost", -1);
                 String requirement = itemPath + ".minimum-level";
                 int minimumLevel = config.getInt(requirement, 0);
@@ -175,10 +175,12 @@ public final class MenuAdapter {
                 if (!config.isInt(itemPath + ".cost") || cost < 0 || !config.isInt(itemPath + ".slot") || slot < 0
                         || (config.contains(requirement) && !config.isInt(requirement))
                         || minimumLevel < 0 || minimumLevel > 100
-                        || rawCommands.isEmpty() || rawCommands.stream().anyMatch(ShopItems::invalidCommand)) {
+                        || rawCommands == null || rawCommands.stream().anyMatch(ShopItems::invalidCommand)) {
                     plugin.getLogger().warning("Skipping invalid or unconfigured shop offer " + itemPath);
                     continue;
                 }
+                // An explicit empty list disables a template until the owner supplies delivery commands.
+                if (rawCommands.isEmpty()) continue;
                 items.add(new MenuEntry.Shop(
                         key, itemPath, slot, cost, immutableStrings(config.getStringList(itemPath + ".commands")), minimumLevel
                 ));

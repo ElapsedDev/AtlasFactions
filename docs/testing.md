@@ -291,6 +291,22 @@ LuckPerms, Vault, CombatTagPlus, PlaceholderAPI, or EssentialsX behavior works o
 Legacy MockBukkit code is too old to serve as the compatibility certificate for the planned Legacy
 distribution.
 
+### Paper calendar versions
+
+`mockTest` runs `PaperVersionStartupTest` in a separate JVM so earlier tests cannot
+initialize the XSeries version cache. Run `./gradlew :core:paperStartupTest` to repeat
+that check alone. The mock reports Paper 26.4.1 version strings and uses the pinned
+Paper 1.21.4 API. The gameplay tests exercise an unmapped held item against both
+container and build permissions.
+
+`./gradlew verifyModernArtifact` checks the packaged API declaration and rejects a
+direct `InventoryView` reference in the player listener. Older Modern servers expose
+that type as a class and newer servers expose it as an interface.
+
+On an isolated Paper server, include a priced block and a spawner in a selected chunk.
+Run `/f top update` as an operator and check the potential value for both. Repeat after
+a restart. A spawner-only test can miss incorrect material conversions.
+
 ### Real server smoke test
 
 The `serverSmokeTest` task implements the real-server harness. It does not run as part of `check`
@@ -343,10 +359,8 @@ Minecraft version is supported only after its real-server row passes.
 - Run `serverSmokeTest` on every remaining compatibility anchor.
 - Record intentionally preserved behavior discovered during the server runs.
 
-Spigot 1.16.5 has passed the automated Legacy startup, health, save, JSON-envelope, restart, and
-shutdown smoke sequence. That closes the basic smoke row only; representative gameplay and the
-remaining Legacy and Modern anchors still require recorded successful runs. The harness can test
-either distribution through `atlas.pluginJar`.
+The [compatibility matrix](compatibility.md#status) records local checks for each tested
+server version. The harness can test either distribution through `atlas.pluginJar`.
 
 ## Faction progression
 

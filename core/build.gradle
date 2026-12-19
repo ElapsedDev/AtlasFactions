@@ -254,9 +254,19 @@ tasks.register('verifyLegacyApiSurface', JavaCompile) {
     options.annotationProcessorPath = configurations.annotationProcessor
 }
 
+// XSeries reads the server version once per JVM, even when MockBukkit replaces the server.
+def paperStartupTest = tasks.register('paperStartupTest', Test) {
+    description = 'Checks Paper calendar-version startup with a fresh XSeries cache.'
+    group = 'verification'
+    testClassesDirs = sourceSets.mockTest.output.classesDirs
+    classpath = sourceSets.mockTest.runtimeClasspath
+    include '**/PaperVersionStartupTest.class'
+}
+
 tasks.register('mockTest', Test) {
     description = 'Runs modern Bukkit-facing tests with MockBukkit.'
-    dependsOn ':gateway:shadowJar'
+    dependsOn ':gateway:shadowJar', paperStartupTest
+    exclude '**/PaperVersionStartupTest*.class'
     def gateway = rootProject.layout.buildDirectory.file("libs/AtlasGateway-${platformVersion}.jar")
     inputs.file gateway
     systemProperty 'gateway.jar', gateway.get().asFile.absolutePath

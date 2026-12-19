@@ -66,7 +66,11 @@ final class LegacyCompatibilityAdapter implements CompatibilityAdapter {
         available.put("PLAYER_HEADS", "direct NMS player-head textures " + environment.getNmsRevision());
 
         Map<String, String> unavailable = new LinkedHashMap<>();
-        unavailable.put("ACTION_BAR", "no certified Legacy action-bar adapter");
+        if (nms.supportsActionBar()) {
+            available.put("ACTION_BAR", "direct NMS action bar " + environment.getNmsRevision());
+        } else {
+            unavailable.put("ACTION_BAR", "no certified Legacy action-bar adapter");
+        }
 
         this.capabilities = Collections.unmodifiableMap(available);
         this.limitations = Collections.unmodifiableMap(unavailable);
@@ -173,12 +177,12 @@ final class LegacyCompatibilityAdapter implements CompatibilityAdapter {
 
     @Override
     public boolean supportsActionBar() {
-        return false;
+        return nms.supportsActionBar();
     }
 
     @Override
     public void sendActionBar(Player player, String message) {
-        throw new UnsupportedOperationException("Legacy action bars are unavailable");
+        nms.sendActionBar(player, message);
     }
 
     @Override

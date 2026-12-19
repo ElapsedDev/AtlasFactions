@@ -14,6 +14,7 @@ import org.bukkit.Particle;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.BundleMeta;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.persistence.PersistentDataType;
@@ -89,6 +90,12 @@ public class ModernCompatibilityAdapter implements CompatibilityAdapter {
     @Override
     public ItemStack createItem(String name, int amount, int legacyData) {
         return new ItemStack(resolveMaterial(name, legacyData), Math.max(1, amount));
+    }
+
+    @Override
+    public List<ItemStack> getBundleItems(ItemStack item) {
+        ItemMeta meta = item.getItemMeta();
+        return meta instanceof BundleMeta ? ((BundleMeta) meta).getItems() : Collections.emptyList();
     }
 
     @Override

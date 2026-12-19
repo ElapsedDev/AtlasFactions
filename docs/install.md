@@ -7,6 +7,9 @@
 | Spigot or Paper 1.17.1+ | `AtlasFactions-Modern-<version>.jar` | Java 17 |
 | Spigot 1.8.8, 1.12.2 or 1.16.5 | `AtlasFactions-Legacy-<version>.jar` | Java 8 |
 
+For **Paper 26.4.1**, use the Modern JAR and run the server on Java 25. Build the plugin
+with JDK 21 as usual. Existing base selections and claims use the same JSON files.
+
 Use a Java runtime that meets both your server's requirements and the plugin's bytecode level. The Modern build includes a Folia scheduling layer. Check the [compatibility policy](compatibility.md) before testing a particular server revision. Current builds still need live certification on each target.
 
 If you already have the correct JAR, skip the build. [AtlasGateway](gateway.md) runs separately and is optional.

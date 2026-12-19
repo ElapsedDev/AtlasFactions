@@ -18,6 +18,13 @@ tasks.named('jar') {
 }
 
 tasks.named('shadowJar') {
+    // Ship the same Spigot-compiled core that passed the Legacy API check.
+    dependencies {
+        exclude(project(':core'))
+    }
+    from(project(':core').tasks.named('verifyLegacyApiSurface', JavaCompile).flatMap { it.destinationDirectory })
+    from(project(':core').tasks.named('processResources'))
+
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     filesMatching('META-INF/services/**') {
         duplicatesStrategy = DuplicatesStrategy.INCLUDE

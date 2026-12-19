@@ -147,7 +147,8 @@ not construct Bukkit, Paper, Folia, Leaf, or custom-fork implementations.
 ### Platform
 
 `:platform` owns the always-packaged Bukkit scheduler and synchronous chunk implementation.
-Matching fork providers are then applied in ascending priority. On Paper 1.18+, the active runtime
+On Legacy 1.8, the exact `v1_8_R3` provider adds viewer-only equipment packets. Other Legacy
+revisions keep the Bukkit baseline. Matching fork providers apply in ascending priority. On Paper 1.18+, the active runtime
 is `bukkit + paper-async-chunks-v1_17 + paper-equipment-v1_18`; each layer replaces only the
 capability it owns. Leaf and other declared Paper descendants receive the Paper layers, while an
 unknown Bukkit-compatible fork retains only the baseline.

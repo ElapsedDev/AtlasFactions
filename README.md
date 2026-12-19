@@ -4,7 +4,7 @@
 
 [![Install plugin](docs/assets/install.svg)](docs/install.md) [![Documentation](docs/assets/documentation.svg)](https://elapseddev.github.io/AtlasFactions/) [![Explore features](docs/assets/features.svg)](docs/features.md)
 
-![An AtlasFactions stronghold overlooking a river at sunset](docs/assets/frontier.svg)
+[![Explore the visual showcase · Pixel art of the AtlasFactions hall at dusk](docs/assets/showcase/hall.svg)](docs/showcase.md)
 
 [![Verify](https://github.com/ElapsedDev/AtlasFactions/actions/workflows/verify.yml/badge.svg)](https://github.com/ElapsedDev/AtlasFactions/actions/workflows/verify.yml)
 [![Source version](https://img.shields.io/badge/source-1.6.9.5--U0.5.2--b198-ea580c)](build.gradle)
@@ -21,6 +21,18 @@
 - **Compete.** Spend points in the [shop](docs/features/faction-shop.md), enable [levels and shared quests](docs/features/faction-progression.md) and follow [Faction Top](docs/features/faction-top.md).
 
 [Browse every feature](docs/features.md) · [Shop layout diagram](docs/features/menus/shop-layout.png) · [TNT Fill layout diagram](docs/features/menus/tnt-fill-layout.png) · [Printable handbook](docs/AtlasFactions-Feature-Guide.pdf)
+
+## Visual showcase
+
+See how a wall check counts toward Ember's daily quest. These screenshots come from a Paper 1.21.4 test server with sample factions and [progression](docs/features/faction-progression.md) enabled.
+
+| Faction dashboard · `/f menu` | Faction Top · `/f top` |
+| :---: | :---: |
+| [![Ember's online count and faction points](docs/assets/showcase/dashboard.png)](docs/showcase.md#faction-dashboard) | [![Ember's chat tooltip showing current and potential value](docs/assets/showcase/top.png)](docs/showcase.md#faction-top) |
+| **Wall checks** · `/f defense` | **Daily quests** · `/f quests` |
+| [![Rowan's last wall check and the next deadline](docs/assets/showcase/defense.png)](docs/showcase.md#wall-checks) | [![One of three checks completed for Wall watch](docs/assets/showcase/quests.png)](docs/showcase.md#daily-quests) |
+
+[View all six screenshots in the wiki →](https://elapseddev.github.io/AtlasFactions/showcase.html)
 
 ## Build and install
 
