@@ -51,7 +51,7 @@ public class MemoryFactions extends Factions {
 
     @Override
     public void save(boolean sync) {
-        store.save(new ConcurrentHashMap<>(factions), sync);
+        store.saveLive(this, sync);
     }
 
     private void recalcNextId() {

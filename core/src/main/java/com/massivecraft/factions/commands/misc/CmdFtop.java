@@ -12,6 +12,7 @@ import com.massivecraft.factions.databases.Cache;
 import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.elapsed.objects.ItemValue;
 import com.massivecraft.factions.menu.MenuPage;
+import com.massivecraft.factions.menu.menus.CompetitionMenu;
 import com.massivecraft.factions.message.AdvancedMessage;
 import com.massivecraft.factions.message.AtlasMessage;
 import com.massivecraft.factions.message.Refactor;
@@ -72,6 +73,7 @@ public class CmdFtop extends FCommand {
 
         FactionTopSettings settings = AtlasConfig.getInstance().getFactionTop();
 
+        if (context.player != null && CompetitionMenu.openTop(context, this, settings)) return;
         int page = context.argAsInt(0, 0);
 
         int entries = settings.getEntries();

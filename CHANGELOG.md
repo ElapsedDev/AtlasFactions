@@ -2,6 +2,19 @@
 
 ## Community source release candidate
 
+- Add configurable raid reports, participant details, team statistics and staff-confirmed breaches.
+  Keep the original timer commands and raid log intact.
+- Add an interactive Faction Top board with verified history, comparisons, growth, peak value,
+  time in first place, ranking categories and an optional payout countdown.
+- Add dashboard shortcuts, ranking placeholders and private AtlasGateway competition views.
+  Raid-end and breach webhooks require opt-in sharing. Update AtlasGateway before enabling it.
+- Keep each Faction Top scan on its starting roster and prevent duplicate leadership credit
+  when the clock moves backward. Recheck command restrictions on competition menu navigation.
+- Save both factions' raid links and reports together. Reject incomplete raid records so the
+  existing JSON recovery process can restore a valid backup.
+- Keep active raids and history consistent in AtlasGateway and the raid menu when a raid
+  ends on another Folia region during a refresh.
+
 - Check personal EssentialsX returns even when players with `essentials.back.others`
   specify their own name. A cancelled warp no longer exempts a later return to that block.
 - Apply a lower TNT Fill radius to open menus before the next load or return, even

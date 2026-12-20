@@ -142,6 +142,9 @@ are rejected. The key determines the faction. There is no faction selector, cons
 | --- | --- |
 | `POST /v1/keys` | Generate an inactive key and fingerprint. No login required. |
 | `GET /v1/faction` | Tag, description, open recruitment, member count, points, shield, raid timer, enabled checks, optional contributions and progression, and sample time. |
+| `GET /v1/raids` | Active raid summaries for the linked faction, including both attacking and defending. |
+| `GET /v1/raids/history` | Up to 20 recent completed raid reports, newest first. |
+| `GET /v1/top/history` | The linked faction's latest 96 complete samples at most, plus available growth, rank movement, peak, leadership time and optional payout deadline. |
 | `GET /v1/top` | Ordered rows with tag, score and verification state from the existing Faction Top ranking. Requires a key unless public access is enabled. |
 | `DELETE /v1/key` | Revoke the current key. |
 | `GET /v1/hooks` | List faction subscriptions with masked destinations and failure counts. Requires hooks access. |
@@ -153,6 +156,14 @@ Times are Unix milliseconds. Each check has `remainingMs`, `paused` and, after a
 The service returns 400 for invalid input, 401 for an inactive or expired key, 403 for missing scope,
 409 for a subscription limit, 413 for oversized requests, 415 for a wrong content type, 429 for rate
 limits and 503 for missing or stale snapshots. A webhook request may contain up to 4 KiB.
+
+### Private competition snapshots
+
+Update AtlasGateway before enabling either switch. Set `raid-reports.gateway` or `factiontop-settings.history.gateway` in `factions.yml`. Both are off by default. The three history and raid routes always require an approved key, even with public standings. They use the same fresh snapshot as `GET /v1/faction`. Disabled sections are omitted there and their routes return 404. Stale snapshots return 503.
+
+- `raids` and `raidHistory` contain attacker and defender tags, start and end times, last hit, last kill, breach time, result, hit count, kills by side, participant count and truncation flag. They omit identities and coordinates. Times use Unix milliseconds, with zero for events that have not happened. Missing measurements omit `opening` or `closing`.
+- `topHistory.samples` contains `time`, `rank` and `score`. The summary may include `peak`, `leadMillis`, `hour`, `day`, `movement` and `payoutAt`. These are historical observations. Use a fresh verified ranking before awarding prizes.
+- `BASE_BREACHED` follows staff confirmation and `RAID_ENDED` carries the classification. Both go to eligible subscriptions on both sides. The existing raid-start alert has its own settings.
 
 ## Discord and developer notifications
 
@@ -181,7 +192,7 @@ string containing one Discord role ID. Automatic user and mass mentions are disa
 | Coordination | `ALERT`, `PANIC`, `RAID`, `RALLY_SET`, `RALLY_CLEARED`, `PING` |
 | Membership | `MEMBER_JOINED`, `MEMBER_LEFT`, `PROMOTED`, `DEMOTED` |
 | Progression | `LEVEL_UP` with the new level in `detail`, `QUEST_COMPLETED` with the quest ID in `detail` |
-| Competition | `TOP_CHANGED` for a verified rank change, `BANK` for member bank records |
+| Competition | `BASE_BREACHED`, `RAID_ENDED`, `TOP_CHANGED` for a verified rank change, `BANK` for member bank records |
 | Achievements and perks | `ACHIEVEMENT_UNLOCKED` and `PERK_ACTIVATED` carry the entry ID in `detail`. `PERKS_RESET` has an empty detail. |
 
 When [faction progression features](features/faction-progression.md) and `progression.gateway` are enabled,

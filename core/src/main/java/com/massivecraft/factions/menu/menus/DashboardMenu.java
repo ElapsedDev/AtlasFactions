@@ -271,7 +271,7 @@ public final class DashboardMenu extends Menu {
         return "perks activate " + choice.getPerk().getId();
     }
 
-    private FCommand destination(String id) {
+    private static FCommand destination(String id) {
         FCmdRoot root = FactionsPlugin.getInstance().getBaseCommand();
         FactionSettings config = AtlasConfig.getInstance().getFaction();
         if (id.startsWith("perks activate ")) return root.cmdPerks;
@@ -296,6 +296,11 @@ public final class DashboardMenu extends Menu {
             case "rally clear": return root.cmdRallyClear;
             case "ping": return root.cmdPing;
             case "raid": return root.cmdRaid;
+            case "raids history":
+            case "raids stats":
+            case "raids": return root.cmdRaids;
+            case "top menu":
+            case "top": return AtlasConfig.getInstance().getFactionTop().isHistoryEnabled() ? root.cmdFtop : null;
             case "mission": return root.cmdMission;
             case "upgrades": return config.isUpgradesCommand() ? root.cmdUpgrades : null;
             case "shop": return config.isFactionShopCommand() ? root.cmdShop : null;
@@ -308,7 +313,8 @@ public final class DashboardMenu extends Menu {
         }
     }
 
-    private boolean canOpen(String id, CommandContext context, CommandRestrictions restrictions) {
+    static boolean canOpen(String id, CommandContext context, CommandRestrictions restrictions) {
+        if ("top".equals(id) && !restrictions.allows(context.alias, "top menu")) return false;
         FCommand target = destination(id);
         return target != null && target.isFeatureEnabled()
                 && (!(target instanceof CmdDashboard) || ((CmdDashboard) target).available(context))
@@ -336,6 +342,7 @@ public final class DashboardMenu extends Menu {
                 return;
             }
             Collections.addAll(context.args, id.split(" "));
+            if ("top".equals(id)) context.args.add("menu");
             FactionsPlugin.getInstance().getBaseCommand().execute(context);
             if (Menu.getMenu(viewer) == this) refresh();
         });
@@ -347,7 +354,7 @@ public final class DashboardMenu extends Menu {
                         .computeRequirements(context, false);
     }
 
-    private static List<FPlayer> visibleMembers(CommandContext context) {
+    static List<FPlayer> visibleMembers(CommandContext context) {
         Faction faction = context.faction;
         Set<FPlayer> roster = faction.getFPlayers();
         boolean includeAlts = canViewAlts(context);

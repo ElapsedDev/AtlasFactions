@@ -136,6 +136,10 @@ in milliseconds. Saving includes elapsed online time up to the snapshot. Live se
 times stay in memory so a restart cannot credit server downtime. Existing format 1 files
 without this entry load with no recorded totals.
 
+Competitive records use optional `featureData` keys. `atlasfactions:raid-reports` stores the defender's active report and each side's completed history. `atlasfactions:top-history` stores bounded samples, peak and accumulated lead time. Only new observations populate them. Existing raid log amounts keep their original meaning. Changing progression seasons does not reset competition history.
+
+Atlas captures both sides of each raid together before serializing regions and writing JSON. Older files can omit the competition keys. When a raid report is present, its counters, timestamps and participant records must be complete. An empty participant map and zero hits are valid. Missing fields trigger recovery from the backup of `factions.json`. If neither copy is valid, loading stops and the damaged file stays available for inspection.
+
 The optional `featureData["atlasfactions:progression"]` entry stores the current season, XP,
 highest rewarded level, member credit, source limits, repeat-victim cooldowns and quest
 windows. Saves capture progression and the faction point balance together. Factions without

@@ -25,6 +25,8 @@ public enum MenuType {
     INVENTORY_SEE,
     MISSION,
     RAID_CONTROL,
+    RAID_REPORTS,
+    TOP_HISTORY,
     RAID_CLAIMS,
     RAID_CLAIMS_GRID,
     CORNER,

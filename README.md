@@ -18,7 +18,7 @@
 
 - **Recruit and organize.** Manage [rosters](docs/features/faction-roster.md), invitations and ranks. Open [`/f menu`](docs/features/faction-dashboard.md) to compare activity and contributions.
 - **Defend a base.** [Claim chunks](docs/features/land-claims-and-power.md), track [wall and buffer checks](docs/features/defense-checks.md), send alerts and [rally your team](docs/features/coordination.md).
-- **Compete.** Spend points in the [shop](docs/features/faction-shop.md), enable [levels, quests, achievements and perks](docs/features/faction-progression.md) and follow [Faction Top](docs/features/faction-top.md).
+- **Compete.** Spend points in the [shop](docs/features/faction-shop.md), enable [levels, quests, achievements and perks](docs/features/faction-progression.md), review [raid reports](docs/features/raid-timers-and-grace.md#raid-reports) and compare [Faction Top standings](docs/features/faction-top.md#historical-standings).
 
 [Browse every feature](docs/features.md) · [Shop layout diagram](docs/features/menus/shop-layout.png) · [TNT Fill layout diagram](docs/features/menus/tnt-fill-layout.png) · [Printable handbook](docs/AtlasFactions-Feature-Guide.pdf)
 

@@ -196,6 +196,14 @@ To disable one [shop offer](features/faction-shop.md), set its `commands` list t
 | `faction-settings.toggles.sotw` | false | Start-of-the-world restrictions on flight. |
 | `faction-settings.prevent-self-explosion-in-land` | true | Cancel explosions attributed to the faction in its own land. |
 | `baseregion-notification.enabled` | true | Remind factions that need a base region. |
+| `raid-reports.enabled` | true | Collect and view [raid reports](features/raid-timers-and-grace.md#raid-reports). Existing timers and audit logs are independent. |
+| `raid-reports.include-alts` | false | Allow alts with the required role and permission to open reports. |
+| `raid-reports.pvp` | true | Count new PvP kills and deaths between the paired factions at the base. |
+| `raid-reports.confirm-breaches` | true | Staff may confirm a breach during an active timer. |
+| `raid-reports.gateway` | false | Share raid summaries and breach and end events with linked keys. |
+| `factiontop-settings.history.enabled` | true | Record [complete rounds](features/faction-top.md#historical-standings), enable the board, comparisons, history and trend placeholders. |
+| `factiontop-settings.history.open-menu` | false | Open the board by default on `/f top` for players when history is enabled. |
+| `factiontop-settings.history.gateway` | false | Share a linked faction's measured history with its keys. |
 | `factiontop-settings.enabled` | true | Faction Top commands, scans, ranking placeholders, leader credit and gateway standings. |
 | `faction-settings.ftop-value-inside-baseregion-only` | true | Limit valuation to claims in the selected base region. Turn off to consider other owned claims too. |
 | `factiontop-settings.broadcast-changes.enabled` | true | Announce eligible changes in Faction Top standings. Scans still run when off. |

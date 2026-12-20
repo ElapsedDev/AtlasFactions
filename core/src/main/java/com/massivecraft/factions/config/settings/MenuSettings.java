@@ -88,6 +88,12 @@ public final class MenuSettings {
     @ConfigValue(value = "dashboard.stats.contributions-title", file = "menus.yml")
     private String contributionsTitle = "&8Contributions";
 
+    @ConfigValue(value = "dashboard.stats.raids-title", file = "menus.yml")
+    private String raidsTitle = "&8Raid reports";
+
+    @ConfigValue(value = "dashboard.stats.top-title", file = "menus.yml")
+    private String topTitle = "&8Faction Top";
+
     @ConfigValue(value = "dashboard.stats.rows", file = "menus.yml")
     private int statsRows = 6;
 

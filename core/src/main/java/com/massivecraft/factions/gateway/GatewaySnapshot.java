@@ -6,11 +6,15 @@ import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.CheckSettings;
+import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.config.settings.ProgressionSettings;
+import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
+import com.massivecraft.factions.modules.competition.RaidReports;
+import com.massivecraft.factions.modules.competition.TopHistory;
 import com.massivecraft.factions.modules.progression.AchievementHistory;
 import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.progression.PerkSelection;
@@ -62,7 +66,20 @@ final class GatewaySnapshot {
         data.put("points", faction.getPoints());
         data.put("members", faction.getSize());
         data.put("shield", faction.isShieldActive());
-        data.put("raiding", faction.isRaidTimerActive());
+        MemoryFaction owner = (MemoryFaction) faction;
+        RaidSettings raids = config.getRaid();
+        if (raids.isReportsEnabled() && raids.isReportsGateway()) {
+            RaidReports.Snapshot snapshot = owner.raidSnapshot(Math.min(raids.getReportLimit(), 20));
+            data.put("raiding", snapshot.isTimerActive());
+            data.put("raids", reports(snapshot.getActive()));
+            data.put("raidHistory", reports(snapshot.getHistory()));
+        } else {
+            data.put("raiding", faction.isRaidTimerActive());
+        }
+        FactionTopSettings top = config.getFactionTop();
+        if (top.isEnabled() && top.isHistoryEnabled() && top.isHistoryGateway()) {
+            data.put("topHistory", standings(owner.getTopHistory(), top));
+        }
         CheckSettings settings = config.getChecks();
         if (settings.isEnabled()) {
             DefenseChecks checks = ((MemoryFaction) faction).getDefenseChecks();
@@ -97,6 +114,55 @@ final class GatewaySnapshot {
             data.put("contributions", members);
         }
         return data;
+    }
+
+    // Keep identities and locations out of report snapshots, even with member statistics enabled.
+    private static List<Map<String, Object>> reports(List<RaidReports.Report> reports) {
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (RaidReports.Report report : reports) {
+            Map<String, Object> row = new HashMap<>();
+            row.put("attacker", report.getAttacker());
+            row.put("defender", report.getDefender());
+            row.put("started", report.getStarted());
+            row.put("lastHit", report.getLastHit());
+            row.put("lastKill", report.getLastKill());
+            row.put("breach", report.getBreach());
+            row.put("ended", report.getEnded());
+            row.put("result", report.getResult());
+            row.put("hits", report.getHits());
+            row.put("attackerKills", report.getAttackerKills());
+            row.put("defenderKills", report.getDefenderKills());
+            row.put("participants", report.getParticipants().size());
+            row.put("truncated", report.isTruncated());
+            if (report.getOpening() >= 0) row.put("opening", report.getOpening());
+            if (report.getClosing() >= 0) row.put("closing", report.getClosing());
+            rows.add(row);
+        }
+        return rows;
+    }
+
+    private static Map<String, Object> standings(TopHistory history, FactionTopSettings rules) {
+        Map<String, Object> result = new HashMap<>();
+        List<Map<String, Object>> rows = new ArrayList<>();
+        TopHistory snapshot = history.copy();
+        TopHistory.Summary summary = snapshot.summary(rules.getMaxGapSeconds());
+        if (summary != null) {
+            result.put("peak", summary.getPeak());
+            result.put("leadMillis", summary.getLeadMillis());
+            if (summary.getHour() != null) result.put("hour", summary.getHour());
+            if (summary.getDay() != null) result.put("day", summary.getDay());
+            if (summary.getMovement() != null) result.put("movement", summary.getMovement());
+        }
+        for (TopHistory.Sample sample : snapshot.recent(Math.min(96, rules.getHistoryLimit()))) {
+            Map<String, Object> row = new HashMap<>();
+            row.put("time", sample.getTime());
+            row.put("rank", sample.getRank());
+            row.put("score", sample.getScore());
+            rows.add(row);
+        }
+        result.put("samples", rows);
+        if (rules.getPayoutAt() > 0) result.put("payoutAt", rules.getPayoutAt());
+        return result;
     }
 
     private static Map<String, Object> progression(ProgressionSettings rules, FactionProgress.View view) {

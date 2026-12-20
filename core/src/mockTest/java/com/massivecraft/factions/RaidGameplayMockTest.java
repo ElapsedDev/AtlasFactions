@@ -6,23 +6,31 @@ import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.event.FactionDisbandEvent;
+import com.massivecraft.factions.listeners.FactionsEntityListener;
 import com.massivecraft.factions.listeners.FactionsExplosionListener;
+import com.massivecraft.factions.menu.Menu;
+import com.massivecraft.factions.menu.MenuType;
 import com.massivecraft.factions.menu.menus.RaidControlMenu;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
+import com.massivecraft.factions.modules.competition.RaidReports;
 import com.massivecraft.factions.modules.coordination.Alert;
 import com.massivecraft.factions.modules.coordination.Coordination;
 import com.massivecraft.factions.modules.records.FactionAction;
 import com.massivecraft.factions.modules.records.FactionRaidAction;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.FactionValue;
+import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.RaidTimer;
 import com.massivecraft.factions.tasks.RaidTimerControl;
 import com.massivecraft.factions.tasks.RaidTimerReminder;
 import org.bukkit.ExplosionResult;
 import org.bukkit.Location;
+import org.bukkit.damage.DamageSource;
+import org.bukkit.damage.DamageType;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntitySpawnEvent;
+import org.bukkit.event.entity.PlayerDeathEvent;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
@@ -37,6 +45,7 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class RaidGameplayMockTest extends GameplayTest {
@@ -50,6 +59,105 @@ class RaidGameplayMockTest extends GameplayTest {
         attacker = Factions.getInstance().createFaction();
         defender.setTag("River");
         attacker.setTag("Sky");
+    }
+
+    @Test
+    void reportSurvivesRefreshAndOnlyCreditsAcceptedHitsAndOpposingBaseKills() {
+        PlayerMock cannon = player("Cannon", Permission.RAIDS);
+        PlayerMock guard = player("Guard");
+        member(cannon).setFaction(attacker, false);
+        member(guard).setFaction(defender, false);
+        Location base = cannon.getLocation();
+        Board.getInstance().setFactionAt(defender, new FLocation(base));
+        defender.setBaseRegion(new Region());
+        defender.getBaseRegion().addClaim(new FLocation(base));
+        long start = GameTime.millis();
+        hit(cannon, base, true);
+        assertTrue(RaidReports.activeFor((MemoryFaction) attacker).isEmpty());
+        hit(cannon, base, false);
+        advance(Duration.ofMinutes(2));
+        hit(cannon, base, false);
+        hit(cannon, base, true);
+        guard.setKiller(cannon);
+        PlayerDeathEvent death = new PlayerDeathEvent(guard, DamageSource.builder(DamageType.GENERIC).build(),
+                Collections.emptyList(), 0, "death");
+        FactionsEntityListener listener = new FactionsEntityListener();
+        guard.setLocation(base.clone().add(100, 0, 0));
+        listener.onMemberDeath(death);
+        guard.setLocation(base);
+        listener.onMemberDeath(death);
+        guard.setKiller(player("Outsider"));
+        listener.onMemberDeath(death);
+        RaidReports.Report active = RaidReports.activeFor((MemoryFaction) attacker).get(0);
+        assertEquals(2, active.getHits());
+        assertEquals(1, active.getAttackerKills());
+        assertEquals(1, active.getParticipants().get(guard.getUniqueId()).getDeaths());
+        assertEquals(start, active.getStarted());
+        assertEquals(GameTime.millis(), active.getLastHit());
+        dispatch(cannon, "rcontrol breach River");
+        assertEquals(0, RaidReports.activeFor((MemoryFaction) defender).get(0).getBreach());
+        PlayerMock staff = player("Staff", Permission.BYPASS);
+        dispatch(staff, "rcontrol breach River");
+        long confirmed = GameTime.millis();
+        advance(Duration.ofSeconds(2));
+        dispatch(staff, "rcontrol breach River");
+        defender.endRaidTimer();
+        defender.endRaidTimer();
+        for (Faction side : Arrays.asList(attacker, defender)) {
+            RaidReports reports = ((MemoryFaction) side).getRaidReports();
+            assertEquals(1, reports.recent(5).size());
+            RaidReports.Report report = reports.recent(1).get(0);
+            assertEquals("breached", report.getResult());
+            assertEquals(confirmed, report.getBreach());
+            assertEquals(122000, report.getEnded() - report.getStarted());
+            assertEquals(-1, report.getClosing());
+        }
+        dispatch(cannon, "raids history");
+        Menu menu = Menu.getMenu(cannon);
+        assertEquals(MenuType.RAID_REPORTS, menu.getType());
+        assertTrue(menu.execute(0, null));
+        assertTrue(menu.getInventory().getItem(0).getItemMeta().getDisplayName().contains("Cannon"));
+        assertFalse(menu.getInventory().getItem(1).getItemMeta().getDisplayName().contains("Guard"));
+        assertTrue(menu.execute(47, null));
+        assertTrue(menu.getInventory().getItem(0).getItemMeta().getDisplayName().contains("Raid started"));
+        assertTrue(menu.getInventory().getItem(3).getItemMeta().getDisplayName().contains("Breach confirmed"));
+        assertTrue(menu.getInventory().getItem(4).getItemMeta().getDisplayName().contains("Raid ended"));
+        member(cannon).setFaction(defender, false);
+        menu.menuUpdate().run();
+        assertNull(Menu.getMenu(cannon));
+    }
+
+    @Test
+    void pressureIsNotABreachAndUnchangedOrIncompleteScansCannotClaimLoss() {
+        ConfigurationTestFiles.set(plugin, "factions.yml", "raid-reports.pressure-hits", 1);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "raid-reports.history-limit", 1);
+        AtlasConfig.getInstance().reload();
+        FactionValue value = new FactionValue(defender);
+        value.mergeBlockValue("BEDROCK", 5);
+        value.setLastCheckTimeStamp(GameTime.millis());
+        ValueData.put(defender.getId(), value);
+        defender.startRaidTimer(attacker);
+        RaidReports reports = ((MemoryFaction) defender).getRaidReports();
+        reports.hit(attacker, defender, null, GameTime.millis(), 10);
+        advance(Duration.ofMinutes(1));
+        defender.endRaidTimer();
+        assertEquals("pressure", reports.recent(1).get(0).getResult());
+        assertEquals(-1, reports.recent(1).get(0).getClosing());
+        defender.startRaidTimer(attacker);
+        advance(Duration.ofMinutes(1));
+        value.setLastCheckTimeStamp(GameTime.millis());
+        value.setLastCheckValue(300);
+        defender.endRaidTimer();
+        assertEquals(1, reports.recent(5).size());
+        assertEquals(500, reports.recent(1).get(0).getOpening());
+        assertEquals(300, reports.recent(1).get(0).getClosing());
+        assertEquals("unconfirmed", reports.recent(1).get(0).getResult());
+        defender.startRaidTimer(attacker);
+        advance(Duration.ofSeconds(2));
+        value.setLastCheckTimeStamp(GameTime.millis());
+        value.setScanIncomplete(true);
+        defender.endRaidTimer();
+        assertEquals(-1, reports.recent(1).get(0).getClosing());
     }
 
     @Test

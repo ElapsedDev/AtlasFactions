@@ -44,6 +44,12 @@ public enum TL {
     ACTION_DENIED_WILDERNESS("&cYou can't use <action> in wilderness!$"),
     ACTION_DENIED_OTHER("&c<faction> does not allow you to <action> here!"),
 
+    COMMAND_RAIDS_DESCRIPTION("&eReview active raids, reports and statistics"),
+    COMMAND_RAIDS_USAGE("&e/f raids [history|stats]"),
+    COMMAND_TOP_HISTORY_USAGE("&e/f top menu, /f top history [tag] or /f top compare [tag] <opponent>"),
+    COMMAND_RAIDCONTROL_USAGE("&e/f rcontrol breach <defender>"),
+    COMMAND_RAIDCONTROL_CONFIRMED("&aRecorded a confirmed breach for this raid."),
+    COMMAND_RAIDCONTROL_UNAVAILABLE("&cNo eligible, unconfirmed raid for this defender."),
     COMMAND_RAIDCONTROL_DESCRIPTION("&eControl live raid timers"),
     COMMAND_WHITELIST_DESCRIPTION("&ePut factions in grace"),
     COMMAND_RAIDINFO_DESCRIPTION("&eView raid info on a faction"),

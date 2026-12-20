@@ -93,6 +93,16 @@ dashboard:
       material: BRICK
       title: "&eDefense checks"
       lore: ["&7Check walls and buffers, review recent checks"]
+    raids:
+      slot: 30
+      material: TNT
+      title: "&eRaid reports"
+      lore: ["&7Live encounters, history and statistics"]
+    top:
+      slot: 32
+      material: GOLD_BLOCK
+      title: "&eFaction Top"
+      lore: ["&7Verified standings, trends and records"]
     defense:
       slot: 31
       material: COMPASS
@@ -239,9 +249,36 @@ dashboard:
     quests-title: "&8Faction quests"
     achievements-title: "&8Faction achievements"
     perks-title: "&8Faction perks"
+    raids-title: "&8Raid reports"
+    top-title: "&8Faction Top"
     # Set to false to use the configured materials for member entries.
     player-heads: true
     labels:
+      raid-active: "&eActive"
+      raid-breached: "&cConfirmed breach"
+      raid-pressure: "&6Heavy pressure"
+      raid-unconfirmed: "&7No confirmed breach"
+      raid-summary: "Statistics"
+      raid-timeline: "Timeline"
+      raid-members: "Participants"
+      raid-start: "Raid started"
+      raid-hit: "Last accepted TNT hit"
+      raid-kill: "Last opposing kill"
+      raid-breach: "Breach confirmed"
+      raid-end: "Raid ended"
+      raid-history: "History"
+      raid-all: "All raids"
+      raid-return: "&eRaid reports"
+      top-return: "&eStandings"
+      top-value: "Verified value"
+      top-hour: "Hourly growth"
+      top-day: "Daily growth"
+      top-peak: "Peak value"
+      top-lead: "Time in first"
+      top-due: "&eDue"
+      top-current: "&aVerified"
+      top-prior: "&7Historical"
+      no-data: "—"
       daily: "Today"
       weekly: "This week"
       complete: "&aComplete"
@@ -410,6 +447,52 @@ dashboard:
     no-checks:
       material: PAPER
       title: "&7No recorded checks"
+    raid-report:
+      material: TNT
+      title: "&e<attacker> &7vs &e<defender> &8· <result>"
+      lore:
+        - "&7Opened &f<started> &8· &f<duration>"
+        - "&7Last hit &f<last-hit> &8· &7Last kill &f<last-kill>"
+        - "&7Breach &f<breach> &8· &7Ended &f<ended>"
+        - "&7Accepted TNT hits &f<hits>"
+        - "&7PvP kills &c<attack-kills> &7/ &b<defense-kills>"
+        - "&7Value &f<opening> &7→ &f<closing> &8(<change>)"
+        - "&7Participants &f<count> &8· &eClick for your team"
+    raid-milestone:
+      material: WATCH
+      title: "&e<event>"
+      lore: ["&7<time> &8· &f+<elapsed>"]
+    raid-participant:
+      material: IRON_SWORD
+      title: "&e<player>"
+      lore: ["&7Hits &f<hits>", "&7Kills &f<kills> &8· &7Deaths &f<deaths>"]
+    raid-stats:
+      material: BOOK
+      title: "&eLast <count> completed raids"
+      lore:
+        - "&7Attacks &f<attacks> &8· &7Defenses &f<defenses>"
+        - "&7Breaches for &f<for> &8· &7Against &f<against>"
+        - "&7Kills &f<kills> &8· &7Deaths &f<deaths>"
+    top-row:
+      material: GOLD_INGOT
+      title: "&6#<position> &e<faction> &8· &f<metric>"
+      lore:
+        - "&7<category> &8· <status> &7<time>"
+        - "&7Value &f<value> &8· &7Rank &f#<rank> &8(<movement>)"
+        - "&7Growth &f<hour> &7/ hour &8· &f<day> &7/ day"
+        - "&7Peak &f<peak> &8· &7First place &f<lead>"
+        - "&eClick for scan history"
+    top-sample:
+      material: PAPER
+      title: "&e<faction> &8· &f<time>"
+      lore: ["&7Verified value &f<value>", "&7Rank &f#<rank>"]
+    top-unranked:
+      material: PAPER
+      title: "&7<faction>"
+      lore: ["&7<category> &8· &7No measurement"]
+    no-records:
+      material: PAPER
+      title: "&7No matching records"
     no-achievements:
       material: PAPER
       title: "&7No matching achievements"
@@ -423,6 +506,23 @@ dashboard:
       title: "&7No members to display"
     # Footer slots are relative to the last row (0-8).
     buttons:
+      raid-timeline:
+        slot: 2
+        material: WATCH
+        title: "&e<view>"
+      raid-history:
+        slot: 2
+        material: BOOK
+        title: "&e<view>"
+      raid-summary:
+        slot: 6
+        material: PAPER
+        title: "&e<view>"
+      payout:
+        slot: 2
+        material: WATCH
+        title: "&eNext payout &8· &f<remaining>"
+        lore: ["&7<time>", "&7Staff verify final standings"]
       previous:
         slot: 0
         material: ARROW

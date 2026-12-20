@@ -438,3 +438,15 @@ The test JVM strips gateway deployment overrides. No external
 service or Discord credentials are required.
 The full gate runs both groups. A production TLS proxy, Pterodactyl deployment, Discord channel and
 real Minecraft server still need operator acceptance testing.
+
+## Raid reports and historical standings
+
+The mock gameplay tests exercise both dashboard entries, timer renewals, cancelled hits, opposing kills inside the base, staff confirmation and missing valuation data. The history tests cover scan completion, ties, gaps, growth windows, rank movement, payout deadlines and invalid configuration. JSON tests round-trip active and completed reports. The gateway suite checks opt-in snapshots, key ownership, unavailable sections and webhook selection.
+
+The regression tests create a faction mid-scan, move the clock backward and load a sample dated ahead of the current scan. Menu tests change command restrictions between a click and its scheduled action. Storage tests end a raid while a save is in progress, check both sides after reload and exercise missing report fields with and without a valid backup.
+
+`GatewayBridgeTest` pauses a snapshot while a faction is both attacking and defending, then ends
+the defense on another thread. It checks that the timer and reports agree, both factions receive
+the same history and capture can finish while the raid notification waits for the bridge.
+
+For a server smoke test, open a raid with two test factions, confirm a breach once as staff and compare both sides after a restart. Run two complete valuation rounds, inspect `/f top history` and compare two tags. Check privacy with a separate faction key before allowing production subscriptions.

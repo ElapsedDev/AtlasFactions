@@ -3,6 +3,8 @@ package com.massivecraft.factions.gateway;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.GameplayTest;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.ConfigurationTestFiles;
@@ -38,8 +40,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.LockSupport;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -82,6 +86,110 @@ class GatewayBridgeTest extends GameplayTest {
         assertTrue(((MemoryFaction) faction).getDefenseChecks().isEmpty());
         member(leader).setRole(Role.NORMAL);
         assertNull(GatewaySnapshot.capture(ref, false));
+    }
+
+    @Test
+    void raidEndingDuringCaptureCannotAppearInBothActiveAndCompletedReports() throws Exception {
+        ConfigurationTestFiles.set(plugin, "factions.yml", "raid-reports.gateway", true);
+        AtlasConfig.getInstance().reload();
+        Faction team = create(player("Alice", Permission.CREATE), "Ember");
+        Faction attacker = create(player("Bob", Permission.CREATE), "Grove");
+        MemoryFaction target = (MemoryFaction) Factions.getInstance().createFaction();
+        target.setTag("River");
+        team.startRaidTimer(attacker);
+        target.startRaidTimer(team);
+        String ref = GatewaySnapshot.reference(team);
+        FutureTask<Map<String, Object>> capture = new FutureTask<>(() -> GatewaySnapshot.capture(ref, false));
+        FutureTask<Void> end = new FutureTask<>(team::endRaidTimer, null);
+
+        // Pause on the outgoing raid after capture has read the incoming one.
+        synchronized (target.getRaidReports()) {
+            Thread reader = Thread.ofPlatform().daemon().start(capture);
+            awaitBlockedOrDone(reader);
+            assertFalse(capture.isDone(), "Expected capture to reach the outgoing raid");
+            awaitBlockedOrDone(Thread.ofPlatform().daemon().start(end));
+        }
+        JsonObject during = gson.toJsonTree(capture.get(5, TimeUnit.SECONDS)).getAsJsonObject();
+        end.get(5, TimeUnit.SECONDS);
+        assertTrue(during.get("raiding").getAsBoolean());
+        assertEquals(2, during.getAsJsonArray("raids").size());
+        assertEquals(0, during.getAsJsonArray("raidHistory").size());
+
+        JsonObject after = gson.toJsonTree(GatewaySnapshot.capture(ref, false)).getAsJsonObject();
+        assertFalse(after.get("raiding").getAsBoolean());
+        assertEquals(1, after.getAsJsonArray("raids").size());
+        assertEquals("River", after.getAsJsonArray("raids").get(0).getAsJsonObject().get("defender").getAsString());
+        assertEquals(1, after.getAsJsonArray("raidHistory").size());
+        JsonObject other = gson.toJsonTree(GatewaySnapshot.capture(GatewaySnapshot.reference(attacker), false))
+                .getAsJsonObject();
+        assertEquals(0, other.getAsJsonArray("raids").size());
+        assertEquals(after.getAsJsonArray("raidHistory"), other.getAsJsonArray("raidHistory"));
+    }
+
+    private static void awaitBlockedOrDone(Thread thread) {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5);
+        while (thread.isAlive() && thread.getState() != Thread.State.BLOCKED) {
+            assertTrue(System.nanoTime() < deadline, "Raid operation stalled");
+            LockSupport.parkNanos(TimeUnit.MILLISECONDS.toNanos(1));
+        }
+    }
+
+    @Test
+    void captureCanReadBothSidesWhileRaidEndWaitsToPublish() throws Exception {
+        ConfigurationTestFiles.set(plugin, "factions.yml", "raid-reports.gateway", true);
+        AtlasConfig.getInstance().reload();
+        Faction team = create(player("Alice", Permission.CREATE), "Ember");
+        Faction attacker = create(player("Bob", Permission.CREATE), "Grove");
+        team.startRaidTimer(attacker);
+        String ref = GatewaySnapshot.reference(team);
+        String other = GatewaySnapshot.reference(attacker);
+        FutureTask<Void> end = new FutureTask<>(team::endRaidTimer, null);
+        FutureTask<List<Map<String, Object>>> capture = new FutureTask<>(() ->
+                List.of(GatewaySnapshot.capture(ref, false), GatewaySnapshot.capture(other, false)));
+        // The publisher holds the registry. Neither that lock nor the transition lock may stall capture.
+        synchronized (plugin.getGateway()) {
+            awaitBlockedOrDone(Thread.ofPlatform().daemon().start(end));
+            assertFalse(end.isDone(), "Expected raid completion to wait for the bridge");
+            Thread.ofPlatform().daemon().start(capture);
+            for (Map<String, Object> side : capture.get(5, TimeUnit.SECONDS)) {
+                assertEquals(false, side.get("raiding"));
+                assertEquals(List.of(), side.get("raids"));
+                assertEquals(1, ((List<?>) side.get("raidHistory")).size());
+            }
+        }
+        end.get(5, TimeUnit.SECONDS);
+    }
+
+    @Test
+    void competitionSharingIsOptInAndNeverExportsMemberIdentities() {
+        PlayerMock leader = player("Alice", Permission.CREATE);
+        MemoryFaction team = (MemoryFaction) create(leader, "Ember");
+        Faction enemy = Factions.getInstance().createFaction();
+        enemy.setTag("Grove");
+        String ref = GatewaySnapshot.reference(team);
+        long now = GameTime.millis();
+        team.startRaidTimer(enemy);
+        team.getRaidReports().hit(enemy, team, leader.getUniqueId(), now, 5);
+        team.getTopHistory().record(now, 150, 1, 0, 5);
+        assertFalse(GatewaySnapshot.capture(ref, false).containsKey("raids"));
+        assertFalse(GatewaySnapshot.capture(ref, false).containsKey("topHistory"));
+        ConfigurationTestFiles.set(plugin, "factions.yml", "raid-reports.gateway", true);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "factiontop-settings.history.gateway", true);
+        AtlasConfig.getInstance().reload();
+        Gson gson = new Gson();
+        JsonObject snapshot = gson.toJsonTree(GatewaySnapshot.capture(ref, false)).getAsJsonObject();
+        assertEquals(1, snapshot.getAsJsonArray("raids").get(0).getAsJsonObject().get("hits").getAsInt());
+        assertFalse(snapshot.toString().contains(leader.getUniqueId().toString()));
+        assertEquals(150, snapshot.getAsJsonObject("topHistory").get("peak").getAsInt());
+        team.endRaidTimer();
+        snapshot = gson.toJsonTree(GatewaySnapshot.capture(ref, false)).getAsJsonObject();
+        assertEquals(0, snapshot.getAsJsonArray("raids").size());
+        assertEquals(1, snapshot.getAsJsonArray("raidHistory").size());
+        ConfigurationTestFiles.set(plugin, "factions.yml", "factiontop-settings.enabled", false);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "raid-reports.enabled", false);
+        AtlasConfig.getInstance().reload();
+        assertFalse(GatewaySnapshot.capture(ref, false).containsKey("raidHistory"));
+        assertFalse(GatewaySnapshot.capture(ref, false).containsKey("topHistory"));
     }
 
     @Test
@@ -492,6 +600,7 @@ class GatewayBridgeTest extends GameplayTest {
         try {
             ConfigurationTestFiles.set(plugin, "factions.yml", "wall-checks.require-location", false);
             ConfigurationTestFiles.set(plugin, "factions.yml", "buffer-checks.require-location", false);
+            ConfigurationTestFiles.set(plugin, "factions.yml", "raid-reports.gateway", true);
             ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
             ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.enabled", true);
             ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.entries", List.of(
@@ -515,6 +624,9 @@ class GatewayBridgeTest extends GameplayTest {
             dispatch(leader, "alert Take cover");
             dispatch(leader, "ping");
             dispatch(leader, "rally set");
+            faction.startRaidTimer(Factions.getInstance().createFaction());
+            faction.endRaidTimer();
+            faction.endRaidTimer();
             MemberActivity.bank(faction, new FactionBankAction(leader, 5, true, FactionBankAction.Type.MONEY));
             PlayerMock recruit = player("Bob", Permission.JOIN, Permission.JOIN_ANY);
             dispatch(recruit, "join Ember");
@@ -527,7 +639,7 @@ class GatewayBridgeTest extends GameplayTest {
             await(() -> recorded.contains("BUFFERS_OVERDUE"));
             for (String type : new String[] {"WALLS_CHECKED", "BUFFERS_CHECKED", "WALLS_OVERDUE", "BUFFERS_OVERDUE",
                     "LEVEL_UP", "QUEST_COMPLETED", "ACHIEVEMENT_UNLOCKED", "PERK_ACTIVATED", "PERKS_RESET",
-                    "ALERT", "PING", "RALLY_SET", "BANK", "MEMBER_JOINED", "PROMOTED", "DEMOTED", "MEMBER_LEFT"}) {
+                    "ALERT", "PING", "RALLY_SET", "RAID_ENDED", "BANK", "MEMBER_JOINED", "PROMOTED", "DEMOTED", "MEMBER_LEFT"}) {
                 assertEquals(1, Collections.frequency(recorded, type), type);
             }
             assertEquals(Arrays.asList("", ""), locations);

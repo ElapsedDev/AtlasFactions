@@ -59,6 +59,7 @@ public final class AtlasConfig {
             "commands",
             "anti-sethome",
             "chest-settings",
+            "raid-reports",
             "factiontop-settings",
             "tooltips",
             "show",
@@ -206,6 +207,16 @@ public final class AtlasConfig {
             MenuSettings loadedMenu = load(new MenuSettings());
 
             normalizePluginSettings(loadedPlugin);
+            try {
+                loadedRaid.validateReports();
+            } catch (IllegalArgumentException invalid) {
+                throw new ConfigLoadException(FACTIONS_CONFIG, "raid-reports", invalid);
+            }
+            try {
+                loadedFactionTop.validateHistory();
+            } catch (IllegalArgumentException invalid) {
+                throw new ConfigLoadException(FACTIONS_CONFIG, "factiontop-settings.history", invalid);
+            }
             normalizeFactionTopSettings(loadedFactionTop);
             saveChanges();
 
@@ -468,6 +479,8 @@ public final class AtlasConfig {
 
         if (fileName.equals(FACTIONS_CONFIG)) {
             validateSettingType(target, bundled, "progression");
+            validateSettingType(target, bundled, "raid-reports");
+            validateSettingType(target, bundled, "factiontop-settings.history");
             validateDefenseSettings(target, bundled);
             changed |= separateCheckMetrics(target);
             changed |= upgradeDefenseHelp(target, bundled);
@@ -505,6 +518,7 @@ public final class AtlasConfig {
         Object expected = bundled.get(path);
         Class<?> type = expected instanceof ConfigurationSection ? ConfigurationSection.class
                 : expected instanceof List ? List.class : expected.getClass();
+        if (path.equals("factiontop-settings.history.payout-at") && value instanceof Long) return;
         if (!type.isInstance(value)) {
             throw new ConfigLoadException(FACTIONS_CONFIG, path,
                     new IllegalArgumentException("Expected " + type.getSimpleName() + " at " + path));

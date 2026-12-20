@@ -278,6 +278,7 @@ public class FactionsPlugin extends JavaPlugin {
         baseCommand.cmdQuests.updateRole(settings);
         baseCommand.cmdAchievements.updateRole(settings);
         baseCommand.cmdPerks.updateRole(settings);
+        baseCommand.cmdRaids.updateRole(settings);
         baseCommand.cmdCheck.updateRole(settings);
         baseCommand.cmdCheckWalls.requirements.role = baseCommand.cmdCheck.requirements.role;
         baseCommand.cmdCheckBuffers.requirements.role = baseCommand.cmdCheck.requirements.role;

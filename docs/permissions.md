@@ -176,6 +176,7 @@ The descriptor spells `factoions.shields.admin` differently from the command nod
 | `factions.promote` | — | `factions.kit.halfplayer` | child, enum, route |
 | `factions.quests` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.raidclaim` | — | — | enum, route |
+| `factions.raids` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.raidtimer` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.rally` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.rally.clear` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |

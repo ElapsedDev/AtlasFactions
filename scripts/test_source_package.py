@@ -105,6 +105,12 @@ class SourcePackageTest(unittest.TestCase):
                        "balance views recheck VAULT before each action and on refresh",
                        "Simultaneous transfers share one balance", "across chunk boundaries",
                        "A dispenser holding 15 needs just one TNT",
+                       "/f raids history", "/f raids stats", "/f rcontrol breach River", "/f top menu",
+                       "/f top history [tag]", "/f top compare Sky", "GET /v1/raids/history",
+                       "GET /v1/top/history", "BASE_BREACHED", "RAID_ENDED",
+                       "Back rechecks territory and permanent faction restrictions",
+                       "Atlas saves both sides together", "Incomplete reports trigger JSON backup recovery",
+                       "New factions join the next scan", "the next accepted scan starts a fresh leadership interval",
                        "stay paired for those 12 minutes", "95 of 100 TNT"):
             self.assertTrue(phrase in text, f"Missing from the printable guide: {phrase}")
         for phrase in ("has no list output", "handler has no output", "An error stops the batch"):

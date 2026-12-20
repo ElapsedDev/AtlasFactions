@@ -77,6 +77,27 @@ class GatewayHttpTest {
     }
 
     @Test
+    void competitionViewsRequireAFreshLinkedFactionAndNeverReturnAnotherTeamsData() throws Exception {
+        String token = "af_" + GatewayConfig.randomKey();
+        byte[] body = Json.bytes(Map.of("snapshots", Map.of(
+                "alpha", Map.of("raids", new String[]{"active"}, "raidHistory", new String[]{"past"},
+                        "topHistory", Map.of("peak", 120)),
+                "beta", Map.of("raids", new String[]{"private"})),
+                "events", new Object[0], "grants", new Object[] {Map.of("id", "approval", "ref", "alpha",
+                        "scope", "read", "hash", GatewayAuth.fingerprint(token))}));
+        long stamp = System.currentTimeMillis();
+        assertEquals(200, send(sync(body, stamp, secret)).statusCode());
+        assertEquals(401, send(request("/v1/top/history")).statusCode());
+        assertEquals("[\"active\"]", new String(send(authorized("/v1/raids", token)).body()));
+        assertEquals("[\"past\"]", new String(send(authorized("/v1/raids/history", token)).body()));
+        assertEquals(120, Json.parse(send(authorized("/v1/top/history", token)).body()).get("peak").getAsInt());
+        byte[] disabled = Json.bytes(Map.of("snapshots", Map.of("alpha", Map.of("tag", "Alpha")),
+                "events", new Object[0], "grants", new Object[0]));
+        assertEquals(200, send(sync(disabled, stamp + 1, secret)).statusCode());
+        assertEquals(404, send(authorized("/v1/raids", token)).statusCode());
+    }
+
+    @Test
     void keyOwnerCanRetireAKeyWhileSnapshotsAreUnavailable() throws Exception {
         String token = "af_" + GatewayConfig.randomKey();
         long stale = System.currentTimeMillis() - 60000;

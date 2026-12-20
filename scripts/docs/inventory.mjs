@@ -104,7 +104,7 @@ export function placeholders(java) {
     if (!id || normal < 0 || values <= normal) throw new Error('Review PlaceholderAPI resolver changes')
     const cases = source => matches(source, /case "([^"]+)":/g)
     const prefixes = matches(java, /placeholder\.startsWith\("([^"]+)"\)/g)
-    compare('Placeholder families', ['faction_value_', 'faction_position_'], prefixes)
+    compare('Placeholder families', ['faction_value_', 'faction_position_', 'faction_top_'], prefixes)
     const single = [...cases(java.slice(normal, values)), ...cases(java.slice(values)).map(name => 'faction_value_' + name),
         ...matches(java, /"(faction_value_[a-z_]+)"\.equals\(placeholder\)/g), 'faction_position_1']
     return [...single.map(name => '%' + id + '_' + name + '%'),

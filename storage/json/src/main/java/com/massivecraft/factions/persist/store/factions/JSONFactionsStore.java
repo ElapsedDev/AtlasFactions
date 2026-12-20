@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.storage.json.JsonDataMigration;
 import com.massivecraft.factions.storage.json.JsonStorageException;
@@ -25,6 +26,8 @@ public class JSONFactionsStore implements FactionsStore {
     static final String MEMBER_STATS = "atlasfactions:member-stats";
     static final String DEFENSE_CHECKS = "atlasfactions:defense-checks";
     static final String ALERTS = "atlasfactions:alerts";
+    static final String TOP_HISTORY = "atlasfactions:top-history";
+    static final String RAID_REPORTS = "atlasfactions:raid-reports";
     static final String PROGRESSION = "atlasfactions:progression";
     private static final Type TYPE = new TypeToken<Map<String, JSONFaction>>() {}.getType();
 
@@ -68,6 +71,23 @@ public class JSONFactionsStore implements FactionsStore {
         // Save validation reserializes the normalized document. Consume the snapshot only on a real load.
         for (JSONFaction faction : factions.values()) faction.restoreBaseRegion(gson);
         return new HashMap<>(factions);
+    }
+
+    @Override
+    public void saveLive(Factions registry, boolean sync) {
+        Map<String, JSONFaction> sources = new HashMap<>();
+        Map<String, JSONFaction> out = new HashMap<>();
+        // Both links and both reports must describe the same side of a raid transition.
+        synchronized (registry) {
+            for (Faction faction : registry.getAllFactions()) {
+                JSONFaction source = (JSONFaction) faction;
+                sources.put(source.getId(), source);
+                out.put(source.getId(), source.captureForSave());
+            }
+        }
+        long now = GameTime.millis();
+        out.forEach((id, snapshot) -> sources.get(id).prepareSnapshot(snapshot, gson, now));
+        savePrepared(storage.prepareSave(out), sync);
     }
 
     @Override

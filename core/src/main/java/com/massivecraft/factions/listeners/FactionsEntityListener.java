@@ -13,6 +13,7 @@ import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.MemberActivity;
+import com.massivecraft.factions.modules.competition.RaidReports;
 import com.massivecraft.factions.relation.Relation;
 import com.massivecraft.factions.tasks.FlyControl;
 import com.massivecraft.factions.util.MiscUtil;
@@ -76,7 +77,9 @@ public class FactionsEntityListener implements Listener {
         MemberActivity.record(FPlayers.getInstance().getByPlayer(victim), ActivityMetric.DEATHS, 1);
         Player killer = victim.getKiller();
         if (killer != null && !killer.getUniqueId().equals(victim.getUniqueId())) {
-            MemberActivity.record(FPlayers.getInstance().getByPlayer(killer), ActivityMetric.KILLS, 1);
+            FPlayer credited = FPlayers.getInstance().getByPlayer(killer);
+            MemberActivity.record(credited, ActivityMetric.KILLS, 1);
+            RaidReports.recordKill(credited, FPlayers.getInstance().getByPlayer(victim), victim.getLocation());
         }
     }
 

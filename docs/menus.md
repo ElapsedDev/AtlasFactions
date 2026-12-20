@@ -47,3 +47,9 @@ Run `/f reload`, check the console, then reopen `/f menu`. Compare the result as
 ## Other layouts
 
 The [Faction Shop](features/faction-shop.md) and [TNT Fill](features/tnt-fill.md) pages include slot diagrams and examples. Those features have their own sections in `menus.yml`.
+
+## Competition views
+
+In `menus.yml`, `dashboard.shortcuts.raids` and `dashboard.shortcuts.top` open raid reports and measured standings. Change their slots or set `enabled: false` to hide a shortcut. Both views share `dashboard.stats.rows`, the existing pagination footer and `member-stats.time-zone` in `factions.yml`.
+
+Under `dashboard.stats`, use `raids-title`, `raid-report`, `raid-participant`, `raid-milestone` and `raid-stats` for the [report browser](features/raid-timers-and-grace.md#raid-reports). Configure the [ranking board](features/faction-top.md#historical-standings) with `top-title`, `top-row`, `top-sample` and `top-unranked`. The `buttons` section accepts `raid-timeline`, `raid-history`, `raid-summary` and `payout`. Slots are relative to the last row. `labels` supplies category and result names.

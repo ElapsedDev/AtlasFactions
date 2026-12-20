@@ -10,6 +10,8 @@ import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberStats;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
+import com.massivecraft.factions.modules.competition.RaidReports;
+import com.massivecraft.factions.modules.competition.TopHistory;
 import com.massivecraft.factions.modules.coordination.Alert;
 import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
@@ -31,6 +33,8 @@ import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore
 import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore.DEFENSE_CHECKS;
 import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore.MEMBER_STATS;
 import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore.PROGRESSION;
+import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore.RAID_REPORTS;
+import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore.TOP_HISTORY;
 
 public class JSONFaction extends MemoryFaction implements Cloneable {
 
@@ -43,6 +47,8 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
     public JSONFaction(MemoryFaction arg0) {
         super(arg0);
         progress = arg0.getProgress().copy();
+        topHistory = arg0.getTopHistory().copy();
+        raidReports = arg0.getRaidReports().copy();
         coordination.restore(arg0.getCoordination().history(Alert.MAX_HISTORY));
         long now = GameTime.millis();
         synchronized (arg0.getDefenseChecks()) {
@@ -66,15 +72,27 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
     }
 
     JSONFaction snapshotForSave(Gson gson, long now) {
-        // Pin the points balance and earned rewards under the same lock as a gameplay award.
+        JSONFaction snapshot = captureForSave();
+        prepareSnapshot(snapshot, gson, now);
+        return snapshot;
+    }
+
+    JSONFaction captureForSave() {
         // The migration constructor resets permissions, so it cannot be used for save snapshots.
-        JSONFaction snapshot;
+        try {
+            JSONFaction snapshot = (JSONFaction) super.clone();
+            snapshot.raidReports = raidReports.copy();
+            return snapshot;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    void prepareSnapshot(JSONFaction snapshot, Gson gson, long now) {
+        // Pin points and earned rewards together, without nesting faction locks under the registry.
         synchronized (this) {
-            try {
-                snapshot = (JSONFaction) super.clone();
-            } catch (CloneNotSupportedException impossible) {
-                throw new AssertionError(impossible);
-            }
+            snapshot.points = points;
+            snapshot.tnt = tnt;
             snapshot.progress = progress.copy();
         }
         snapshot.savedBaseRegion = null;
@@ -88,8 +106,11 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
         for (Map.Entry<String, JsonElement> entry : featureData.entrySet()) {
             snapshot.featureData.add(entry.getKey(), entry.getValue());
         }
+        snapshot.featureData.remove(RAID_REPORTS);
+        snapshot.featureData.remove(TOP_HISTORY);
+        if (!snapshot.raidReports.isEmpty()) snapshot.featureData.add(RAID_REPORTS, gson.toJsonTree(snapshot.raidReports));
+        if (!topHistory.isEmpty()) snapshot.featureData.add(TOP_HISTORY, gson.toJsonTree(topHistory.copy()));
         snapshot.snapshotActivity(gson, now);
-        return snapshot;
     }
 
     private void snapshotActivity(Gson gson, long now) {
@@ -156,6 +177,47 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
         return true;
     }
 
+    private static boolean hasRaidHistory(JsonElement value) {
+        if (!value.isJsonObject()) return false;
+        JsonObject reports = value.getAsJsonObject();
+        JsonElement active = reports.get("active");
+        if (active != null && !active.isJsonNull() && !hasRaidReport(active)) return false;
+        JsonElement history = reports.get("history");
+        if (history == null || !history.isJsonArray()) return false;
+        for (JsonElement report : history.getAsJsonArray()) {
+            if (!hasRaidReport(report)) return false;
+        }
+        return true;
+    }
+
+    // A missing counter must not deserialize as zero, or a missing participant map as empty.
+    private static boolean hasRaidReport(JsonElement value) {
+        if (!value.isJsonObject()) return false;
+        JsonObject report = value.getAsJsonObject();
+        for (String key : Arrays.asList("attackerId", "defenderId", "attacker", "defender", "result")) {
+            JsonElement field = report.get(key);
+            if (field == null || !field.isJsonPrimitive() || !field.getAsJsonPrimitive().isString()) return false;
+        }
+        for (String key : Arrays.asList("started", "lastHit", "lastKill", "breach", "ended", "opening",
+                "closing", "hits", "attackerKills", "defenderKills")) {
+            if (!number(report, key)) return false;
+        }
+        JsonElement participants = report.get("participants");
+        if (!flag(report, "truncated") || participants == null || !participants.isJsonObject()) return false;
+        for (Map.Entry<String, JsonElement> entry : participants.getAsJsonObject().entrySet()) {
+            if (!entry.getValue().isJsonObject()) return false;
+            JsonObject member = entry.getValue().getAsJsonObject();
+            if (!flag(member, "attacker") || !number(member, "hits")
+                    || !number(member, "kills") || !number(member, "deaths")) return false;
+        }
+        return true;
+    }
+
+    private static boolean flag(JsonObject object, String key) {
+        JsonElement value = object.get(key);
+        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean();
+    }
+
     private static boolean number(JsonObject object, String key) {
         JsonElement value = object.get(key);
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber();
@@ -200,6 +262,32 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
     void normalizeAfterLoad(Gson gson) {
         validateBaseRegion();
         if (featureData == null) featureData = new JsonObject();
+        if (featureData.has(TOP_HISTORY)) {
+            JsonObject history = featureData.getAsJsonObject(TOP_HISTORY);
+            if (!number(history, "peak") || !number(history, "leadMillis") || !history.has("samples")
+                    || !history.get("samples").isJsonArray()) {
+                throw new JsonStorageException("Incomplete standings for faction " + getId());
+            }
+            for (JsonElement row : history.getAsJsonArray("samples")) {
+                if (!row.isJsonObject() || !number(row.getAsJsonObject(), "score")) {
+                    throw new JsonStorageException("Incomplete scan for faction " + getId());
+                }
+            }
+            topHistory = gson.fromJson(history, TopHistory.class);
+            if (topHistory == null || !topHistory.isValid()) {
+                throw new JsonStorageException("Invalid standings for faction " + getId());
+            }
+        }
+        if (featureData.has(RAID_REPORTS)) {
+            JsonElement history = featureData.get(RAID_REPORTS);
+            if (!hasRaidHistory(history)) {
+                throw new JsonStorageException("Incomplete raid reports for faction " + getId());
+            }
+            raidReports = gson.fromJson(history, RaidReports.class);
+            if (raidReports == null || !raidReports.isValid()) {
+                throw new JsonStorageException("Invalid raid reports for faction " + getId());
+            }
+        }
         if (featureData.has(PROGRESSION)) {
             JsonElement history = featureData.get(PROGRESSION);
             if (!hasProgressHistory(history)) {

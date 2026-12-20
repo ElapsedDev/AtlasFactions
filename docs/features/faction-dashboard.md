@@ -11,11 +11,15 @@ Open `/f menu` to see your faction's online count, points and available shortcut
 | [`/f achievements`](faction-progression.md) | `factions.achievements` | Recruit and above when enabled |
 | [`/f perks`](faction-progression.md) | `factions.perks` | Recruit and above when enabled. Changes also require `factions.perks.manage` and the management role. |
 | [`/f quests`](faction-progression.md) | `factions.quests` | Recruit and above when enabled |
+| [`/f raids`](raid-timers-and-grace.md#raid-reports) | `factions.raids` | Recruit and above, excluding alts by default |
+| [`/f top menu`](faction-top.md#historical-standings) | `factions.top` | Players with ranking access |
 | [`/f defense`](coordination.md) | `factions.defense` | Recruit and above |
 | `/f activity`, `/f playtime` | `factions.activity` | Recruit and above |
 | `/f contributions` | `factions.contributions` | Moderator and above |
 
 The player kit includes these permissions. Each destination checks its own requirements. For example, a member denied the faction vault action cannot open the vault from the dashboard. Shortcuts also respect territory and permanent faction command restrictions for both `/f` and `/factions`. The menu hides restricted destinations and checks them again when opening them. The standard operator and administrative bypass rules apply.
+
+The **Back** button on Raid reports and Faction Top follows the same rules. If your server blocks `/f menu` in enemy territory, opening either competition view there gives you no shortcut back to the dashboard. Atlas checks again when the click takes effect, including when you cross a claim boundary.
 
 ## Comparing members
 

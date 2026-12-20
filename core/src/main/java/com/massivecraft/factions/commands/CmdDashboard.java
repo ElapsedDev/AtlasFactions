@@ -10,6 +10,7 @@ import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.gateway.GatewayBridge;
 import com.massivecraft.factions.gateway.GatewayEvent;
 import com.massivecraft.factions.menu.MenuType;
+import com.massivecraft.factions.menu.menus.CompetitionMenu;
 import com.massivecraft.factions.menu.menus.DashboardMenu;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
@@ -30,6 +31,7 @@ public final class CmdDashboard extends FCommand {
         this.view = view;
         this.description = description;
         addAlias(aliases);
+        if (view == MenuType.RAID_REPORTS) optionalArgs.put("history|stats", null);
         if (view == MenuType.CHECK_HISTORY) optionalArgs.put("player", null);
         if (view == MenuType.ACHIEVEMENTS) optionalArgs.put("progress|completed", null);
         if (view == MenuType.PERKS) {
@@ -41,6 +43,7 @@ public final class CmdDashboard extends FCommand {
     }
 
     public void updateRole(ActivitySettings settings) {
+        if (view == MenuType.RAID_REPORTS) requirements.role = Role.fromString(AtlasConfig.getInstance().getRaid().getReportRole());
         if (view == MenuType.ACTIVITY) requirements.role = settings.getActivityMinimum();
         if (view == MenuType.CONTRIBUTIONS) requirements.role = settings.getContributionsMinimum();
         if (progressionView()) {
@@ -66,6 +69,7 @@ public final class CmdDashboard extends FCommand {
     }
 
     public boolean available() {
+        if (view == MenuType.RAID_REPORTS) return AtlasConfig.getInstance().getRaid().isReportsEnabled();
         if (view == MenuType.LEVELS) return AtlasConfig.getInstance().getFaction().getProgression().isLevelsEnabled();
         if (view == MenuType.QUESTS) return AtlasConfig.getInstance().getFaction().getProgression().isQuestsEnabled();
         if (view == MenuType.ACHIEVEMENTS) return AtlasConfig.getInstance().getFaction().getProgression()
@@ -90,6 +94,9 @@ public final class CmdDashboard extends FCommand {
 
     public boolean available(CommandContext context) {
         if (!available()) return false;
+        if (view == MenuType.RAID_REPORTS && (!(context.faction instanceof MemoryFaction)
+                || !context.faction.isNormal() || (context.fPlayer.isAlt()
+                && !AtlasConfig.getInstance().getRaid().isReportAlts()))) return false;
         if (progressionView()) {
             if (!(context.faction instanceof MemoryFaction) || !context.faction.isNormal()) return false;
             if (context.fPlayer.isAlt() && !AtlasConfig.getInstance().getFaction().getProgression().isIncludeAlts()) {
@@ -108,6 +115,10 @@ public final class CmdDashboard extends FCommand {
     public void perform(CommandContext context) {
         if (!available(context)) {
             TL.GENERIC_COMMANDDISABLED.send(context.player);
+            return;
+        }
+        if (view == MenuType.RAID_REPORTS) {
+            CompetitionMenu.openRaids(context, this);
             return;
         }
         if (!context.args.isEmpty()) {

@@ -124,6 +124,7 @@ permissions:
       factions.permissions: true
       factions.bank: true
       factions.raidtimer: true
+      factions.raids: true
       factions.strikes: true
       factions.points: true
       factions.settings: true
@@ -454,6 +455,8 @@ permissions:
     description: Allows use of factions tnt fill
   factions.bank:
     description: Access to the faction bank
+  factions.raids:
+    description: View faction raid reports and statistics
   factions.raidtimer:
     description: View raidtimers
   factions.strikesadd:

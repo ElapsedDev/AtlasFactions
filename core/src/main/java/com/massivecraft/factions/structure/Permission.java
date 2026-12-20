@@ -48,6 +48,7 @@ public enum Permission {
     DISGUISE("disguise"),
     ROSTER("roster"),
     SETTINGS("settings"),
+    RAIDS("raids"),
     RAID_TIMER("raidtimer"),
     POINTS("points"),
     MANAGE_POINTS("points.manage"),

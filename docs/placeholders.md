@@ -84,6 +84,11 @@ Replace the final `1` in the position example with a positive rank. Missing posi
 | `%factionsuuid_faction_value_block%` | Block value |
 | `%factionsuuid_faction_value_item%` | Item value |
 | `%factionsuuid_faction_value_total%` | Total, using the previous check value during an incomplete scan |
+| `%factionsuuid_faction_top_peak%` | Record measured value |
+| `%factionsuuid_faction_top_lead_minutes%` | Whole minutes of verified outright leadership |
+| `%factionsuuid_faction_top_hour%` | Change over one hour when measured |
+| `%factionsuuid_faction_top_day%` | Change over 24 hours when measured |
+| `%factionsuuid_faction_top_movement%` | Places gained since the previous complete round |
 | `%factionsuuid_faction_value_verified%` | Whether the value is verified |
 
 ## Relational

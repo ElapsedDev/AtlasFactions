@@ -115,10 +115,11 @@ r,rule,rules | rules | member | - | - | 0..* | locked
 raid,raidtimer | raidtimer | member | - | - | 0..0 | locked
 raidclaim,raidclaims,rclaims,rc | raidclaim | member | - | RAID_CLAIM | 0..0 | locked
 raidinfo | raidtimer | player | - | - | 1..1 | locked
+raids | raids | member | RECRUIT | - | 0..1 | locked
 rally clear | rally.clear | member | MODERATOR | - | 0..0 | locked
 rally set | rally.set | member | MODERATOR | - | 0..0 | locked
 rally | rally | member | RECRUIT | - | 0..0 | locked
-rcontrol,raidcontrol | bypass | player | - | - | 0..0 | locked
+rcontrol,raidcontrol | bypass | player | - | - | 0..2 | locked
 reload | reload | any | - | - | 0..0 | locked
 reserve | reserve | any | - | - | 2..2 | locked
 resetshield,shieldreset | shields.admin | any | - | - | 1..1 | locked

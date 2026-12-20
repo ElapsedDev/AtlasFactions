@@ -105,10 +105,11 @@ test('checks method and path, including the variable hook identifier', () => {
 
 test('keeps relational placeholders distinct from single-player and leaderboard values', () => {
     const tokens = placeholders('getIdentifier() { return "test"; } case "relation": public String onRequest(' +
+        'placeholder.startsWith("faction_top_") case "faction_top_peak":' +
         'placeholder.startsWith("faction_value_") placeholder.startsWith("faction_position_") case "level":' +
         'private String resolveFactionValue( case "block": "faction_value_verified".equals(placeholder)')
     compare('tokens', tokens, ['%rel_test_relation%', '%test_level%', '%test_faction_value_block%',
-        '%test_faction_position_1%', '%test_faction_value_verified%'])
+        '%test_faction_position_1%', '%test_faction_top_peak%', '%test_faction_value_verified%'])
 })
 
 test('verifies paired Gateway defaults and empty properties', () => {

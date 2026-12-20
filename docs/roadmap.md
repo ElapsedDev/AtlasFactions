@@ -27,6 +27,10 @@ For each feature:
 Performance changes require a real hot path or reported problem. New benchmark suites, dirty-save
 tracking, snapshot frameworks, and background infrastructure are not standing requirements.
 
+## Next feature proposal
+
+A player looking for a faction could use **/f lff** to publish an opt-in profile with preferred roles, experience, availability and time zone. Recruiters could filter active profiles and use the existing invitation flow. Plan for expiry, withdrawal, contact privacy and moderation before enabling listings. This command is proposed for a future release.
+
 ## Live-server certification
 
 Certification is release work, not a blocker for local feature development. Each advertised server

@@ -147,10 +147,11 @@ Select a command to see its syntax and examples in the feature guide. Use `/f` o
 | [`/f raid`](features/raid-timers-and-grace.md) | `raidtimer` | `0..0` | member | Bukkit `factions.raidtimer` |
 | [`/f raidclaim`](features/raid-claims.md) | `raidclaims`, `rclaims`, `rc` | `0..0` | member | Faction `RAID_CLAIM` · tab `factions.raidclaim` |
 | [`/f raidinfo`](features/raid-timers-and-grace.md) | — | `1..1` | player | Bukkit `factions.raidtimer` |
+| [`/f raids`](features/raid-timers-and-grace.md) | — | `0..1` | member | Bukkit `factions.raids` · recruit |
 | [`/f rally clear`](features/coordination.md) | — | `0..0` | member | Bukkit `factions.rally.clear` · moderator |
 | [`/f rally set`](features/coordination.md) | — | `0..0` | member | Bukkit `factions.rally.set` · moderator |
 | [`/f rally`](features/coordination.md) | — | `0..0` | member | Bukkit `factions.rally` · recruit |
-| [`/f rcontrol`](features/raid-timers-and-grace.md) | `raidcontrol` | `0..0` | player | Bukkit `factions.bypass` |
+| [`/f rcontrol`](features/raid-timers-and-grace.md) | `raidcontrol` | `0..2` | player | Bukkit `factions.bypass` |
 | [`/f reload`](features/staff-commands.md) | — | `0..0` | any | Bukkit `factions.reload` |
 | [`/f reserve`](features/staff-commands.md) | — | `2..2` | any | Bukkit `factions.reserve` |
 | [`/f resetshield`](features/base-regions-and-shields.md) | `shieldreset` | `1..1` | any | Bukkit `factions.shields.admin` |

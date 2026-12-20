@@ -7,12 +7,34 @@ import lombok.Getter;
 import org.bukkit.Material;
 import org.bukkit.entity.EntityType;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
 @Getter
 public final class FactionTopSettings {
+
+    @ConfigValue(value = "factiontop-settings.history.enabled", file = "factions.yml")
+    private boolean historyEnabled = true;
+
+    @ConfigValue(value = "factiontop-settings.history.limit", file = "factions.yml")
+    private int historyLimit = 96;
+
+    @ConfigValue(value = "factiontop-settings.history.max-gap-seconds", file = "factions.yml")
+    private int maxGapSeconds = 2700;
+
+    @ConfigValue(value = "factiontop-settings.history.open-menu", file = "factions.yml")
+    private boolean openMenu = false;
+
+    @ConfigValue(value = "factiontop-settings.history.categories", file = "factions.yml")
+    private List<String> categories = Arrays.asList("value", "hour", "day", "peak", "lead");
+
+    @ConfigValue(value = "factiontop-settings.history.payout-at", file = "factions.yml")
+    private long payoutAt = 0L;
+
+    @ConfigValue(value = "factiontop-settings.history.gateway", file = "factions.yml")
+    private boolean historyGateway = false;
 
     @ConfigValue(value = "factiontop-settings.enabled", file = "factions.yml")
     private boolean enabled = true;
@@ -79,4 +101,13 @@ public final class FactionTopSettings {
             writeDefault = false
     )
     private Map<String, ItemValue> itemValues = Collections.emptyMap();
+
+    public void validateHistory() {
+        if (historyLimit < 2 || historyLimit > 720 || maxGapSeconds < 1 || maxGapSeconds > 86400
+                || payoutAt < 0 || categories.isEmpty() || categories.size() > 5
+                || !Arrays.asList("value", "hour", "day", "peak", "lead").containsAll(categories)
+                || categories.stream().distinct().count() != categories.size()) {
+            throw new IllegalArgumentException("Invalid Faction Top history settings");
+        }
+    }
 }

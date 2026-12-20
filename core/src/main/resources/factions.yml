@@ -287,10 +287,32 @@ chest-settings:
     - STONE:0
 
 #
-# Faction Top Settings
+# Competition settings
 #
+raid-reports:
+  enabled: true
+  role: recruit
+  include-alts: false
+  history-limit: 25
+  participants-limit: 100
+  pvp: true
+  confirm-breaches: true
+  # Unconfirmed raids with at least this many accepted TNT hits count as pressure. Zero disables.
+  pressure-hits: 50
+  gateway: false
+
 factiontop-settings:
   enabled: true
+  history:
+    enabled: true
+    limit: 96
+    max-gap-seconds: 2700
+    # Preserve /f top chat output by default. /f top menu always opens the board when enabled.
+    open-menu: false
+    categories: [value, hour, day, peak, lead]
+    # Unix time in milliseconds. Informational only, zero hides the countdown.
+    payout-at: 0
+    gateway: false
   entries: 10
   chunks-per-tick: 30
   broadcast-changes:

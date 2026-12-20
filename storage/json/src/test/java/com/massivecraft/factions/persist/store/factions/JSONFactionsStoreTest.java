@@ -1,6 +1,7 @@
 package com.massivecraft.factions.persist.store.factions;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.massivecraft.factions.Conf;
@@ -9,16 +10,20 @@ import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.settings.ActivitySettings;
 import com.massivecraft.factions.config.settings.ProgressionSettings;
+import com.massivecraft.factions.config.settings.RaidSettings;
+import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberStats;
 import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
+import com.massivecraft.factions.modules.competition.RaidReports;
 import com.massivecraft.factions.modules.coordination.Alert;
 import com.massivecraft.factions.modules.coordination.Coordination;
 import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.progression.PerkSelection;
 import com.massivecraft.factions.modules.progression.ProgressSource;
+import com.massivecraft.factions.persist.MemoryFactions;
 import com.massivecraft.factions.persist.store.StorageTestSupport;
 import com.massivecraft.factions.storage.json.JsonStorageException;
 import com.massivecraft.factions.structure.Permission;
@@ -32,11 +37,16 @@ import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -51,6 +61,178 @@ class JSONFactionsStoreTest {
     @BeforeEach
     void setUp() {
         gson = StorageTestSupport.createGson();
+    }
+
+    @Test
+    void raidEndingDuringBaseSerializationCannotSplitLinksAndReports() throws Exception {
+        File file = temporaryDirectory.resolve("raid-save.json").toFile();
+        JSONFactionsStore store = new JSONFactionsStore(file, gson) {
+            @Override
+            public Faction create(String id) {
+                return new SavingFaction(id);
+            }
+        };
+        MemoryFactions factions = new MemoryFactions(store);
+        SavingFaction defender = (SavingFaction) factions.createFaction();
+        Faction attacker = factions.createFaction();
+        defender.startEncounter(attacker);
+        CompletableFuture<Void> readingRegion = new CompletableFuture<>();
+        CompletableFuture<Void> ended = new CompletableFuture<>();
+        defender.onRegionRead = () -> {
+            assertFalse(Thread.holdsLock(factions));
+            readingRegion.complete(null);
+            ended.join();
+        };
+        CompletableFuture<Void> save = CompletableFuture.runAsync(() -> factions.save(true));
+        try {
+            readingRegion.get(5, TimeUnit.SECONDS);
+            synchronized (factions) {
+                defender.finishEncounter(attacker);
+            }
+        } finally {
+            ended.complete(null);
+        }
+        save.get(5, TimeUnit.SECONDS);
+        Map<String, Faction> restored = store.load();
+        JSONFaction saved = (JSONFaction) restored.get(defender.getId());
+        Faction other = restored.get(attacker.getId());
+        assertTrue(saved.isRaidTimerActive());
+        assertEquals(other.getId(), saved.getRaiderID());
+        assertNotNull(saved.getRaidReports().current(other, saved));
+        assertTrue(saved.getRaidReports().recent(1).isEmpty());
+        assertTrue(other.isCurrentlyRaiding());
+        assertEquals(saved.getId(), other.getRaideeID());
+
+        defender.onRegionRead = null;
+        factions.save(true);
+        restored = store.load();
+        saved = (JSONFaction) restored.get(defender.getId());
+        assertFalse(saved.isRaidTimerActive());
+        assertFalse(restored.get(attacker.getId()).isCurrentlyRaiding());
+        assertEquals(1, saved.getRaidReports().recent(1).size());
+    }
+
+    private static final class SavingFaction extends JSONFaction {
+        private transient Runnable onRegionRead;
+
+        SavingFaction(String id) {
+            super(id);
+        }
+
+        @Override
+        public Region getBaseRegion() {
+            if (onRegionRead != null) onRegionRead.run();
+            return super.getBaseRegion();
+        }
+
+        void startEncounter(Faction attacker) {
+            raidTimerActive = true;
+            raidTimerStart = GameTime.millis();
+            raiderID = attacker.getId();
+            raidReports.start(attacker, this, raidTimerStart, 100);
+            attacker.setRaiding(this);
+            attacker.setCurrentlyRaiding(true);
+        }
+
+        void finishEncounter(Faction attacker) {
+            raidTimerActive = false;
+            raidTimerStart = 0;
+            raiderID = null;
+            raidReports.finish(attacker, this, GameTime.millis(), 0, -1, new RaidSettings());
+            attacker.setCurrentlyRaiding(false);
+        }
+    }
+
+    @Test
+    void missingReportAndParticipantFieldsCannotBecomeDefaultValues() throws Exception {
+        File file = temporaryDirectory.resolve("damaged-reports.json").toFile();
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        JSONFaction team = new JSONFaction("10");
+        JSONFaction other = new JSONFaction("11");
+        long now = GameTime.millis();
+        UUID player = UUID.randomUUID();
+        RaidReports reports = team.getRaidReports();
+        reports.start(other, team, now, 100);
+        reports.hit(other, team, player, now, 10);
+        reports.finish(other, team, now, 0, -1, new RaidSettings());
+        reports.start(other, team, now + 1, 100);
+        reports.hit(other, team, player, now + 1, 10);
+        store.save(Collections.singletonMap("10", team), true);
+        byte[] backup = Files.readAllBytes(file.toPath());
+        JsonObject data = StorageTestSupport.readVersionedData(file);
+        JsonObject stored = data.getAsJsonObject("10").getAsJsonObject("featureData")
+                .getAsJsonObject(JSONFactionsStore.RAID_REPORTS);
+        JsonObject active = stored.getAsJsonObject("active");
+        JsonObject finished = stored.getAsJsonArray("history").get(0).getAsJsonObject();
+        for (JsonObject row : new JsonObject[]{active, finished}) {
+            JsonObject member = row.getAsJsonObject("participants").getAsJsonObject(player.toString());
+            for (JsonObject object : new JsonObject[]{row, member}) {
+                for (Map.Entry<String, JsonElement> entry : new ArrayList<>(object.entrySet())) {
+                    object.remove(entry.getKey());
+                    String damaged = data.toString();
+                    Files.write(file.toPath(), damaged.getBytes(StandardCharsets.UTF_8));
+                    assertThrows(JsonStorageException.class, store::load, entry.getKey());
+                    assertEquals(damaged, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+                    object.add(entry.getKey(), entry.getValue());
+                }
+            }
+        }
+        Files.write(temporaryDirectory.resolve("damaged-reports.json.bak"), backup);
+        finished.remove("hits");
+        Files.write(file.toPath(), data.toString().getBytes(StandardCharsets.UTF_8));
+        JSONFaction recovered = (JSONFaction) store.load().get("10");
+        assertEquals(1, recovered.getRaidReports().recent(1).get(0).getHits());
+        assertEquals(1, recovered.getRaidReports().current(other, recovered).getParticipants().get(player).getHits());
+    }
+
+    @Test
+    void competitionRecordsRoundTripWithoutChangingUnusedFactionData() throws Exception {
+        File file = StorageTestSupport.copyFixture("factions.json", temporaryDirectory);
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        Map<String, Faction> factions = store.load();
+        JSONFaction team = (JSONFaction) factions.get("10");
+        JSONFaction other = new JSONFaction("11");
+        other.setTag("Grove");
+        UUID member = UUID.randomUUID();
+        long now = GameTime.millis();
+        team.getTopHistory().record(now, 100, 2, 0, 2);
+        team.getTopHistory().record(now + 1, 500, 1, 0, 2);
+        team.getTopHistory().record(now + 2, 350, 1, 1, 2);
+        team.getRaidReports().start(other, team, now, 500);
+        team.getRaidReports().hit(other, team, member, now, 2);
+        JSONFaction before = team.snapshotForSave(gson, now);
+        team.getRaidReports().confirm(other, team, now + 3);
+        store.save(factions, true);
+        JSONFaction restored = (JSONFaction) store.load().get("10");
+        assertEquals(2, restored.getTopHistory().recent(10).size());
+        assertEquals(500, restored.getTopHistory().summary(2700).getPeak());
+        assertEquals(1, restored.getTopHistory().summary(2700).getLeadMillis());
+        RaidReports.Report active = restored.getRaidReports().current(other, restored);
+        assertEquals(1, active.getParticipants().get(member).getHits());
+        assertEquals(now + 3, active.getBreach());
+        before.normalizeAfterLoad(gson);
+        assertEquals(0, before.getRaidReports().current(other, before).getBreach());
+        restored.getRaidReports().finish(other, restored, now + 4, now + 3, 300, new RaidSettings());
+        factions.put("10", restored);
+        store.save(factions, true);
+        JSONFaction completed = (JSONFaction) store.load().get("10");
+        assertNull(completed.getRaidReports().current(other, completed));
+        assertEquals("breached", completed.getRaidReports().recent(10).get(0).getResult());
+        assertFixtureFaction(store.load());
+    }
+
+    @Test
+    void damagedCompetitionDataCannotSilentlyResetARecordOrInventZeroValue() throws Exception {
+        File file = temporaryDirectory.resolve("invalid-competition.json").toFile();
+        for (String entry : new String[]{
+                "\"raid-reports\":{\"history\":[null]}",
+                "\"top-history\":{\"samples\":[{\"time\":1,\"rank\":1}],\"peak\":50,\"leadMillis\":0}"}) {
+            String content = "{\"10\":{\"featureData\":{\"atlasfactions:" + entry.substring(1) + "}}}";
+            Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+            JSONFactionsStore store = new JSONFactionsStore(file, gson);
+            assertThrows(JsonStorageException.class, store::load);
+            assertEquals(content, new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+        }
     }
 
     @Test

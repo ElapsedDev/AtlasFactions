@@ -18,12 +18,15 @@ import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.event.FPlayerLeaveEvent;
 import com.massivecraft.factions.event.FactionDisbandEvent;
 import com.massivecraft.factions.event.FactionDisbandEvent.PlayerDisbandReason;
+import com.massivecraft.factions.gateway.GatewayEvent;
 import com.massivecraft.factions.integration.economy.EconomyHook;
 import com.massivecraft.factions.integration.economy.EconomyParticipator;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberStats;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
+import com.massivecraft.factions.modules.competition.RaidReports;
+import com.massivecraft.factions.modules.competition.TopHistory;
 import com.massivecraft.factions.modules.coordination.Coordination;
 import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.progression.Progression;
@@ -75,6 +78,10 @@ import java.util.logging.Level;
 
 public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
+    // Gateway capture already holds the bridge lock. It must never wait on the faction registry,
+    // which can publish events. Protect just the raid transitions shared by both factions here.
+    private static final transient Object RAID_TRANSITIONS = new Object();
+
     @Getter
     private final transient Map<String, MemberStats> memberStats = new ConcurrentHashMap<>();
 
@@ -83,6 +90,12 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
     @Getter
     protected final transient Coordination coordination = new Coordination();
+
+    @Getter
+    protected transient RaidReports raidReports = new RaidReports();
+
+    @Getter
+    protected transient TopHistory topHistory = new TopHistory();
 
     @Getter
     protected transient FactionProgress progress = new FactionProgress();
@@ -309,21 +322,35 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         shieldActive = isBetweenShieldTime(date.getHours());
     }
 
+    public RaidReports.Snapshot raidSnapshot(int historyLimit) {
+        synchronized (RAID_TRANSITIONS) {
+            return new RaidReports.Snapshot(raidTimerActive, RaidReports.activeFor(this), raidReports.recent(historyLimit));
+        }
+    }
+
     public void endRaidTimer() {
         synchronized (Factions.getInstance()) {
             if (!raidTimerActive) return;
 
             Faction raider = getRaider();
             double openingValue = raidValue;
-            raidTimerActive = false;
-            raidTimerStart = 0;
-            previousRaid = GameTime.millis();
-            raiderID = null;
-            phase = 0;
-            raidValue = 0;
-            if (raider == null || raider.isSystemFaction()) return;
+            RaidSettings settings = AtlasConfig.getInstance().getRaid();
+            RaidReports.Report completed;
+            synchronized (RAID_TRANSITIONS) {
+                raidTimerActive = false;
+                raidTimerStart = 0;
+                previousRaid = GameTime.millis();
+                raiderID = null;
+                phase = 0;
+                raidValue = 0;
+                completed = RaidReports.complete(raider, this, previousRaid, settings);
+                if (raider == null || raider.isSystemFaction()) return;
+                if (getId().equals(raider.getRaideeID())) raider.setCurrentlyRaiding(false);
+            }
 
-            if (getId().equals(raider.getRaideeID())) raider.setCurrentlyRaiding(false);
+            if (completed != null && settings.isReportsGateway()) {
+                RaidReports.notifyBoth(raider, this, GatewayEvent.RAID_ENDED, completed.getResult());
+            }
             FactionRaidAction raidLog = new FactionRaidAction(raider, this, openingValue);
             Records.getInstance().addRecord(raider, FactionAction.RAID, raidLog);
             Records.getInstance().addRecord(this, FactionAction.RAID, raidLog);
@@ -353,12 +380,15 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
             raidValue = value != null && value.isVerified() && ValueData.get(id) == value
                     ? openingValue : FactionRaidAction.UNAVAILABLE;
-            raidTimerStart = GameTime.millis();
-            raiderID = raider.getId();
-            phase = initialPhase;
-            raidTimerActive = true;
-            raider.setRaiding(this);
-            raider.setCurrentlyRaiding(true);
+            synchronized (RAID_TRANSITIONS) {
+                raidTimerStart = GameTime.millis();
+                raiderID = raider.getId();
+                phase = initialPhase;
+                raidTimerActive = true;
+                if (settings.isReportsEnabled()) raidReports.start(raider, this, raidTimerStart, (long) raidValue);
+                raider.setRaiding(this);
+                raider.setCurrentlyRaiding(true);
+            }
             return true;
         }
     }

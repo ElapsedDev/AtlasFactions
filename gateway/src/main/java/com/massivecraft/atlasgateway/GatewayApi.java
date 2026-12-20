@@ -94,6 +94,12 @@ final class GatewayApi implements HttpHandler {
             reply(exchange, 200, store.faction(client, now));
         } else if (method.equals("GET") && path.equals("/v1/top")) {
             reply(exchange, 200, store.top(now));
+        } else if (method.equals("GET") && path.equals("/v1/raids")) {
+            reply(exchange, 200, store.feature(client, now, "raids"));
+        } else if (method.equals("GET") && path.equals("/v1/raids/history")) {
+            reply(exchange, 200, store.feature(client, now, "raidHistory"));
+        } else if (method.equals("GET") && path.equals("/v1/top/history")) {
+            reply(exchange, 200, store.feature(client, now, "topHistory"));
         } else if (retiring) {
             store.revoke(client);
             reply(exchange, 200, Map.of("revoked", true));

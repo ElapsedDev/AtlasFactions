@@ -169,6 +169,12 @@ final class GatewayStore implements AutoCloseable {
         return fresh(snapshots.get(client.ref), now);
     }
 
+    synchronized JsonElement feature(Client client, long now, String field) {
+        JsonObject snapshot = faction(client, now).getAsJsonObject();
+        if (!snapshot.has(field)) throw new ApiError(404, "Feature unavailable");
+        return snapshot.get(field);
+    }
+
     synchronized JsonElement top(long now) {
         return fresh(top, now);
     }

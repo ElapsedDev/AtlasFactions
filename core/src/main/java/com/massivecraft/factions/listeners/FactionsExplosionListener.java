@@ -146,7 +146,7 @@ public class FactionsExplosionListener implements Listener {
             if (raidee.isRaidTimerActive()) {
                 if (RaidTimer.forPair(raidSettings, raider, raidee, GameTime.millis()).isPresent()) {
                     raidee.resetRaidTimerStart();
-                    recordRaidHit(raider, (TNTPrimed) event.getEntity());
+                    recordRaidHit(raider, raidee, (TNTPrimed) event.getEntity());
                 }
                 return;
             }
@@ -161,7 +161,7 @@ public class FactionsExplosionListener implements Listener {
             opened = raider.getRaiding() == raidee;
         }
         if (raider.getRaiding() != raidee) return;
-        recordRaidHit(raider, (TNTPrimed) event.getEntity());
+        recordRaidHit(raider, raidee, (TNTPrimed) event.getEntity());
         if (!opened) return;
         FactionNotices.raidStarted(raidee);
         FactionPhase configuredPhase = raidSettings.getPhases().get(defaultPhase);
@@ -209,11 +209,16 @@ public class FactionsExplosionListener implements Listener {
         breakNaturallyIfWeak(center.getRelative(-1, 0, 0));
     }
 
-    private void recordRaidHit(Faction raider, TNTPrimed tnt) {
+    private void recordRaidHit(Faction raider, Faction defender, TNTPrimed tnt) {
         Entity source = tnt.getSource();
-        if (!(source instanceof Player)) return;
-        FPlayer member = FPlayers.getInstance().getByPlayer((Player) source);
-        if (member != null && member.getFaction() == raider) {
+        FPlayer member = source instanceof Player ? FPlayers.getInstance().getByPlayer((Player) source) : null;
+        boolean attributed = member != null && member.getFaction() == raider;
+        RaidSettings settings = AtlasConfig.getInstance().getRaid();
+        if (settings.isReportsEnabled() && defender instanceof MemoryFaction) {
+            ((MemoryFaction) defender).getRaidReports().hit(raider, defender,
+                    attributed ? source.getUniqueId() : null, GameTime.millis(), settings.getParticipantLimit());
+        }
+        if (attributed) {
             MemberActivity.record(raider, member.getId(), member.isAlt(), ActivityMetric.RAID_HITS, 1);
             Progression.record(raider, member, ProgressSource.RAID_HITS, 1);
         }

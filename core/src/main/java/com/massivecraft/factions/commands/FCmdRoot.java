@@ -51,6 +51,8 @@ import java.util.logging.Level;
 
 public class FCmdRoot extends FCommand implements CommandExecutor {
 
+    public final CmdDashboard cmdRaids = new CmdDashboard(Permission.RAIDS, MenuType.RAID_REPORTS,
+            TL.COMMAND_RAIDS_DESCRIPTION, "raids");
     public final CmdDashboard cmdMenu = new CmdDashboard(Permission.MENU, MenuType.DASHBOARD,
             TL.COMMAND_MENU_DESCRIPTION, "menu");
     public final CmdDashboard cmdActivity = new CmdDashboard(Permission.ACTIVITY, MenuType.ACTIVITY,
@@ -262,6 +264,7 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
         this.addSubCommand(this.cmdQuests);
         this.addSubCommand(this.cmdAchievements);
         this.addSubCommand(this.cmdPerks);
+        addSubCommand(cmdRaids, () -> config.getRaid().isReportsEnabled());
         cmdCheck.addSubCommand(cmdCheckWalls);
         cmdCheck.addSubCommand(cmdCheckBuffers);
         cmdChecks.addSubCommand(cmdChecksTop);

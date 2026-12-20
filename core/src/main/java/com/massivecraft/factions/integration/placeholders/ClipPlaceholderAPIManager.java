@@ -10,8 +10,10 @@ import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.databases.ValueData;
+import com.massivecraft.factions.modules.competition.TopHistory;
 import com.massivecraft.factions.modules.progression.AchievementHistory;
 import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.progression.PerkSelection;
@@ -101,6 +103,20 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
 
         Faction faction = fPlayer.getFaction();
         if (faction == null) return "";
+
+        if (placeholder.startsWith("faction_top_") && faction instanceof MemoryFaction) {
+            FactionTopSettings rules = AtlasConfig.getInstance().getFactionTop();
+            if (!rules.isEnabled() || !rules.isHistoryEnabled()) return "";
+            TopHistory.Summary summary = ((MemoryFaction) faction).getTopHistory().summary(rules.getMaxGapSeconds());
+            if (summary == null) return "";
+            switch (placeholder) {
+                case "faction_top_peak": return Long.toString(summary.getPeak());
+                case "faction_top_lead_minutes": return Long.toString(summary.getLeadMillis() / 60000);
+                case "faction_top_hour": return summary.getHour() == null ? "" : summary.getHour().toString();
+                case "faction_top_day": return summary.getDay() == null ? "" : summary.getDay().toString();
+                case "faction_top_movement": return summary.getMovement() == null ? "" : summary.getMovement().toString();
+            }
+        }
 
         if (placeholder.startsWith("faction_value_")) {
             return resolveFactionValue(faction, placeholder);
