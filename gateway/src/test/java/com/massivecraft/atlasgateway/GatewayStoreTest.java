@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.file.Path;
 import java.sql.DriverManager;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicReference;
@@ -54,6 +55,123 @@ class GatewayStoreTest {
         batch.getAsJsonArray("grants").add(Json.GSON.toJsonTree(Map.of("id", "approve", "ref", "alpha", "hash", hash, "scope", "hooks")));
         store.sync(batch, now, now);
         return store.authenticate(hash, now);
+    }
+
+    @Test
+    void privateRaidFeedRequiresOptInAndFreshSignedData() throws Exception {
+        JsonObject batch = batch();
+        batch.add("staff", Json.GSON.toJsonTree(Map.of("raids", List.of(), "private", "not published")));
+        try (GatewayStore store = new GatewayStore(directory.resolve("public.db"), config)) {
+            store.sync(batch, now, now);
+            assertEquals(503, assertThrows(ApiError.class, () -> store.staffSnapshot(now)).status);
+        }
+        GatewayConfig enabled = new GatewayConfig(new Properties(), GatewayConfig.randomKey());
+        try (GatewayStore store = new GatewayStore(directory.resolve("private.db"), enabled)) {
+            assertTrue(store.sync(batch, now, now).get("staffFeed").getAsBoolean());
+            assertEquals("{\"raids\":[]}", store.staffSnapshot(now).toString());
+            long stale = now + enabled.staleMillis + 1;
+            assertEquals(503, assertThrows(ApiError.class, () -> store.staffSnapshot(stale)).status);
+            store.sync(batch(), stale, stale);
+            assertEquals(503, assertThrows(ApiError.class, () -> store.staffSnapshot(stale)).status);
+        }
+    }
+
+    @Test
+    void portalSeparatesPublicFieldsChatAndOneTimeDelivery() throws Exception {
+        var enabled = new GatewayConfig(new Properties(), null, GatewayConfig.randomKey());
+        try (GatewayStore store = new GatewayStore(directory.resolve("portal.db"), enabled)) {
+            String player = java.util.UUID.randomUUID().toString();
+            String ref = "1:20:player-" + player;
+            JsonObject batch = batch();
+            String session = java.util.UUID.randomUUID().toString();
+            JsonObject portal = Json.GSON.toJsonTree(Map.of("session", session, "role", "LEADER",
+                    "control", true, "chat", true, "messages", List.of("private"), "description", "Hello",
+                    "open", true, "publicProfile", false, "publicFaction", false)).getAsJsonObject();
+            JsonObject view = Json.GSON.toJsonTree(Map.of("playerId", player, "name", "Ash", "tag", "Ember",
+                    "members", 3, "points", 10)).getAsJsonObject();
+            view.add("portal", portal);
+            batch.getAsJsonObject("snapshots").add(ref, view);
+            String link = GatewayConfig.randomKey();
+            batch.getAsJsonArray("grants").add(Json.GSON.toJsonTree(Map.of("id", "link", "ref", ref, "scope", "player",
+                    "hash", GatewayAuth.linkFingerprint(link), "expires", Long.toString(now + 300000))));
+            store.sync(batch, now, now);
+            String token = store.exchangePlayerCode(link, now).get("token").getAsString();
+            var client = store.authenticate(GatewayAuth.fingerprint(token), now);
+            assertFalse(store.faction(client, now).getAsJsonObject().has("portal"));
+            assertFalse(store.portal(client, false, now).toString().contains("private"));
+            assertTrue(store.portal(client, true, now).toString().contains("private"));
+            assertEquals(0, store.directory(now).getAsJsonArray("players").size());
+            assertEquals(0, store.directory(now).getAsJsonArray("factions").size());
+            JsonObject send = Json.GSON.toJsonTree(Map.of("type", "chat", "value", "Hello", "session", session))
+                    .getAsJsonObject();
+            assertThrows(ApiError.class, () -> store.submit(client, send, false, now));
+            String id = store.submit(client, send, true, now).get("id");
+            assertThrows(ApiError.class, () -> store.submit(client, send, true, now));
+            portal.addProperty("publicProfile", true);
+            portal.addProperty("publicFaction", true);
+            var actions = store.sync(batch, now + 1, now + 1).getAsJsonArray("actions");
+            assertEquals(id, actions.get(0).getAsJsonObject().get("id").getAsString());
+            assertEquals(0, store.sync(batch, now + 2, now + 2).getAsJsonArray("actions").size());
+            JsonObject directory = store.directory(now);
+            assertEquals(1, directory.getAsJsonArray("players").size());
+            assertEquals(1, directory.getAsJsonArray("factions").size());
+            assertFalse(directory.toString().contains(player));
+            assertFalse(directory.toString().contains("private"));
+            assertEquals(0, store.directory(now + enabled.staleMillis + 10).getAsJsonArray("players").size());
+            send.addProperty("type", "description");
+            store.submit(client, send, false, now + 3000);
+            store.revoke(client);
+            assertEquals(0, store.sync(batch, now + 3001, now + 3001).getAsJsonArray("actions").size());
+            assertEquals(0, store.directory(now + 3001).getAsJsonArray("players").size());
+        }
+    }
+
+    @Test
+    void resetsRequireAFreshCurrentLinkAndOnlyTheLatestUnusedCodeWorks() throws Exception {
+        try (GatewayStore store = new GatewayStore(directory.resolve("gateway.db"), config)) {
+            String player = java.util.UUID.randomUUID().toString();
+            String ref = "1:20:player-" + player;
+            JsonObject batch = batch();
+            batch.add("snapshots", Json.GSON.toJsonTree(Map.of(ref, Map.of("playerId", player))));
+            String link = GatewayConfig.randomKey();
+            batch.getAsJsonArray("grants").add(Json.GSON.toJsonTree(Map.of("id", "link", "ref", ref, "scope", "player",
+                    "hash", GatewayAuth.linkFingerprint(link), "expires", Long.toString(now + 300000))));
+            store.sync(batch, now, now);
+            String key = store.exchangePlayerCode(link, now).get("token").getAsString();
+            String binding = GatewayAuth.fingerprint(key);
+            String old = GatewayConfig.randomKey();
+            String code = GatewayConfig.randomKey();
+            for (String value : new String[]{old, code}) {
+                batch.getAsJsonArray("grants").add(Json.GSON.toJsonTree(Map.of(
+                        "id", java.util.UUID.randomUUID().toString(), "ref", ref, "scope", "reset",
+                        "hash", GatewayAuth.resetFingerprint(value), "expires", Long.toString(now + 300000))));
+            }
+            store.sync(batch, now + 1, now + 1);
+            assertThrows(ApiError.class, () -> store.exchangePlayerCode(code, now));
+            assertThrows(ApiError.class, () -> store.resetPlayer(old, binding, player, now));
+            assertThrows(ApiError.class, () -> store.resetPlayer(code, hash, player, now));
+            assertThrows(ApiError.class, () -> store.resetPlayer(code, binding, "another", now));
+            assertEquals(401, assertThrows(ApiError.class,
+                    () -> store.resetPlayer(code, binding, player, now + 300000)).status);
+            assertEquals(503, assertThrows(ApiError.class,
+                    () -> store.resetPlayer(code, binding, player, now + 31000)).status);
+            String next = store.resetPlayer(code, binding, player, now + 2).get("token").getAsString();
+            assertThrows(ApiError.class, () -> store.authenticate(binding, now + 2));
+            store.sync(batch, now + 3, now + 3);
+            assertThrows(ApiError.class, () -> store.resetPlayer(code, binding, player, now + 3));
+            String third = GatewayConfig.randomKey();
+            batch.getAsJsonArray("grants").add(Json.GSON.toJsonTree(Map.of("id", "third", "ref", ref,
+                    "scope", "reset", "hash", GatewayAuth.resetFingerprint(third), "expires", Long.toString(now + 300000))));
+            store.sync(batch, now + 4, now + 4);
+            assertThrows(ApiError.class, () -> store.resetPlayer(third, GatewayAuth.fingerprint(next), player, now + 4));
+            String current = store.resetPlayer(third, binding, player, now + 4).get("token").getAsString();
+            String pending = GatewayConfig.randomKey();
+            batch.getAsJsonArray("grants").add(Json.GSON.toJsonTree(Map.of("id", "pending", "ref", ref,
+                    "scope", "reset", "hash", GatewayAuth.resetFingerprint(pending), "expires", Long.toString(now + 300000))));
+            store.sync(batch, now + 5, now + 5);
+            store.revoke(store.authenticate(GatewayAuth.fingerprint(current), now + 5));
+            assertThrows(ApiError.class, () -> store.resetPlayer(pending, binding, player, now + 6));
+        }
     }
 
     private Webhook hook() {

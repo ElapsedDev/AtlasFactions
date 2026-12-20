@@ -20,7 +20,7 @@ WIKI_FILES = ("package.json", "package-lock.json", "docs/.vitepress/config.mjs",
               "scripts/docs/links.mjs", "scripts/docs/reference.mjs")
 SHOWCASE_FILES = ("hall.svg", "dashboard.png", "territory.png", "defense.png", "quests.png", "levels.png", "top.png")
 FEATURE_PAGES = (
-    "faction-dashboard", "faction-profiles", "faction-roster", "invitations-and-bans", "alternate-accounts",
+    "faction-dashboard", "faction-profiles", "recruitment", "faction-roster", "invitations-and-bans", "alternate-accounts",
     "ranks-and-permissions", "diplomacy", "faction-chat-and-rules", "land-claims-and-power",
     "territory-map-and-corners", "homes-and-warps", "flight-and-player-settings",
     "base-regions-and-shields", "defense-checks", "coordination", "raid-claims", "raid-timers-and-grace",

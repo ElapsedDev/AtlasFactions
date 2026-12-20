@@ -93,6 +93,22 @@ dashboard:
       material: BRICK
       title: "&eDefense checks"
       lore: ["&7Check walls and buffers, review recent checks"]
+    profile:
+      slot: 27
+      material: BOOK
+      title: "&ePlayer profile"
+    lff:
+      slot: 28
+      material: COMPASS
+      title: "&eFind players"
+    recruit:
+      slot: 34
+      material: BEACON
+      title: "&eRecruitment"
+    applications:
+      slot: 35
+      material: BOOK_AND_QUILL
+      title: "&eApplications"
     raids:
       slot: 30
       material: TNT
@@ -108,6 +124,156 @@ dashboard:
       material: COMPASS
       title: "&eDefense dashboard"
       lore: ["&7Checks, raids, alerts and rally points"]
+  recruitment:
+    title: "&8Recruitment | <view>"
+    rows: 4
+    labels:
+      players: "Players"
+      teams: "Factions"
+      profile: "Profile"
+      personal: "My applications"
+      history: "Past applications"
+      inbox: "Inbox"
+      player-edit: "Player draft"
+      team-edit: "Faction draft"
+      role: "Role"
+      region: "Region"
+      schedule: "Availability"
+      experience: "Experience"
+      zone: "Time zone"
+      about: "About"
+      stats: "Show statistics"
+      filter: "Filter"
+      clear: "Clear"
+      note: "Recruiter note"
+      draft: "Private draft"
+      live: "Listed"
+      blocked: "Suspended"
+      hidden: "-"
+      pending: "Pending"
+      shortlisted: "Shortlisted"
+      invited: "Invited"
+      declined: "Declined"
+      withdrawn: "Withdrawn"
+      expired: "Expired"
+    # Button slots are relative to the bottom row. Buttons apply to different screens.
+    buttons:
+      previous:
+        slot: 0
+        material: ARROW
+        title: "&ePrevious page"
+      next:
+        slot: 8
+        material: ARROW
+        title: "&eNext page"
+      back:
+        slot: 4
+        material: BARRIER
+        title: "&cBack"
+      edit:
+        slot: 1
+        material: BOOK_AND_QUILL
+        title: "&eEdit draft"
+      publish:
+        slot: 2
+        material: EMERALD
+        title: "&aPublish listing"
+      remove:
+        slot: 3
+        material: REDSTONE
+        title: "&cWithdraw listing"
+      players:
+        slot: 5
+        material: COMPASS
+        title: "&eLooking for faction"
+      teams:
+        slot: 5
+        material: BEACON
+        title: "&eRecruiting factions"
+      history:
+        slot: 2
+        material: BOOK
+        title: "&ePast applications"
+      applications:
+        slot: 6
+        material: BOOK
+        title: "&eApplications"
+      filter:
+        slot: 7
+        material: HOPPER
+        title: "&eFilter listings"
+      accept:
+        slot: 2
+        material: EMERALD
+        title: "&aInvite applicant"
+      shortlist:
+        slot: 3
+        material: GOLD_INGOT
+        title: "&eShortlist"
+      decline:
+        slot: 6
+        material: REDSTONE
+        title: "&cDecline"
+      note:
+        slot: 7
+        material: PAPER
+        title: "&eAdd a private note"
+      invite:
+        slot: 6
+        material: PAPER
+        title: "&aInvite player"
+      withdraw:
+        slot: 6
+        material: REDSTONE
+        title: "&cWithdraw application"
+      apply:
+        slot: 6
+        material: BOOK_AND_QUILL
+        title: "&aApply to faction"
+    cards:
+      profile:
+        material: BOOK
+        title: "&6<name> &8· &e<status>"
+        lore:
+          - "&7Roles &f<roles>"
+          - "&7Region &f<region> &8· &f<zone>"
+          - "&7Availability &f<schedule>"
+          - "&7Experience &f<experience>"
+          - "&7Kills &f<kills> &8· &7Deaths &f<deaths> &8· &7K/D &f<kd>"
+          - "&f<about>"
+          - "&7Expires &f<time>"
+      faction:
+        material: BEACON
+        title: "&6<name> &8· &e<status>"
+        lore:
+          - "&7Seeking &f<roles>"
+          - "&7Region &f<region> &8· &f<zone>"
+          - "&7Availability &f<schedule>"
+          - "&7Experience &f<experience>"
+          - "&7Members &f<members> &8· &7Rank &f<rank>"
+          - "&7Value &f<value>"
+          - "&f<about>"
+          - "&7Expires &f<time>"
+      entry:
+        material: PAPER
+        title: "&e<name> &8· &f<status>"
+        lore:
+          - "&7Faction &f<tag>"
+          - "&7Submitted &f<submitted>"
+          - "&7Deadline &f<deadline>"
+      choice:
+        material: BOOK
+        title: "&e<field> &8· &f<value>"
+        lore:
+          - "&7Click to select"
+      answer:
+        material: PAPER
+        title: "&e<field>"
+        lore:
+          - "&f<value>"
+      empty:
+        material: MAP
+        title: "&7No matching entries"
   defense:
     title: "&8Faction defense"
     rows: 4

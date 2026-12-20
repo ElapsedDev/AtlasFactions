@@ -18,6 +18,8 @@ alt revoke | alts | member | - | ALT_INVITE | 1..1 | locked
 alt,alts | alts | member | - | - | 0..0 | locked
 ann,announce,broadcast | announce | member | - | - | 1..* | locked
 api | api | member | LEADER | - | 0..2 | locked
+applications | applications | player | - | - | 0..* | locked
+apply | apply | player | - | - | 1..* | locked
 autoclaim | autoclaim | player | - | CLAIM | 0..1 | locked
 ban | ban | member | - | BAN | 1..1 | locked
 banlist,bans,banl | ban | member | - | - | 0..1 | locked
@@ -69,6 +71,8 @@ join | join | player | - | - | 1..2 | locked
 kick | kick | member | - | KICK | 1..1 | locked
 leave | leave | member | - | - | 0..0 | locked
 levels,level | levels | member | RECRUIT | - | 0..0 | locked
+lff | lff | player | - | - | 0..* | locked
+link | link | member | - | - | 0..1 | locked
 list,ls | list | player | - | - | 0..1 | locked
 lock | lock | any | - | - | 0..1 | always
 lockshield,shieldlock | shields.admin | any | - | - | 0..0 | locked
@@ -108,6 +112,7 @@ points remove,take | points.manage | any | - | - | 2..2 | locked
 points,point | points | any | - | - | 0..0 | locked
 power,pow | power | any | - | - | 0..1 | locked
 powerboost | powerboost | any | - | - | 3..3 | locked
+profile | profile | player | - | - | 0..1 | locked
 promote,promo | promote | member | - | PROMOTE | 1..1 | locked
 ptop | top | any | - | - | 0..* | locked
 quests,quest | quests | member | RECRUIT | - | 0..0 | locked
@@ -120,6 +125,8 @@ rally clear | rally.clear | member | MODERATOR | - | 0..0 | locked
 rally set | rally.set | member | MODERATOR | - | 0..0 | locked
 rally | rally | member | RECRUIT | - | 0..0 | locked
 rcontrol,raidcontrol | bypass | player | - | - | 0..2 | locked
+recruit | recruit | player | - | - | 0..* | locked
+recruitadmin | recruit.admin | player | - | - | 3..3 | locked
 reload | reload | any | - | - | 0..0 | locked
 reserve | reserve | any | - | - | 2..2 | locked
 resetshield,shieldreset | shields.admin | any | - | - | 1..1 | locked

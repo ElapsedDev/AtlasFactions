@@ -12,6 +12,8 @@ import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.structure.Permission;
 import org.bukkit.ChatColor;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.regex.Pattern;
 
 public class CmdShowInvites extends FCommand {
@@ -38,7 +40,11 @@ public class CmdShowInvites extends FCommand {
 
     static void sendInvites(CommandContext context, TL heading, TL tooltip) {
         AtlasMessage msg = new AtlasMessage(heading.toString()).color(ChatColor.GOLD);
-        for (String id : context.faction.getInvites()) {
+        List<String> invites;
+        synchronized (context.faction) {
+            invites = new ArrayList<>(context.faction.getInvites());
+        }
+        for (String id : invites) {
             // getById creates a player. Only canonical UUIDs can be saved as player keys.
             if (id == null || !PLAYER_ID.matcher(id).matches()) continue;
             FPlayer fp = FPlayers.getInstance().getById(id);

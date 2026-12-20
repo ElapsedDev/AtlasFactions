@@ -4,6 +4,8 @@ import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.modules.recruitment.Application;
+import com.massivecraft.factions.modules.recruitment.RecruitmentDirectory;
 import com.massivecraft.factions.persist.store.factions.FactionsStore;
 import org.bukkit.ChatColor;
 
@@ -22,6 +24,12 @@ public class MemoryFactions extends Factions {
     public int nextId = 1;
 
     private final FactionsStore store;
+    private RecruitmentDirectory recruitment;
+
+    public void attachRecruitment(RecruitmentDirectory directory) {
+        recruitment = directory;
+        directory.reconcile(this);
+    }
 
     public MemoryFactions(FactionsStore store) {
         this.store = Objects.requireNonNull(store, "store");
@@ -42,6 +50,7 @@ public class MemoryFactions extends Factions {
         // Ensure special factions always exist + tags/descriptions are correct
         ensureSpecialFactions();
         rebuildTagIndex();
+        if (recruitment != null) recruitment.reconcile(this);
     }
 
     @Override
@@ -184,11 +193,20 @@ public class MemoryFactions extends Factions {
     }
 
     @Override
-    public synchronized void removeFaction(String id) {
-        Faction removed = factions.remove(id);
-        if (removed == null) return;
-        factionIdsByTag.remove(normalizeTag(removed.getTag()), id);
-        ValueData.remove(id);
+    public void removeFaction(String id) {
+        Faction removed;
+        synchronized (this) {
+            removed = factions.remove(id);
+            if (removed == null) return;
+            factionIdsByTag.remove(normalizeTag(removed.getTag()), id);
+            ValueData.remove(id);
+        }
+        if (recruitment != null && removed instanceof MemoryFaction) {
+            // Wait for any submission that passed the registry check before removal.
+            synchronized (((MemoryFaction) removed).getRecruitment()) {
+                recruitment.close(Application.key(removed));
+            }
+        }
     }
 
     @Override

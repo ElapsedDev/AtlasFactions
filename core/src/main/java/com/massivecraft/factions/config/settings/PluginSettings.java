@@ -15,6 +15,12 @@ public final class PluginSettings {
     @ConfigValue("gateway.enabled")
     private boolean gatewayEnabled;
 
+    @ConfigValue("gateway.portal")
+    private boolean gatewayPortal;
+
+    @ConfigValue("gateway.web-chat")
+    private boolean gatewayWebChat;
+
     @ConfigValue("gateway.url")
     private String gatewayUrl = "http://127.0.0.1:8787";
 

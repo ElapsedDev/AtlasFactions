@@ -9,6 +9,7 @@ import com.massivecraft.factions.modules.records.FactionActionRecord;
 import com.massivecraft.factions.modules.records.FactionRecords;
 import com.massivecraft.factions.persist.store.records.FactionRecordsStore;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,7 +35,9 @@ public class MemoryRecords extends Records {
 
     @Override
     public void save(boolean sync) {
-        store.save(records, sync);
+        Map<String, FactionRecords> snapshot = new HashMap<>();
+        records.forEach((id, log) -> snapshot.put(id, log.snapshot()));
+        store.save(snapshot, sync);
     }
 
     @Override

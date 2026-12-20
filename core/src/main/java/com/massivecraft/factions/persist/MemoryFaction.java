@@ -36,6 +36,7 @@ import com.massivecraft.factions.modules.permissions.Access;
 import com.massivecraft.factions.modules.permissions.Permissable;
 import com.massivecraft.factions.modules.permissions.PermissableAction;
 import com.massivecraft.factions.modules.records.FactionAction;
+import com.massivecraft.factions.modules.recruitment.Listing;
 import com.massivecraft.factions.modules.records.FactionRaidAction;
 import com.massivecraft.factions.modules.upgrades.FactionUpgrade;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
@@ -90,6 +91,9 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
     @Getter
     protected final transient Coordination coordination = new Coordination();
+
+    @Getter
+    protected transient Listing recruitment = new Listing();
 
     @Getter
     protected transient RaidReports raidReports = new RaidReports();
@@ -545,36 +549,36 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         this.id = id;
     }
 
-    public void invite(FPlayer fplayer, FPlayer inviter) {
+    public synchronized void invite(FPlayer fplayer, FPlayer inviter) {
         this.invites.add(fplayer.getId());
 
         this.inviteLogs.put(fplayer.getName(), inviter.getName());
     }
 
-    public void deinvite(FPlayer fplayer) {
+    public synchronized void deinvite(FPlayer fplayer) {
         this.invites.remove(fplayer.getId());
         this.altinvites.remove(fplayer.getId());
     }
 
-    public boolean isInvited(FPlayer fplayer) {
+    public synchronized boolean isInvited(FPlayer fplayer) {
         return this.invites.contains(fplayer.getId()) || this.altinvites.contains(fplayer.getId());
     }
 
-    public void altInvite(FPlayer fplayer) {
+    public synchronized void altInvite(FPlayer fplayer) {
         this.altinvites.add(fplayer.getId());
     }
 
-    public boolean altInvited(FPlayer fplayer) {
+    public synchronized boolean altInvited(FPlayer fplayer) {
         return (this.altinvites.contains(fplayer.getId()));
     }
 
-    public void ban(FPlayer target, FPlayer banner) {
+    public synchronized void ban(FPlayer target, FPlayer banner) {
         FactionBanInfo info = new FactionBanInfo(banner.getId(), target.getId(), System.currentTimeMillis());
         this.bans.add(info);
     }
 
 
-    public void unban(FPlayer player) {
+    public synchronized void unban(FPlayer player) {
         Iterator<FactionBanInfo> iter = bans.iterator();
         while (iter.hasNext()) {
             if (iter.next().getBanned().equalsIgnoreCase(player.getId())) {
@@ -640,7 +644,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         Factions.getInstance().removeFaction(this.getId());
     }
 
-    public boolean isBanned(FPlayer player) {
+    public synchronized boolean isBanned(FPlayer player) {
         for (FactionBanInfo info : bans) {
             if (info.getBanned().equalsIgnoreCase(player.getId())) {
                 return true;
@@ -1615,7 +1619,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         return inviteLogs;
     }
 
-    public void setInviteLogs(LinkedHashMap<String, String> inviteLogs) {
+    public synchronized void setInviteLogs(LinkedHashMap<String, String> inviteLogs) {
         this.inviteLogs = inviteLogs;
     }
 }

@@ -13,25 +13,27 @@ final class GatewayBatch {
     final List<Map<String, String>> grants;
     final List<Map<String, Object>> events;
     final List<Map<String, Object>> top;
+    final Map<String, Object> staff;
 
     GatewayBatch(Map<String, Map<String, Object>> snapshots, List<Map<String, String>> grants,
                  List<Map<String, Object>> events, List<Map<String, Object>> top) {
-        this(System.currentTimeMillis(), snapshots, grants, events, top);
+        this(System.currentTimeMillis(), snapshots, grants, events, top, null);
     }
 
     GatewayBatch(long capturedAt, Map<String, Map<String, Object>> snapshots, List<Map<String, String>> grants,
-                 List<Map<String, Object>> events, List<Map<String, Object>> top) {
+                 List<Map<String, Object>> events, List<Map<String, Object>> top, Map<String, Object> staff) {
         this.capturedAt = capturedAt;
         this.snapshots = snapshots;
         this.grants = grants;
         this.events = events;
         this.top = top;
+        this.staff = staff;
     }
 
     GatewayBatch page(List<String> refs) {
         Map<String, Map<String, Object>> selected = new LinkedHashMap<>();
         for (String ref : refs) selected.put(ref, snapshots.get(ref));
-        return new GatewayBatch(capturedAt, selected, matching(grants, selected), matching(events, selected), top);
+        return new GatewayBatch(capturedAt, selected, matching(grants, selected), matching(events, selected), top, staff);
     }
 
     private static <T> List<Map<String, T>> matching(List<Map<String, T>> items, Map<String, ?> selected) {

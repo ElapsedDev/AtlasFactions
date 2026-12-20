@@ -57,6 +57,8 @@ final class GatewayConfig {
     final long lifetime;
     final int keyLimit;
     final boolean publicTop;
+    final String staffKey;
+    final String portalKey;
     final boolean discord;
     final boolean mentions;
     final int hookLimit;
@@ -68,6 +70,17 @@ final class GatewayConfig {
     final Set<GatewayEvent> events = EnumSet.noneOf(GatewayEvent.class);
 
     GatewayConfig(Properties input) {
+        this(input, null);
+    }
+
+    GatewayConfig(Properties input, String staffKey) {
+        this(input, staffKey, null);
+    }
+
+    GatewayConfig(Properties input, String staffKey, String portalKey) {
+        this.staffKey = staffKey == null ? null : validatedKey(staffKey);
+        this.portalKey = portalKey == null ? null : validatedKey(portalKey);
+        if (portalKey != null && portalKey.equals(staffKey)) throw new IllegalArgumentException("Use separate service keys");
         Properties p = new Properties();
         try {
             p.load(new StringReader(DEFAULTS));
@@ -124,7 +137,7 @@ final class GatewayConfig {
             String value = System.getenv("ATLAS_" + name.replace('-', '_').toUpperCase(java.util.Locale.ROOT));
             if (value != null) properties.setProperty(name, value);
         }
-        GatewayConfig config = new GatewayConfig(properties);
+        GatewayConfig config = new GatewayConfig(properties, System.getenv("ATLAS_STAFF_KEY"), System.getenv("ATLAS_PORTAL_KEY"));
         // Target names have already passed the restricted alias syntax in the constructor.
         for (String alias : config.targets.keySet()) {
             config.signingKeys.put(alias, keyFile(directory.resolve("webhook-" + alias + ".key")));

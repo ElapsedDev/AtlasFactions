@@ -24,6 +24,8 @@ final class GatewayApi implements HttpHandler {
     private final Budget syncPeers = new Budget();
 
     GatewayApi(GatewayConfig config, GatewayStore store, String key) {
+        if (key.equals(config.portalKey)) throw new IllegalArgumentException("Use a separate portal key");
+        if (key.equals(config.staffKey)) throw new IllegalArgumentException("Use a separate staff service key");
         this.config = config;
         this.store = store;
         this.key = key;
@@ -61,6 +63,46 @@ final class GatewayApi implements HttpHandler {
 
     private void route(HttpExchange exchange, String path, String remote, long now) throws IOException, SQLException {
         String method = exchange.getRequestMethod();
+        String auth = exchange.getRequestHeaders().getFirst("Authorization");
+        if (path.startsWith("/v1/staff/")) {
+            if (config.staffKey == null || auth != null || !GatewayAuth.matches(config.staffKey,
+                    exchange.getRequestHeaders().getFirst("X-Atlas-Staff"))) {
+                failedAuth.charge(remote, now, config.rate);
+                throw new ApiError(403, "Staff service required");
+            }
+            if (method.equals("GET") && path.equals("/v1/staff/raids")) {
+                reply(exchange, 200, store.staffSnapshot(now));
+                return;
+            }
+            throw new ApiError(404, "Unknown route");
+        }
+        String service = exchange.getRequestHeaders().getFirst("X-Atlas-Portal");
+        boolean portal = config.portalKey != null && GatewayAuth.matches(config.portalKey, service);
+        if (service != null && !portal) throw new ApiError(403, "Portal service required");
+        if (method.equals("GET") && path.equals("/v1/directory") && portal && auth == null) {
+            anonymous.charge(remote, now, config.rate);
+            reply(exchange, 200, store.directory(now));
+            return;
+        }
+        if (method.equals("POST") && path.equals("/v1/player/reset")) {
+            anonymous.charge(remote, now, config.rate);
+            JsonObject input = Json.parse(body(exchange, 192));
+            String code = Json.string(input, "code", 16);
+            String binding = Json.string(input, "binding", 43);
+            String playerId = Json.string(input, "playerId", 36);
+            ApiError.require(input.size() == 3 && code.matches("[A-HJ-NP-Z2-9]{16}")
+                    && binding.matches("[a-zA-Z0-9_-]{43}") && playerId.length() == 36);
+            reply(exchange, 201, store.resetPlayer(code, binding, playerId, now));
+            return;
+        }
+        if (method.equals("POST") && path.equals("/v1/player/link")) {
+            anonymous.charge(remote, now, config.rate);
+            JsonObject input = Json.parse(body(exchange, 128));
+            String code = Json.string(input, "code", 16);
+            ApiError.require(input.size() == 1 && code.matches("[A-HJ-NP-Z2-9]{16}"));
+            reply(exchange, 201, store.exchangePlayerCode(code, now));
+            return;
+        }
         if (method.equals("POST") && path.equals("/v1/keys")) {
             anonymous.charge(remote, now, config.rate);
             String token = "af_" + GatewayConfig.randomKey();
@@ -72,8 +114,7 @@ final class GatewayApi implements HttpHandler {
             reply(exchange, 200, store.top(now));
             return;
         }
-        String auth = exchange.getRequestHeaders().getFirst("Authorization");
-        if (auth == null || !auth.matches("Bearer af_[a-zA-Z0-9_-]{43}")) {
+        if (auth == null || !auth.matches("Bearer a[fp]_[a-zA-Z0-9_-]{43}")) {
             anonymous.charge(remote, now, config.rate);
             throw new ApiError(401, "Bearer key required");
         }
@@ -90,10 +131,26 @@ final class GatewayApi implements HttpHandler {
             throw error;
         }
         clients.charge(hash, now, config.rate);
-        if (method.equals("GET") && path.equals("/v1/faction")) {
+        boolean player = client.scope().equals("player");
+        if (player != auth.startsWith("Bearer ap_")) throw new ApiError(403, "Wrong key type");
+        if (player && !retiring) {
+            boolean chat = portal && "1".equals(exchange.getRequestHeaders().getFirst("X-Atlas-Chat"));
+            if (portal && method.equals("POST") && path.equals("/v1/player/action")) {
+                reply(exchange, 202, store.submit(client, Json.parse(body(exchange, 2048)), chat, now));
+                return;
+            }
+            if (!method.equals("GET") || !path.equals("/v1/player")) throw new ApiError(403, "Player scope only");
+            reply(exchange, 200, portal ? store.portal(client, chat, now) : store.faction(client, now));
+        } else if (method.equals("GET") && path.equals("/v1/player")) {
+            throw new ApiError(403, "Player key required");
+        } else if (method.equals("GET") && path.equals("/v1/faction")) {
             reply(exchange, 200, store.faction(client, now));
         } else if (method.equals("GET") && path.equals("/v1/top")) {
             reply(exchange, 200, store.top(now));
+        } else if (method.equals("GET") && path.equals("/v1/recruitment")) {
+            reply(exchange, 200, store.feature(client, now, "recruitment"));
+        } else if (method.equals("GET") && path.equals("/v1/applications")) {
+            reply(exchange, 200, store.feature(client, now, "applications"));
         } else if (method.equals("GET") && path.equals("/v1/raids")) {
             reply(exchange, 200, store.feature(client, now, "raids"));
         } else if (method.equals("GET") && path.equals("/v1/raids/history")) {

@@ -30,6 +30,7 @@ public class JSONFPlayersStore implements FPlayersStore {
     private static final String UUID_PATTERN =
             "[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}";
 
+    private final Gson gson;
     private final String fileKey;
     private final OrderedJsonWriter writer;
     private final VersionedJsonFile<Map<String, JSONFPlayer>> storage;
@@ -45,13 +46,14 @@ public class JSONFPlayersStore implements FPlayersStore {
         );
 
         this.fileKey = file.getAbsolutePath();
+        this.gson = gson;
         this.writer = writer;
         this.storage = new VersionedJsonFile<>(
                 file,
                 gson,
                 TYPE,
                 HashMap::new,
-                JSONFPlayersStore::normalizeAndValidate,
+                this::normalizeAndValidate,
                 VersionedJsonFile.CURRENT_FORMAT_VERSION,
                 migrations
         );
@@ -74,7 +76,7 @@ public class JSONFPlayersStore implements FPlayersStore {
     public void save(Map<String, FPlayer> data, boolean sync) {
         Map<String, JSONFPlayer> out = new HashMap<>();
         for (Map.Entry<String, FPlayer> e : data.entrySet()) {
-            out.put(e.getKey(), (JSONFPlayer) e.getValue());
+            out.put(e.getKey(), ((JSONFPlayer) e.getValue()).snapshotForSave(gson));
         }
 
         savePrepared(storage.prepareSave(out), sync);
@@ -85,7 +87,7 @@ public class JSONFPlayersStore implements FPlayersStore {
         return "players.json";
     }
 
-    private static void normalizeAndValidate(Map<String, JSONFPlayer> data) {
+    private void normalizeAndValidate(Map<String, JSONFPlayer> data) {
         for (Map.Entry<String, JSONFPlayer> entry : data.entrySet()) {
             String id = entry.getKey();
             JSONFPlayer player = entry.getValue();
@@ -99,7 +101,7 @@ public class JSONFPlayersStore implements FPlayersStore {
             }
 
             player.setId(id);
-            player.normalizeAfterLoad();
+            player.normalizeAfterLoad(gson);
         }
     }
 

@@ -17,6 +17,7 @@ import com.massivecraft.factions.modules.competition.TopHistory;
 import com.massivecraft.factions.modules.progression.AchievementHistory;
 import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.progression.PerkSelection;
+import com.massivecraft.factions.persist.MemoryFPlayer;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.FactionValue;
 import com.massivecraft.factions.relation.Relation;
@@ -104,6 +105,16 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
         Faction faction = fPlayer.getFaction();
         if (faction == null) return "";
 
+        switch (placeholder) {
+            case "player_lff":
+                if (!AtlasConfig.getInstance().getRecruitment().playersEnabled()) return "";
+                return Boolean.toString(!fPlayer.hasFaction() && fPlayer instanceof MemoryFPlayer
+                        && ((MemoryFPlayer) fPlayer).getCandidate().profile().visible(GameTime.millis()));
+            case "faction_recruiting":
+                if (!AtlasConfig.getInstance().getRecruitment().factionsEnabled()) return "";
+                return Boolean.toString(faction instanceof MemoryFaction && faction.isNormal()
+                        && ((MemoryFaction) faction).getRecruitment().visible(GameTime.millis()));
+        }
         if (placeholder.startsWith("faction_top_") && faction instanceof MemoryFaction) {
             FactionTopSettings rules = AtlasConfig.getInstance().getFactionTop();
             if (!rules.isEnabled() || !rules.isHistoryEnabled()) return "";

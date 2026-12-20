@@ -26,6 +26,7 @@ import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.progression.PerkSelection;
+import com.massivecraft.factions.modules.recruitment.Recruitment;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.util.HeadBuilder;
 import com.massivecraft.factions.util.Times;
@@ -261,8 +262,12 @@ public final class DashboardMenu extends Menu {
             if (slot < 0 || slot >= getInventory().getSize() || getInventory().getItem(slot) != null) continue;
             if (item.getId().equals("overview")) {
                 setItem(slot, items.create(item, summary));
-            } else if (canOpen(item.getId(), context, restrictions)) {
-                setItem(slot, items.create(item, summary), event -> navigate(item.getId()));
+            } else {
+                String target = "applications".equals(item.getId()) && !Recruitment.manager(context)
+                        ? "applications mine" : item.getId();
+                if (canOpen(target, context, restrictions)) {
+                    setItem(slot, items.create(item, summary), event -> navigate(target));
+                }
             }
         }
     }
@@ -278,6 +283,12 @@ public final class DashboardMenu extends Menu {
         switch (id) {
             case "achievements": return root.cmdAchievements;
             case "perks": return root.cmdPerks;
+            case "profile": return root.cmdProfile;
+            case "lff": return root.cmdLff;
+            case "recruit": return root.cmdRecruit;
+            case "applications":
+            case "applications mine": return root.cmdApplications;
+            case "apply": return root.cmdApply;
             case "menu": return root.cmdMenu;
             case "levels": return root.cmdLevels;
             case "quests": return root.cmdQuests;
@@ -315,6 +326,7 @@ public final class DashboardMenu extends Menu {
 
     static boolean canOpen(String id, CommandContext context, CommandRestrictions restrictions) {
         if ("top".equals(id) && !restrictions.allows(context.alias, "top menu")) return false;
+        if ("applications".equals(id) && !Recruitment.manager(context)) return false;
         FCommand target = destination(id);
         return target != null && target.isFeatureEnabled()
                 && (!(target instanceof CmdDashboard) || ((CmdDashboard) target).available(context))

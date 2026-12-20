@@ -51,6 +51,12 @@ import java.util.logging.Level;
 
 public class FCmdRoot extends FCommand implements CommandExecutor {
 
+    public final CmdRecruitment cmdProfile = new CmdRecruitment(Permission.PROFILE, TL.COMMAND_PROFILE_DESCRIPTION, "profile");
+    public final CmdRecruitment cmdLff = new CmdRecruitment(Permission.LFF, TL.COMMAND_LFF_DESCRIPTION, "lff");
+    public final CmdRecruitment cmdRecruit = new CmdRecruitment(Permission.RECRUIT, TL.COMMAND_RECRUIT_DESCRIPTION, "recruit");
+    public final CmdRecruitment cmdApply = new CmdRecruitment(Permission.APPLY, TL.COMMAND_APPLY_DESCRIPTION, "apply");
+    public final CmdRecruitment cmdApplications = new CmdRecruitment(Permission.APPLICATIONS, TL.COMMAND_APPLICATIONS_DESCRIPTION, "applications");
+    public final CmdRecruitment cmdRecruitAdmin = new CmdRecruitment(Permission.RECRUIT_ADMIN, TL.COMMAND_RECRUIT_ADMIN_DESCRIPTION, "recruitadmin");
     public final CmdDashboard cmdRaids = new CmdDashboard(Permission.RAIDS, MenuType.RAID_REPORTS,
             TL.COMMAND_RAIDS_DESCRIPTION, "raids");
     public final CmdDashboard cmdMenu = new CmdDashboard(Permission.MENU, MenuType.DASHBOARD,
@@ -257,6 +263,13 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
         addSubCommand(cmdPTop, () -> config.getFactionTop().isEnabled());
         addSubCommand(cmdMission, () -> config.getFaction().isMissionsCommand());
         this.addSubCommand(new CmdApi());
+        addSubCommand(cmdProfile, () -> config.getRecruitment().playersEnabled());
+        addSubCommand(cmdLff, () -> config.getRecruitment().playersEnabled());
+        addSubCommand(cmdRecruit, () -> config.getRecruitment().factionsEnabled());
+        addSubCommand(cmdApply, () -> config.getRecruitment().applicationsEnabled());
+        addSubCommand(cmdApplications, () -> config.getRecruitment().applicationsEnabled());
+        addSubCommand(cmdRecruitAdmin, () -> config.getRecruitment().isEnabled());
+        this.addSubCommand(new CmdLink());
         this.addSubCommand(this.cmdMenu);
         this.addSubCommand(this.cmdActivity);
         this.addSubCommand(this.cmdContributions);

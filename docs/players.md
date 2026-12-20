@@ -2,6 +2,10 @@
 
 Start with `/f help`. The examples use the default rules and the tag `Ember`. Your server may change costs, roles, territory restrictions and available features.
 
+## Find a team
+
+Use `/f recruit` to see which factions are recruiting or `/f lff edit` to prepare a [looking for faction profile](features/recruitment.md). Only published listings appear in the directories.
+
 ## Invite a friend
 
 1. Run `/f create Ember`. If you would rather join a team, ask its leader for an invitation and skip to step 3.

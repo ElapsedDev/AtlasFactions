@@ -16,6 +16,8 @@ Normal placeholders require an online player. Missing player context returns an 
 | `%factionsuuid_player_power_current%` | Rounded power |
 | `%factionsuuid_player_power_max%` | Rounded power limit |
 | `%factionsuuid_player_lastseen%` | Online label or elapsed time |
+| `%factionsuuid_player_lff%` | Whether the player has a live listing. Empty when player profiles are disabled. |
+| `%factionsuuid_faction_recruiting%` | Whether the faction has a live recruitment listing. Empty when faction listings are disabled. |
 | `%factionsuuid_player_kills%` | Kills |
 | `%factionsuuid_player_deaths%` | Deaths |
 | `%factionsuuid_chat_mode%` | Current chat mode |

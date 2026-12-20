@@ -22,6 +22,19 @@ public final class GatewayAuth {
         return leader > 0 ? reference.substring(0, leader) : reference;
     }
 
+    public static boolean playerReference(String reference) {
+        int separator = reference.lastIndexOf(':');
+        return separator > 0 && reference.startsWith("player-", separator + 1);
+    }
+
+    public static String linkFingerprint(String code) {
+        return fingerprint("atlas-player-link:" + code);
+    }
+
+    public static String resetFingerprint(String code) {
+        return fingerprint("atlas-player-reset:" + code);
+    }
+
     public static String fingerprint(String token) {
         try {
             return encode(MessageDigest.getInstance("SHA-256").digest(token.getBytes(StandardCharsets.UTF_8)));

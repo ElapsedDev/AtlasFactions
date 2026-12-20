@@ -124,6 +124,12 @@ permissions:
       factions.permissions: true
       factions.bank: true
       factions.raidtimer: true
+      factions.profile: true
+      factions.lff: true
+      factions.recruit: true
+      factions.apply: true
+      factions.applications: true
+      factions.recruit.manage: true
       factions.raids: true
       factions.strikes: true
       factions.points: true
@@ -161,6 +167,9 @@ permissions:
       factions.shop: true
       factions.status: true
       factions.stealth: true
+  factions.link:
+    description: Link your own Minecraft account to a read-only player dashboard
+    default: false
   factions.api:
     description: Allow a faction leader to approve and revoke API keys
     default: false
@@ -455,6 +464,21 @@ permissions:
     description: Allows use of factions tnt fill
   factions.bank:
     description: Access to the faction bank
+  factions.profile:
+    description: View a published player profile
+  factions.lff:
+    description: Edit, publish or browse Looking for Faction profiles
+  factions.recruit:
+    description: Browse recruiting factions or edit your listing
+  factions.apply:
+    description: Apply to a recruiting faction
+  factions.applications:
+    description: Review applications or track your submissions
+  factions.recruit.admin:
+    description: Moderate recruitment listings
+    default: op
+  factions.recruit.manage:
+    description: Manage recruitment for your faction with the configured rank and invite access
   factions.raids:
     description: View faction raid reports and statistics
   factions.raidtimer:

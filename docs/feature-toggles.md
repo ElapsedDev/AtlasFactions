@@ -104,6 +104,19 @@ For a quiet timer, set `reminder-minutes: 0` and `notify-overdue: false` in that
 
 Set `coordination.alert-sound` and `coordination.panic-sound` to empty strings to silence the sounds. Members can also mute individual channels in `/f alerts settings`.
 
+## Recruitment
+
+| `factions.yml` | Default | What it controls |
+| --- | --- | --- |
+| `recruitment.enabled` | true | Master switch for [profiles, listings and applications](features/recruitment.md). Hides the commands and shortcuts without deleting saved data. |
+| `recruitment.profiles` | true | Player profiles, looking for faction directory and direct invitations from that directory. |
+| `recruitment.listings` | true | Faction directory, applications and recruitment sharing through AtlasGateway. Direct invitations from enabled player profiles still work when this is off. |
+| `recruitment.applications` | true | Application submission, review, history and optional inbox counts. |
+| `recruitment.statistics` | true | Allow players to opt in to sharing kills, deaths and K/D at publication. |
+| `recruitment.notes` | true | Recruiter notes on active applications. Hides saved notes when disabled. |
+| `recruitment.notifications` | true | Online alerts for new applications and decisions. Regular invitation messages still apply. |
+| `recruitment.gateway` | false | Allow private [faction snapshots and events](gateway.md#private-recruitment-snapshots) when AtlasGateway is enabled. |
+
 ## Membership and communication
 
 | `factions.yml` | Default | What it controls |

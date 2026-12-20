@@ -17,6 +17,20 @@ public final class MenuSettings {
     @ConfigValue(value = "shield-settings.enabled", file = "menus.yml")
     private boolean shieldsEnabled = true;
 
+    @ConfigValue(value = "dashboard.recruitment.title", file = "menus.yml")
+    private String recruitmentTitle = "&8Recruitment | <view>";
+
+    @ConfigValue(value = "dashboard.recruitment.rows", file = "menus.yml")
+    private int recruitmentRows = 4;
+
+    @ConfigValue(value = "dashboard.recruitment.labels", file = "menus.yml",
+            adapter = MenuAdapter.Labels.class, writeDefault = false)
+    private Map<String, String> recruitmentLabels = Collections.emptyMap();
+
+    @ConfigValue(value = "dashboard.recruitment.buttons", file = "menus.yml",
+            adapter = MenuAdapter.DashboardItems.class, writeDefault = false)
+    private List<MenuEntry.Item> recruitmentButtons = Collections.emptyList();
+
     @ConfigValue(value = "dashboard.title", file = "menus.yml")
     private String dashboardTitle = "&8Faction menu";
 

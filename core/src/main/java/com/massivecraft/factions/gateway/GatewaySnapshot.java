@@ -9,6 +9,8 @@ import com.massivecraft.factions.config.settings.CheckSettings;
 import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.config.settings.RaidSettings;
+import com.massivecraft.factions.config.settings.RecruitmentSettings;
+import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.checks.CheckType;
@@ -18,6 +20,10 @@ import com.massivecraft.factions.modules.competition.TopHistory;
 import com.massivecraft.factions.modules.progression.AchievementHistory;
 import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.progression.PerkSelection;
+import com.massivecraft.factions.modules.recruitment.Application;
+import com.massivecraft.factions.modules.recruitment.Listing;
+import com.massivecraft.factions.modules.recruitment.Recruitment;
+import com.massivecraft.factions.persist.MemoryFPlayer;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.Role;
 
@@ -46,6 +52,10 @@ final class GatewaySnapshot {
         return faction.getId() + ":" + faction.getFoundedDate() + ":" + leaderId;
     }
 
+    static String playerReference(Faction faction, String id) {
+        return reference(faction, "player-" + id);
+    }
+
     static Faction resolve(String reference) {
         int separator = reference.indexOf(':');
         if (separator < 1) return null;
@@ -54,6 +64,7 @@ final class GatewaySnapshot {
     }
 
     static Map<String, Object> capture(String ref, boolean locked) {
+        if (GatewayAuth.playerReference(ref)) return capturePlayer(ref);
         Faction faction = resolve(ref);
         if (!(faction instanceof MemoryFaction)) return null;
         AtlasConfig config = AtlasConfig.getInstance();
@@ -67,6 +78,8 @@ final class GatewaySnapshot {
         data.put("members", faction.getSize());
         data.put("shield", faction.isShieldActive());
         MemoryFaction owner = (MemoryFaction) faction;
+        RecruitmentSettings recruitment = config.getRecruitment();
+        if (recruitment.factionsEnabled() && recruitment.isGateway()) recruitment(data, owner, recruitment, now);
         RaidSettings raids = config.getRaid();
         if (raids.isReportsEnabled() && raids.isReportsGateway()) {
             RaidReports.Snapshot snapshot = owner.raidSnapshot(Math.min(raids.getReportLimit(), 20));
@@ -116,8 +129,102 @@ final class GatewaySnapshot {
         return data;
     }
 
+    private static Map<String, Object> capturePlayer(String ref) {
+        FPlayer player = member(ref);
+        return player == null ? null : playerView((MemoryFaction) player.getFaction(), player);
+    }
+
+    static FPlayer member(String ref) {
+        int separator = ref.indexOf(':');
+        if (separator < 1) return null;
+        Faction faction = Factions.getInstance().getFactionById(ref.substring(0, separator));
+        if (!(faction instanceof MemoryFaction) || !faction.isNormal()) return null;
+        for (FPlayer player : faction.getFPlayers()) {
+            if (player.isAlt() || player.getFaction() != faction || !playerReference(faction, player.getId()).equals(ref)) {
+                continue;
+            }
+            return player;
+        }
+        return null;
+    }
+
+    private static Map<String, Object> playerView(MemoryFaction faction, FPlayer player) {
+        AtlasConfig config = AtlasConfig.getInstance();
+        ProgressionSettings rules = config.getFaction().getProgression();
+        Role role = player.getRole();
+        long now = GameTime.millis();
+        Map<String, Object> data = new HashMap<>();
+        data.put("time", now);
+        data.put("playerId", player.getId());
+        data.put("name", player.getName());
+        data.put("tag", faction.getTag());
+        data.put("members", faction.getSize());
+        data.put("points", faction.getPoints());
+        Map<String, Number> totals = new HashMap<>();
+        if (rules.isGateway() && rules.enabled()) {
+            FactionProgress.View view = faction.getProgress().view(rules, player.getId(), now);
+            Map<String, Object> progress = progression(rules, view);
+            if (!role.isAtLeast(rules.getLevelRole())) {
+                progress.remove("level");
+                progress.remove("xp");
+                progress.remove("nextLevelXp");
+            } else if (rules.isLevelsEnabled() && config.getPlugin().isGatewayActivity()) {
+                totals.put("progression-xp", view.getPersonalXp());
+            }
+            if (!role.isAtLeast(rules.getQuestRole())) progress.remove("quests");
+            if (!role.isAtLeast(rules.getRewards().getAchievementRole())) progress.remove("achievements");
+            if (!role.isAtLeast(rules.getRewards().getPerkRole())) {
+                progress.remove("perks");
+                progress.remove("perkSlots");
+                progress.remove("nextPerkChange");
+            }
+            data.put("progression", progress);
+        }
+        if (config.getPlugin().isGatewayActivity() && config.getActivity().isEnabled()) {
+            Map<String, BigDecimal> stats = MemberActivity.snapshot(player, ActivityPeriod.SEASON, now);
+            for (ActivityMetric metric : new ActivityMetric[]{ActivityMetric.WALL_CHECKS,
+                    ActivityMetric.BUFFER_CHECKS, ActivityMetric.MISSIONS}) {
+                if (config.getActivity().tracks(metric)) {
+                    totals.put(metric.key(), stats.getOrDefault(metric.key(), BigDecimal.ZERO));
+                }
+            }
+        }
+        if (!totals.isEmpty()) data.put("totals", totals);
+        return data;
+    }
+
+    // Only the faction's published choices and aggregate counts may leave the server.
+    private static void recruitment(Map<String, Object> data, MemoryFaction owner, RecruitmentSettings rules, long now) {
+        Listing listing = owner.getRecruitment().copy();
+        Map<String, Object> result = new HashMap<>();
+        result.put("listed", listing.visible(now));
+        if (listing.visible(now)) {
+            result.put("roles", listing.getRoles());
+            result.put("region", listing.getRegion());
+            result.put("schedule", listing.getSchedule());
+            result.put("experience", listing.getExperience());
+            result.put("zone", listing.getZone());
+            result.put("expires", listing.getExpires());
+        }
+        data.put("recruitment", result);
+        if (!rules.applicationsEnabled()) return;
+        int pending = 0;
+        int shortlisted = 0;
+        String key = Application.key(owner);
+        for (MemoryFPlayer candidate : Recruitment.directory().inbox(owner, now)) {
+            Application entry = candidate.getCandidate().pending(key, now);
+            if (entry == null) continue;
+            if (entry.getStatus() == Application.Status.SHORTLISTED) shortlisted++;
+            else pending++;
+        }
+        Map<String, Integer> counts = new HashMap<>();
+        counts.put("pending", pending);
+        counts.put("shortlisted", shortlisted);
+        data.put("applications", counts);
+    }
+
     // Keep identities and locations out of report snapshots, even with member statistics enabled.
-    private static List<Map<String, Object>> reports(List<RaidReports.Report> reports) {
+    static List<Map<String, Object>> reports(List<RaidReports.Report> reports) {
         List<Map<String, Object>> rows = new ArrayList<>();
         for (RaidReports.Report report : reports) {
             Map<String, Object> row = new HashMap<>();

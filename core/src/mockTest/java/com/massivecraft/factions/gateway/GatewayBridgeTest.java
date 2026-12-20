@@ -1,6 +1,7 @@
 package com.massivecraft.factions.gateway;
 
 import com.google.gson.Gson;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
@@ -8,6 +9,8 @@ import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.GameplayTest;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.ConfigurationTestFiles;
+import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.progression.ProgressSource;
 import com.massivecraft.factions.modules.progression.Progression;
@@ -44,6 +47,8 @@ import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.LockSupport;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,7 +67,7 @@ class GatewayBridgeTest extends GameplayTest {
     @Test
     void deploymentOverridesAreAbsentFromTheTestJvm() {
         for (String name : List.of("ATLAS_GATEWAY_KEY", "ATLAS_BIND", "ATLAS_PORT", "ATLAS_PRIVATE_PROXY",
-                "ATLAS_TLS_PASSWORD")) {
+                "ATLAS_TLS_PASSWORD", "ATLAS_STAFF_KEY")) {
             assertFalse(System.getenv().containsKey(name), name);
         }
     }
@@ -288,6 +293,225 @@ class GatewayBridgeTest extends GameplayTest {
     }
 
     @Test
+    void playerResetCodeAndUnavailableMessagesSurviveReloadAsSeparateValues() {
+        String originalCode = TL.COMMAND_LINK_RESET.getDefault();
+        String originalUnavailable = TL.COMMAND_LINK_RESET_UNAVAILABLE.getDefault();
+        try {
+            ConfigurationTestFiles.set(plugin, "messages.yml", "COMMAND.LINK.RESET.CODE", "Use <code>");
+            ConfigurationTestFiles.set(plugin, "messages.yml", "COMMAND.LINK.RESET.UNAVAILABLE", "Wait for sync");
+            plugin.initializeMessages();
+            plugin.initializeMessages();
+            assertEquals("Use example", TL.COMMAND_LINK_RESET.toString(new Refactor("<code>", "example")));
+            assertEquals("Wait for sync", TL.COMMAND_LINK_RESET_UNAVAILABLE.toString());
+        } finally {
+            TL.COMMAND_LINK_RESET.setDefault(originalCode);
+            TL.COMMAND_LINK_RESET_UNAVAILABLE.setDefault(originalUnavailable);
+        }
+    }
+
+    @Test
+    void portalChecksGamePermissionsConsentHistoryAndLeadership() {
+        ConfigurationTestFiles.set(plugin, "config.yml", "gateway.web-chat", true);
+        AtlasConfig.getInstance().reload();
+        PlayerMock alice = player("Alice", Permission.CREATE, Permission.API, Permission.LINK, Permission.CHAT,
+                Permission.DESCRIPTION, Permission.PERMISSIONS);
+        Faction team = create(alice, "Ember");
+        PlayerMock bob = player("Bob", Permission.LINK, Permission.CHAT);
+        member(bob).setFaction(team, false);
+        member(bob).setRole(Role.NORMAL);
+        GatewayPortal portal = new GatewayPortal();
+        String ref = GatewaySnapshot.playerReference(team, member(alice).getId());
+        String other = GatewaySnapshot.playerReference(team, member(bob).getId());
+        assertNull(portal.toggle(other, member(bob), "control"));
+        assertTrue(portal.toggle(ref, member(alice), "control"));
+        assertTrue(portal.toggle(ref, member(alice), "chat"));
+        String session = portal.view(ref, member(alice)).get("session").toString();
+        long now = System.currentTimeMillis();
+        Map<String, String> edit = new java.util.HashMap<>();
+        edit.put("ref", ref);
+        edit.put("session", session);
+        edit.put("role", "");
+        edit.put("permission", "");
+        edit.put("type", "description");
+        edit.put("value", "Building together");
+        edit.put("id", java.util.UUID.randomUUID().toString());
+        edit.put("expires", Long.toString(now + 15000));
+        portal.apply(plugin, edit, now);
+        assertEquals("Building together", team.getDescription());
+        edit.put("id", java.util.UUID.randomUUID().toString());
+        edit.put("type", "chat");
+        edit.put("value", "Hello Ember");
+        portal.apply(plugin, edit, now + 2500);
+        String chat = messages(bob);
+        assertTrue(chat.contains("[Web]") && chat.contains("Hello Ember"));
+        assertFalse(portal.view(other, member(bob)).containsKey("messages"));
+        assertTrue(portal.toggle(other, member(bob), "chat"));
+        for (int i = 0; i < 25; i++) portal.record(member(alice), "Message " + i, false);
+        assertEquals(20, ((List<?>) portal.view(other, member(bob)).get("messages")).size());
+        assertFalse(portal.toggle(other, member(bob), "chat"));
+        assertFalse(portal.view(other, member(bob)).containsKey("messages"));
+        edit.put("id", java.util.UUID.randomUUID().toString());
+        edit.put("type", "permission");
+        edit.put("role", "NORMAL");
+        edit.put("permission", "BUILD");
+        edit.put("value", "DENY");
+        portal.apply(plugin, edit, now + 5000);
+        assertEquals(true, ((Map<?, ?>) portal.view(ref, member(alice)).get("receipt")).get("ok"));
+        member(alice).setRole(Role.NORMAL);
+        edit.put("id", java.util.UUID.randomUUID().toString());
+        edit.put("type", "description");
+        edit.put("role", "");
+        edit.put("permission", "");
+        edit.put("value", "Changed");
+        portal.apply(plugin, edit, now + 7500);
+        assertEquals("Building together", team.getDescription());
+        portal.retire(ref);
+        assertEquals(false, portal.view(ref, member(alice)).get("chat"));
+    }
+
+    @Test
+    void playerCodeBindsOnlyTheIssuingMemberAndLeavingRetiresAccess() throws Exception {
+        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            base = URI.create("http://127.0.0.1:" + socket.getLocalPort());
+        }
+        Files.writeString(directory.resolve("gateway.properties"), "port=" + base.getPort() + "\n");
+        Process gateway = new ProcessBuilder(new File(System.getProperty("java.home"), "bin/java").getPath(),
+                "-jar", System.getProperty("gateway.jar")).directory(directory.toFile()).start();
+        try {
+            start(gateway);
+            Files.copy(directory.resolve("gateway.key"), plugin.getDataFolder().toPath().resolve("gateway.key"));
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.enabled", true);
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.url", base.toString());
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.member-stats", true);
+            ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
+            AtlasConfig.getInstance().reload();
+            plugin.reconfigureTasks();
+            PlayerMock leader = player("Alice", Permission.CREATE);
+            Faction team = create(leader, "Ember");
+            PlayerMock bob = player("Bob", Permission.LINK);
+            member(bob).setFaction(team, false);
+            member(bob).setRole(Role.RECRUIT);
+            await(() -> plugin.getGateway().connected());
+            Pattern pattern = Pattern.compile("[A-HJ-NP-Z2-9]{16}");
+            dispatch(leader, "link");
+            assertFalse(pattern.matcher(messages(leader)).find());
+            dispatch(bob, "link reset");
+            assertFalse(pattern.matcher(messages(bob)).find());
+            dispatch(bob, "link");
+            Matcher match = pattern.matcher(messages(bob));
+            assertTrue(match.find());
+            HttpRequest exchange = HttpRequest.newBuilder(base.resolve("/v1/player/link"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(Map.of("code", match.group())))).build();
+            JsonObject approved = new JsonObject();
+            await(() -> {
+                HttpResponse<String> response = http.send(exchange, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() != 201) return false;
+                approved.add("token", gson.fromJson(response.body(), JsonObject.class).get("token"));
+                return true;
+            });
+            String token = approved.get("token").getAsString();
+            assertEquals(401, http.send(exchange, HttpResponse.BodyHandlers.discarding()).statusCode());
+            assertEquals(403, read(token).statusCode());
+            HttpRequest profile = HttpRequest.newBuilder(base.resolve("/v1/player"))
+                    .header("Authorization", "Bearer " + token).build();
+            JsonObject view = gson.fromJson(http.send(profile, HttpResponse.BodyHandlers.ofString()).body(), JsonObject.class);
+            assertEquals(member(bob).getId(), view.get("playerId").getAsString());
+            assertEquals("Bob", view.get("name").getAsString());
+            assertTrue(view.has("progression") && view.has("totals"));
+            assertFalse(view.has("contributions") || view.has("walls") || view.has("raids"));
+            StringBuilder code = new StringBuilder();
+            await(() -> {
+                dispatch(bob, "link reset");
+                Matcher reset = pattern.matcher(messages(bob));
+                if (!reset.find()) return false;
+                code.append(reset.group());
+                return true;
+            });
+            HttpRequest reset = HttpRequest.newBuilder(base.resolve("/v1/player/reset"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(Map.of("code", code.toString(),
+                            "binding", GatewayAuth.fingerprint(token), "playerId", member(bob).getId())))).build();
+            await(() -> {
+                HttpResponse<String> response = http.send(reset, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() != 201) return false;
+                approved.add("token", gson.fromJson(response.body(), JsonObject.class).get("token"));
+                return true;
+            });
+            assertEquals(401, http.send(reset, HttpResponse.BodyHandlers.discarding()).statusCode());
+            assertEquals(401, http.send(profile, HttpResponse.BodyHandlers.discarding()).statusCode());
+            HttpRequest renewed = HttpRequest.newBuilder(base.resolve("/v1/player"))
+                    .header("Authorization", "Bearer " + approved.get("token").getAsString()).build();
+            assertEquals(200, http.send(renewed, HttpResponse.BodyHandlers.discarding()).statusCode());
+            member(bob).resetFactionData();
+            member(bob).setFaction(team, false);
+            await(() -> http.send(renewed, HttpResponse.BodyHandlers.discarding()).statusCode() == 401);
+        } finally {
+            gateway.destroyForcibly();
+            gateway.waitFor(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void staffFeedRequiresThePrivateServiceAndWorksWithoutAnOnlineReviewer() throws Exception {
+        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            base = URI.create("http://127.0.0.1:" + socket.getLocalPort());
+        }
+        Files.writeString(directory.resolve("gateway.properties"), "port=" + base.getPort() + "\n");
+        ProcessBuilder builder = new ProcessBuilder(new File(System.getProperty("java.home"), "bin/java").getPath(),
+                "-jar", System.getProperty("gateway.jar")).directory(directory.toFile());
+        String service = GatewayAuth.fingerprint(java.util.UUID.randomUUID().toString());
+        builder.environment().put("ATLAS_STAFF_KEY", service);
+        Process gateway = builder.start();
+        try {
+            start(gateway);
+            Files.copy(directory.resolve("gateway.key"), plugin.getDataFolder().toPath().resolve("gateway.key"));
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.enabled", true);
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.url", base.toString());
+            ConfigurationTestFiles.set(plugin, "factions.yml", "raid-reports.gateway", true);
+            AtlasConfig.getInstance().reload();
+            plugin.reconfigureTasks();
+            PlayerMock leader = player("Alice", Permission.CREATE, Permission.API);
+            Faction defender = create(leader, "Ember");
+            Faction attacker = create(player("Bob", Permission.CREATE), "Grove");
+            defender.startRaidTimer(attacker);
+            await(() -> plugin.getGateway().connected());
+            HttpRequest.Builder read = HttpRequest.newBuilder(base.resolve("/v1/staff/raids"));
+            assertEquals(403, http.send(read.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+            HttpRequest wrong = read.copy().header("X-Atlas-Staff", GatewayAuth.fingerprint(service)).build();
+            assertEquals(403, http.send(wrong, HttpResponse.BodyHandlers.discarding()).statusCode());
+            read.header("X-Atlas-Staff", service);
+            await(() -> http.send(read.build(), HttpResponse.BodyHandlers.discarding()).statusCode() == 200);
+            HttpResponse<String> report = http.send(read.build(), HttpResponse.BodyHandlers.ofString());
+            JsonObject view = gson.fromJson(report.body(), JsonObject.class);
+            assertFalse(view.has("name"));
+            assertFalse(view.has("playerId"));
+            assertEquals(1, view.getAsJsonArray("raids").size());
+            assertFalse(view.toString().contains(leader.getUniqueId().toString()));
+            defender.endRaidTimer();
+            await(() -> {
+                HttpResponse<String> response = http.send(read.build(), HttpResponse.BodyHandlers.ofString());
+                JsonArray raids = gson.fromJson(response.body(), JsonObject.class).getAsJsonArray("raids");
+                return raids.size() == 1 && raids.get(0).getAsJsonObject().get("ended").getAsLong() > 0;
+            });
+            HttpRequest faction = read.copy().uri(base.resolve("/v1/faction")).build();
+            assertEquals(401, http.send(faction, HttpResponse.BodyHandlers.discarding()).statusCode());
+            HttpRequest old = read.copy().uri(base.resolve("/v1/staff/session"))
+                    .POST(HttpRequest.BodyPublishers.noBody()).build();
+            assertEquals(404, http.send(old, HttpResponse.BodyHandlers.discarding()).statusCode());
+            ConfigurationTestFiles.set(plugin, "factions.yml", "raid-reports.gateway", false);
+            AtlasConfig.getInstance().reload();
+            await(() -> {
+                HttpResponse<String> response = http.send(read.build(), HttpResponse.BodyHandlers.ofString());
+                return response.statusCode() == 200 && !gson.fromJson(response.body(), JsonObject.class).has("raids");
+            });
+        } finally {
+            gateway.destroyForcibly();
+            gateway.waitFor(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
     void pairsWithPackagedGatewaySyncsChecksAndInvalidatesRevokedCredentials() throws Exception {
         int port;
         try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
@@ -351,6 +575,39 @@ class GatewayBridgeTest extends GameplayTest {
         } finally {
             gateway.destroyForcibly();
             gateway.waitFor(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void unblockingALiveFactionKeepsApplicationsOpenWithoutSendingAClosure() throws Exception {
+        PlayerMock leader = player("Alice", Permission.CREATE, Permission.RECRUIT, Permission.RECRUIT_MANAGE, Permission.INVITE);
+        PlayerMock staff = player("Staff", Permission.RECRUIT_ADMIN);
+        PlayerMock guest = player("Bob", Permission.APPLY);
+        String ref = GatewaySnapshot.reference(create(leader, "Ember"));
+        List<String> events = new CopyOnWriteArrayList<>();
+        HttpServer receiver = receiver();
+        receiver.createContext("/internal/v1/sync", exchange -> {
+            readBatch(exchange).getAsJsonArray("events").forEach(event ->
+                    events.add(event.getAsJsonObject().get("type").getAsString()));
+            reply(exchange, List.of(ref));
+        });
+        receiver.start();
+        try {
+            ConfigurationTestFiles.set(plugin, "factions.yml", "recruitment.gateway", true);
+            configure(receiver);
+            await(() -> plugin.getGateway().connected());
+            dispatch(leader, "recruit edit role PvPer");
+            dispatch(leader, "recruit open");
+            dispatch(staff, "recruitadmin unblock faction Ember");
+            dispatch(guest, "apply Ember PvPer | Daily");
+            await(() -> events.size() >= 2);
+            assertEquals(List.of("RECRUITMENT_OPENED", "APPLICATION_RECEIVED"), events);
+
+            dispatch(staff, "recruitadmin remove faction Ember");
+            await(() -> events.size() >= 3);
+            assertEquals(List.of("RECRUITMENT_OPENED", "APPLICATION_RECEIVED", "RECRUITMENT_CLOSED"), events);
+        } finally {
+            receiver.stop(0);
         }
     }
 
@@ -579,6 +836,7 @@ class GatewayBridgeTest extends GameplayTest {
     void publishesCommittedEventsOnlyAndWithholdsCoordinates() throws Exception {
         PlayerMock leader = player("Alice", Permission.CREATE, Permission.CHECK_WALLS, Permission.CHECK_BUFFERS,
                 Permission.ALERT, Permission.PING, Permission.RALLY_SET, Permission.RALLY_CLEAR,
+                Permission.INVITE, Permission.RECRUIT_MANAGE, Permission.RECRUIT, Permission.APPLICATIONS,
                 Permission.PERKS, Permission.PERKS_MANAGE);
         Faction faction = create(leader, "Ember");
         String ref = GatewaySnapshot.reference(faction);
@@ -601,6 +859,7 @@ class GatewayBridgeTest extends GameplayTest {
             ConfigurationTestFiles.set(plugin, "factions.yml", "wall-checks.require-location", false);
             ConfigurationTestFiles.set(plugin, "factions.yml", "buffer-checks.require-location", false);
             ConfigurationTestFiles.set(plugin, "factions.yml", "raid-reports.gateway", true);
+            ConfigurationTestFiles.set(plugin, "factions.yml", "recruitment.gateway", true);
             ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
             ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.enabled", true);
             ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.entries", List.of(
@@ -613,6 +872,13 @@ class GatewayBridgeTest extends GameplayTest {
                             "target", 1, "minimum-level", 0, "points", 2, "xp", 95)));
             configure(receiver);
             await(() -> plugin.getGateway().connected());
+            dispatch(leader, "recruit edit role PvPer");
+            dispatch(leader, "recruit open");
+            PlayerMock applicant = player("Applicant", Permission.APPLY);
+            dispatch(applicant, "apply Ember PvPer | Daily");
+            dispatch(leader, "applications decline Applicant");
+            dispatch(leader, "recruit close");
+            dispatch(leader, "recruit close");
             dispatch(leader, "check walls");
             dispatch(leader, "check walls");
             dispatch(leader, "check buffers");
@@ -639,6 +905,7 @@ class GatewayBridgeTest extends GameplayTest {
             await(() -> recorded.contains("BUFFERS_OVERDUE"));
             for (String type : new String[] {"WALLS_CHECKED", "BUFFERS_CHECKED", "WALLS_OVERDUE", "BUFFERS_OVERDUE",
                     "LEVEL_UP", "QUEST_COMPLETED", "ACHIEVEMENT_UNLOCKED", "PERK_ACTIVATED", "PERKS_RESET",
+                    "RECRUITMENT_OPENED", "RECRUITMENT_CLOSED", "APPLICATION_RECEIVED", "APPLICATION_UPDATED",
                     "ALERT", "PING", "RALLY_SET", "RAID_ENDED", "BANK", "MEMBER_JOINED", "PROMOTED", "DEMOTED", "MEMBER_LEFT"}) {
                 assertEquals(1, Collections.frequency(recorded, type), type);
             }

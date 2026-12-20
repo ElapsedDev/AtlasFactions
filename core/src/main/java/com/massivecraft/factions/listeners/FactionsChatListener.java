@@ -31,6 +31,20 @@ import java.util.logging.Logger;
 
 public class FactionsChatListener implements Listener {
 
+    public static void sendFactionChat(FPlayer sender, String text, boolean web) {
+        Faction faction = sender.getFaction();
+        String name = web ? "[Web] " + sender.getName() : sender.getNameAndTitle();
+        String message = String.format(Conf.factionChatFormat, name, text);
+        for (FPlayer recipient : faction.getFPlayersWhereOnline(true)) {
+            if (!recipient.isIgnored(sender.getId())) TL.message(recipient, message);
+        }
+        for (FPlayer spy : FPlayers.getInstance().getOnlinePlayers()) {
+            if (spy.isSpyingChat() && spy.getFaction() != faction && sender != spy) {
+                TL.message(spy, "[FCspy] " + faction.getTag() + ": " + message);
+            }
+        }
+    }
+
     private static final Logger LOGGER = Logger.getLogger(FactionsChatListener.class.getName());
     private volatile RelationChatRenderer renderer = Bukkit.getServicesManager().load(RelationChatRenderer.class);
 
@@ -109,22 +123,11 @@ public class FactionsChatListener implements Listener {
         } else if (chat == FactionChatMode.FACTION) {
             Faction myFaction = me.getFaction();
 
-            String message = String.format(Conf.factionChatFormat, me.getNameAndTitle(), msg);
-
-            for (FPlayer fPlayer : myFaction.getFPlayersWhereOnline(true)) {
-
-                if (fPlayer.isIgnored(me.getId())) continue;
-
-                TL.message(fPlayer, message);
-            }
-
-            //Bukkit.getLogger().log(Level.INFO, ChatColor.stripColor("FactionChat " + myFaction.getTag() + ": " + message));
-
-            //Send to any players who are spying chat
-            for (FPlayer fplayer : FPlayers.getInstance().getOnlinePlayers()) {
-                if (fplayer.isSpyingChat() && fplayer.getFaction() != myFaction && me != fplayer) {
-                    TL.message(fplayer, "[FCspy] " + myFaction.getTag() + ": " + message);
-                }
+            sendFactionChat(me, msg, false);
+            if (AtlasConfig.getInstance().getPlugin().isGatewayWebChat()) {
+                FactionsPlugin plugin = FactionsPlugin.getInstance();
+                plugin.getTaskScheduler().runGlobal("gateway-faction-chat",
+                        () -> plugin.getGateway().factionChat(me, myFaction, msg));
             }
 
             event.setCancelled(true);

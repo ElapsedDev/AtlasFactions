@@ -35,6 +35,8 @@ Select a command to see its syntax and examples in the feature guide. Use `/f` o
 | [`/f alt`](features/alternate-accounts.md) | `alts` | `0..0` | member | Bukkit `factions.alts` |
 | [`/f ann`](features/faction-chat-and-rules.md) | `announce`, `broadcast` | `1..*` | member | Bukkit `factions.announce` |
 | [`/f api`](gateway.md) | — | `0..2` | member | Bukkit `factions.api` · leader |
+| [`/f applications`](features/recruitment.md) | — | `0..*` | player | Bukkit `factions.applications` |
+| [`/f apply`](features/recruitment.md) | — | `1..*` | player | Bukkit `factions.apply` |
 | [`/f autoclaim`](features/land-claims-and-power.md) | — | `0..1` | player | Faction `CLAIM` · tab `factions.autoclaim` |
 | [`/f ban`](features/invitations-and-bans.md) | — | `1..1` | member | Faction `BAN` · tab `factions.ban` |
 | [`/f banlist`](features/invitations-and-bans.md) | `bans`, `banl` | `0..1` | member | Bukkit `factions.ban` |
@@ -96,6 +98,8 @@ Select a command to see its syntax and examples in the feature guide. Use `/f` o
 | [`/f kick`](features/invitations-and-bans.md) | — | `1..1` | member | Faction `KICK` · tab `factions.kick` |
 | [`/f leave`](features/faction-profiles.md) | — | `0..0` | member | Bukkit `factions.leave` |
 | [`/f levels`](features/faction-progression.md) | `level` | `0..0` | member | Bukkit `factions.levels` · recruit |
+| [`/f lff`](features/recruitment.md) | — | `0..*` | player | Bukkit `factions.lff` |
+| [`/f link`](gateway.md) | — | `0..1` | member | Bukkit `factions.link` |
 | [`/f list`](features/faction-profiles.md) | `ls` | `0..1` | player | Bukkit `factions.list` |
 | [`/f lock`](features/staff-commands.md) | — | `0..1` | any | Bukkit `factions.lock` · **lock exempt** |
 | [`/f lockshield`](features/base-regions-and-shields.md) | `shieldlock` | `0..0` | any | Bukkit `factions.shields.admin` |
@@ -140,6 +144,7 @@ Select a command to see its syntax and examples in the feature guide. Use `/f` o
 | [`/f points`](features/faction-points.md) | `point` | `0..0` | any | Bukkit `factions.points` |
 | [`/f power`](features/land-claims-and-power.md) | `pow` | `0..1` | any | Bukkit `factions.power` |
 | [`/f powerboost`](features/staff-commands.md) | — | `3..3` | any | Bukkit `factions.powerboost` |
+| [`/f profile`](features/recruitment.md) | — | `0..1` | player | Bukkit `factions.profile` |
 | [`/f promote`](features/ranks-and-permissions.md) | `promo` | `1..1` | member | Faction `PROMOTE` · tab `factions.promote` |
 | [`/f ptop`](features/faction-top.md) | — | `0..*` | any | Bukkit `factions.top` |
 | [`/f quests`](features/faction-progression.md) | `quest` | `0..0` | member | Bukkit `factions.quests` · recruit |
@@ -152,6 +157,8 @@ Select a command to see its syntax and examples in the feature guide. Use `/f` o
 | [`/f rally set`](features/coordination.md) | — | `0..0` | member | Bukkit `factions.rally.set` · moderator |
 | [`/f rally`](features/coordination.md) | — | `0..0` | member | Bukkit `factions.rally` · recruit |
 | [`/f rcontrol`](features/raid-timers-and-grace.md) | `raidcontrol` | `0..2` | player | Bukkit `factions.bypass` |
+| [`/f recruit`](features/recruitment.md) | — | `0..*` | player | Bukkit `factions.recruit` |
+| [`/f recruitadmin`](features/recruitment.md) | — | `3..3` | player | Bukkit `factions.recruit.admin` |
 | [`/f reload`](features/staff-commands.md) | — | `0..0` | any | Bukkit `factions.reload` |
 | [`/f reserve`](features/staff-commands.md) | — | `2..2` | any | Bukkit `factions.reserve` |
 | [`/f resetshield`](features/base-regions-and-shields.md) | `shieldreset` | `1..1` | any | Bukkit `factions.shields.admin` |

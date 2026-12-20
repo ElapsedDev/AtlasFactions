@@ -1,5 +1,11 @@
 # Storage and Synchronization
 
+## Recruitment data
+
+The optional `atlasfactions:recruitment` entry in `featureData` stores a player's draft and bounded application history in `players.json` and a faction's listing in `factions.json`. Applications use the faction ID and founding time. Imported IDs may contain colons, so only the final colon separates the timestamp. On load, AtlasFactions rebuilds the inbox index and withdraws open applications for missing or replaced factions. The player keeps their history. Protect saves and backups as private data because they can include answers and recruiter notes.
+
+Before accepting an application, the server validates the new record using the same rules as the JSON save. An imported faction with a negative founding time, an empty tag or a tag longer than 256 characters cannot receive a new application until its metadata is corrected. A rejected application leaves existing history and the player's available slots unchanged.
+
 ## Goals
 
 - JSON works as a complete standalone backend with no external service.

@@ -5,6 +5,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.massivecraft.factions.gateway.GatewayAuth;
 import com.massivecraft.factions.gateway.GatewayEvent;
+import com.massivecraft.factions.gateway.PortalAction;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,6 +19,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.logging.Logger;
 
 /** A single SQLite connection serializes short transactions. No HTTP work runs under this lock. */
@@ -27,7 +29,10 @@ final class GatewayStore implements AutoCloseable {
     private final Connection db;
     private final GatewayConfig config;
     private final Map<String, Snapshot> snapshots = new HashMap<>();
+    private final Map<String, Pending> pending = new HashMap<>();
+    private final Map<String, Long> lastAction = new HashMap<>();
     private Snapshot top;
+    private Snapshot staff;
     private long lastSync;
 
     GatewayStore(Path file, GatewayConfig config) throws SQLException, java.io.IOException {
@@ -40,6 +45,9 @@ final class GatewayStore implements AutoCloseable {
             sql.execute("CREATE TABLE IF NOT EXISTS keys (hash TEXT PRIMARY KEY, ref TEXT NOT NULL,"
                     + " scope TEXT NOT NULL, expires INTEGER NOT NULL)");
             sql.execute("CREATE INDEX IF NOT EXISTS by_faction ON keys(ref)");
+            sql.execute("CREATE TABLE IF NOT EXISTS player_resets ("
+                    + "owner TEXT PRIMARY KEY REFERENCES keys(hash) ON DELETE CASCADE ON UPDATE CASCADE,"
+                    + "binding TEXT NOT NULL, hash TEXT UNIQUE, expires INTEGER NOT NULL)");
             sql.execute("CREATE TABLE IF NOT EXISTS hooks (id TEXT PRIMARY KEY,"
                     + " owner TEXT NOT NULL REFERENCES keys(hash) ON DELETE CASCADE,"
                     + " settings TEXT NOT NULL, last INTEGER DEFAULT 0, failures INTEGER DEFAULT 0)");
@@ -65,6 +73,8 @@ final class GatewayStore implements AutoCloseable {
                     db.setAutoCommit(true);
                 }
             }
+            // Retire credentials from the former in-game staff approval flow on upgrade.
+            sql.executeUpdate("DELETE FROM keys WHERE scope IN ('staff','staff_pending')");
             lastSync = count("SELECT COALESCE(MAX(stamp), 0) FROM sync");
         }
     }
@@ -81,12 +91,23 @@ final class GatewayStore implements AutoCloseable {
             throw new ApiError(409, "Stale snapshot");
         }
         ApiError.require(batch.getAsJsonArray("grants").size() <= GatewayAuth.MAX_PENDING_GRANTS);
+        Snapshot staffFeed = null;
+        if (!discovery && config.staffKey != null && batch.has("staff") && !batch.get("staff").isJsonNull()) {
+            JsonObject source = batch.getAsJsonObject("staff");
+            JsonObject view = new JsonObject();
+            if (source.has("raids")) {
+                ApiError.require(source.get("raids").isJsonArray() && source.getAsJsonArray("raids").size() <= 50);
+                view.add("raids", source.get("raids"));
+            }
+            staffFeed = new Snapshot(view, captured);
+        }
         Map<String, Snapshot> incoming = new HashMap<>();
         JsonObject result = new JsonObject();
         db.setAutoCommit(false);
         try {
             update("INSERT OR REPLACE INTO sync VALUES (1,?)", stamp);
             update("DELETE FROM keys WHERE expires<=?", now);
+            update("UPDATE player_resets SET hash=NULL WHERE hash IS NOT NULL AND expires<=?", now);
             update("DELETE FROM seen WHERE stamp<?", now - 86400000L);
             for (var entry : batch.getAsJsonObject("snapshots").entrySet()) {
                 String ref = entry.getKey();
@@ -112,12 +133,25 @@ final class GatewayStore implements AutoCloseable {
             var refs = new HashSet<>(query("SELECT DISTINCT ref FROM keys", row -> row.getString(1)));
             result.add("refs", Json.GSON.toJsonTree(refs));
             result.addProperty("serverTime", now);
+            result.addProperty("playerLinks", true);
+            result.addProperty("staffFeed", config.staffKey != null);
+            // Only redeemed links can request recovery. Older gateways omit this list.
+            Map<String, String> active = new HashMap<>();
+            for (var entry : query("SELECT ref,hash FROM keys WHERE scope='player'",
+                    row -> Map.entry(row.getString(1), row.getString(2)))) {
+                active.put(entry.getKey(), entry.getValue());
+            }
+            result.add("activePlayers", Json.GSON.toJsonTree(active.keySet().stream()
+                    .map(ref -> ref.substring(ref.length() - 36)).toList()));
+            result.addProperty("portalEnabled", config.portalKey != null);
             db.commit();
             if (overflow) LOG.warning("Delivery queue full. Dropped new webhook deliveries.");
             lastSync = stamp;
             snapshots.keySet().retainAll(refs);
             incoming.keySet().retainAll(refs);
             snapshots.putAll(incoming);
+            if (config.portalKey != null) result.add("actions", dispatch(active, incoming, now));
+            if (!discovery) staff = staffFeed;
             if (!discovery && batch.has("top")) top = new Snapshot(batch.get("top"), captured);
             return result;
         } catch (SQLException | RuntimeException failure) {
@@ -131,6 +165,12 @@ final class GatewayStore implements AutoCloseable {
     private void grant(JsonObject item, Map<String, Snapshot> incoming, long now) throws SQLException {
         String ref = Json.string(item, "ref", 128);
         String scope = Json.string(item, "scope", 16);
+        boolean reset = scope.equals("reset");
+        boolean player = scope.equals("player") || reset;
+        // Discard queued approvals from older plugins without rejecting the rest of the sync.
+        if (scope.equals("staff")) return;
+        ApiError.require(!ref.startsWith("staff:"));
+        ApiError.require(player == GatewayAuth.playerReference(ref));
         // Issued fingerprints stay retired permanently. Other outcomes only need to cover
         // the bridge's single bounded queue, including retries after a lost acknowledgement.
         String id = Json.string(item, "id", 64);
@@ -143,13 +183,84 @@ final class GatewayStore implements AutoCloseable {
             return;
         }
         if (!incoming.containsKey(ref)) return;
-        ApiError.require(scope.equals("read") || scope.equals("hooks"));
+        ApiError.require(player || scope.equals("read") || scope.equals("hooks"));
         long existing = count("SELECT COUNT(*) FROM keys WHERE ref=?", ref);
-        if (existing >= config.keyLimit || (existing == 0 && count("SELECT COUNT(DISTINCT ref) FROM keys") >= 2048)) return;
+        long expires = now + config.lifetime;
+        if (player) {
+            if (!reset && existing != 0) return;
+            String expiry = Json.string(item, "expires", 13);
+            ApiError.require(expiry.matches("[0-9]{13}"));
+            expires = Math.min(Long.parseLong(expiry), now + 300000);
+            if (expires <= now) return;
+        }
+        if (!reset && (existing >= config.keyLimit
+                || (existing == 0 && count("SELECT COUNT(DISTINCT ref) FROM keys") >= 2048))) return;
         String hash = Json.string(item, "hash", 43);
         ApiError.require(hash.matches("[A-Za-z0-9_-]{43}"));
         if (update("INSERT OR IGNORE INTO grant_receipts(id,hash) VALUES (?,?)", id, hash) == 0) return;
-        update("INSERT INTO keys VALUES(?,?,?,?)", hash, ref, scope, now + config.lifetime);
+        if (reset) {
+            // Only an active bearer can own a reset. Revocation cascades and a new code replaces the last.
+            update("INSERT INTO player_resets(owner,binding,hash,expires)"
+                    + " SELECT hash,hash,?,? FROM keys WHERE ref=? AND scope='player'"
+                    + " ON CONFLICT(owner) DO UPDATE SET hash=excluded.hash,expires=excluded.expires", hash, expires, ref);
+            return;
+        }
+        update("INSERT INTO keys VALUES(?,?,?,?)", hash, ref, player ? "pending" : scope, expires);
+    }
+
+    synchronized JsonElement staffSnapshot(long now) {
+        return fresh(staff, now);
+    }
+
+    synchronized JsonObject exchangePlayerCode(String code, long now) throws SQLException {
+        String hash = GatewayAuth.linkFingerprint(code);
+        List<String> matches = query("SELECT ref FROM keys WHERE hash=? AND scope='pending' AND expires>?",
+                row -> row.getString(1), hash, now);
+        if (matches.isEmpty()) throw new ApiError(401, "Invalid or expired code");
+        String ref = matches.get(0);
+        return replacePlayerKey(ref, hash, false, now);
+    }
+
+    synchronized JsonObject resetPlayer(String code, String binding, String playerId, long now) throws SQLException {
+        List<Client> matches = query("SELECT k.ref,k.scope,k.hash FROM player_resets r JOIN keys k ON k.hash=r.owner"
+                        + " WHERE r.hash=? AND r.binding=? AND r.expires>? AND k.expires>? AND k.scope='player'",
+                row -> new Client(row.getString(1), row.getString(2), row.getString(3)),
+                GatewayAuth.resetFingerprint(code), binding, now, now);
+        if (matches.isEmpty() || !matches.get(0).ref.endsWith(":player-" + playerId)) {
+            throw new ApiError(401, "Invalid or expired code");
+        }
+        Client owner = matches.get(0);
+        return replacePlayerKey(owner.ref, owner.hash, true, now);
+    }
+
+    private JsonObject replacePlayerKey(String ref, String hash, boolean reset, long now) throws SQLException {
+        String id = playerSnapshot(ref, now).get("playerId").getAsString();
+        String token = "ap_" + GatewayConfig.randomKey();
+        String credential = GatewayAuth.fingerprint(token);
+        // The code and the bearer are never valid at the same time. Keep both fingerprints retired.
+        db.setAutoCommit(false);
+        try {
+            update("INSERT INTO grant_receipts(id,hash) VALUES (?,?)", "player:" + credential, credential);
+            if (reset) {
+                // The original fingerprint follows this link across key rotations, including a lost reply.
+                // A reset cannot extend the grant. Revoking the link deletes its binding altogether.
+                update("UPDATE player_resets SET hash=NULL WHERE owner=?", hash);
+                update("UPDATE keys SET hash=? WHERE hash=? AND scope='player'", credential, hash);
+            } else if (update("UPDATE keys SET hash=?, scope='player', expires=? WHERE hash=? AND scope='pending'",
+                    credential, now + config.lifetime, hash) != 1) {
+                throw new ApiError(401, "Code already redeemed");
+            }
+            db.commit();
+        } catch (SQLException | RuntimeException failure) {
+            db.rollback();
+            throw failure;
+        } finally {
+            db.setAutoCommit(true);
+        }
+        JsonObject result = new JsonObject();
+        result.addProperty("token", token);
+        result.addProperty("playerId", id);
+        return result;
     }
 
     synchronized Client authenticate(String hash, long now) throws SQLException {
@@ -161,12 +272,118 @@ final class GatewayStore implements AutoCloseable {
     synchronized Client identify(String hash, long now) throws SQLException {
         List<Client> found = query("SELECT ref,scope FROM keys WHERE hash=? AND expires>?",
                 row -> new Client(row.getString(1), row.getString(2), hash), hash, now);
-        if (found.isEmpty()) throw new ApiError(401, "Invalid or expired key");
+        if (found.isEmpty() || found.get(0).scope.endsWith("pending")) throw new ApiError(401, "Invalid or expired key");
         return found.get(0);
     }
 
     synchronized JsonElement faction(Client client, long now) {
+        if (client.scope.equals("player")) return playerSnapshot(client.ref, now);
         return fresh(snapshots.get(client.ref), now);
+    }
+
+    private JsonObject playerSnapshot(String ref, long now) {
+        JsonObject player = fresh(snapshots.get(ref), now).getAsJsonObject();
+        String id = Json.string(player, "playerId", 36);
+        ApiError.require(id.matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+                && ref.endsWith(":player-" + id));
+        JsonObject view = new JsonObject();
+        for (String key : List.of("playerId", "name", "time", "tag", "members", "points", "totals", "progression")) {
+            if (player.has(key)) view.add(key, player.get(key));
+        }
+        return view;
+    }
+
+    synchronized JsonObject portal(Client client, boolean verified, long now) throws SQLException {
+        if (!"player".equals(client.scope) || !client.equals(authenticate(client.hash, now))) {
+            throw new ApiError(403, "Active player link required");
+        }
+        JsonObject view = playerSnapshot(client.ref, now);
+        JsonObject source = snapshots.get(client.ref).body.getAsJsonObject().getAsJsonObject("portal");
+        if (source != null) {
+            JsonObject details = source.deepCopy();
+            boolean chat = verified && details.get("chat").getAsBoolean();
+            if (!chat) details.remove("messages");
+            details.addProperty("canChat", chat);
+            view.add("portal", details);
+        }
+        return view;
+    }
+
+    synchronized Map<String, String> submit(Client client, JsonObject input, boolean verified, long now)
+            throws SQLException {
+        JsonObject details = portal(client, verified, now).getAsJsonObject("portal");
+        String type = Json.string(input, "type", 16);
+        String value = Json.string(input, "value", 180);
+        String session = Json.string(input, "session", 36);
+        boolean permission = type.equals("permission");
+        String role = permission ? Json.string(input, "role", 16) : "";
+        String action = permission ? Json.string(input, "permission", 32) : "";
+        ApiError.require(input.size() == (permission ? 5 : 3) && PortalAction.valid(type, value, role, action));
+        if (details == null || !session.equals(details.get("session").getAsString())
+                || !(type.equals("chat") ? details.get("canChat").getAsBoolean()
+                : details.get("control").getAsBoolean() && "LEADER".equals(details.get("role").getAsString()))) {
+            throw new ApiError(403, "Approval required");
+        }
+        if (lastAction.getOrDefault(client.ref, 0L) > now - 2500 || pending.containsKey(client.ref)) {
+            throw new ApiError(429, "Please wait");
+        }
+        String id = UUID.randomUUID().toString();
+        long expires = now + 15000;
+        var command = Map.of("ref", client.ref, "id", id, "session", session, "type", type,
+                "value", value, "role", role, "permission", action, "expires", Long.toString(expires));
+        pending.put(client.ref, new Pending(client.hash, command, expires));
+        lastAction.put(client.ref, now);
+        return Map.of("id", id);
+    }
+
+    // Deliver at most once with a fresh snapshot of the same link and in-game approval.
+    private JsonElement dispatch(Map<String, String> active, Map<String, Snapshot> incoming, long now) {
+        List<Map<String, String>> actions = new ArrayList<>();
+        lastAction.keySet().retainAll(active.keySet());
+        pending.entrySet().removeIf(entry -> {
+            String ref = entry.getKey();
+            Pending item = entry.getValue();
+            if (item.expires <= now || !item.owner.equals(active.get(ref))) return true;
+            if (!incoming.containsKey(ref) || actions.size() >= 16) return false;
+            JsonObject view = incoming.get(ref).body.getAsJsonObject().getAsJsonObject("portal");
+            if (view != null && view.has("session") && item.command.get("session").equals(view.get("session").getAsString())) {
+                actions.add(item.command);
+            }
+            return true;
+        });
+        return Json.GSON.toJsonTree(actions);
+    }
+
+    synchronized JsonObject directory(long now) throws SQLException {
+        List<JsonObject> players = new ArrayList<>();
+        List<JsonObject> factions = new ArrayList<>();
+        for (String ref : query("SELECT ref FROM keys WHERE scope='player' AND expires>?",
+                row -> row.getString(1), now)) {
+            Snapshot snapshot = snapshots.get(ref);
+            if (snapshot == null || snapshot.captured < now - config.staleMillis) continue;
+            JsonObject view = snapshot.body.getAsJsonObject();
+            JsonObject portal = view.getAsJsonObject("portal");
+            if (portal == null) continue;
+            if (portal.get("publicProfile").getAsBoolean() && players.size() < 512) {
+                JsonObject profile = new JsonObject();
+                profile.add("name", view.get("name"));
+                profile.add("tag", view.get("tag"));
+                profile.add("role", portal.get("role"));
+                players.add(profile);
+            }
+            if (portal.get("publicFaction").getAsBoolean() && "LEADER".equals(portal.get("role").getAsString())
+                    && factions.size() < 512) {
+                JsonObject faction = new JsonObject();
+                for (String key : List.of("tag", "members", "points")) faction.add(key, view.get(key));
+                faction.add("description", portal.get("description"));
+                faction.add("open", portal.get("open"));
+                factions.add(faction);
+            }
+        }
+        return Json.GSON.toJsonTree(Map.of("players", players, "factions", factions)).getAsJsonObject();
+    }
+
+    private record Pending(String owner, Map<String, String> command, long expires) {
     }
 
     synchronized JsonElement feature(Client client, long now, String field) {

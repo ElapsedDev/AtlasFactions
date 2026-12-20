@@ -2,6 +2,22 @@
 
 ## Community source release candidate
 
+- Add opt-in player profiles, searchable recruitment listings, applications and recruiter review.
+  Approval sends a normal invitation. Existing roster, ban and join rules still apply.
+- Add configurable dashboard links, moderation, expiry, private notes and listing placeholders.
+  Store drafts and decisions in existing JSON saves. Optional AtlasGateway sharing exposes
+  faction listing choices, inbox counts and notifications without applicant text or identities.
+- Preserve imported faction IDs, release application slots on disband and reject stale review clicks.
+  Resolve reused names by account and reject malformed recruitment settings on reload.
+- Keep concurrent invitations and audit records intact. Successful regular, directory and
+  approval invitations close the matching application and update the linked faction's counts.
+- Reject invalid application records before changing player history. Keep direct LFF invitations
+  available when faction listings are off. Recheck drafts against current choices and text limits
+  on publication, and keep live listings visible when staff repeat an unblock.
+- Keep imported faction tags with spaces intact when applying or withdrawing from a card.
+  Bind suggested answers and private notes to the selected faction and application so reused
+  names and stale replies cannot redirect them.
+- Keep the AtlasWeb reset prompt and unavailable message separate across configuration reloads.
 - Add configurable raid reports, participant details, team statistics and staff-confirmed breaches.
   Keep the original timer commands and raid log intact.
 - Add an interactive Faction Top board with verified history, comparisons, growth, peak value,

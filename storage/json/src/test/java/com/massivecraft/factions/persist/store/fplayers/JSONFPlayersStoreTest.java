@@ -5,23 +5,34 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.config.settings.RecruitmentSettings;
+import com.massivecraft.factions.modules.recruitment.Application;
+import com.massivecraft.factions.modules.recruitment.Candidate;
+import com.massivecraft.factions.persist.MemoryFPlayers;
 import com.massivecraft.factions.persist.store.StorageTestSupport;
+import com.massivecraft.factions.persist.store.factions.JSONFaction;
 import com.massivecraft.factions.storage.json.JsonStorageException;
 import com.massivecraft.factions.structure.Role;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Locale;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -37,6 +48,94 @@ class JSONFPlayersStoreTest {
     @BeforeEach
     void setUp() {
         gson = StorageTestSupport.createGson();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"negative-date", "oversized-tag", "empty-tag"})
+    void invalidImportedMetadataCannotEvictHistoryOrPreventPlayerSaves(String invalid) {
+        JSONFPlayersStore store = new JSONFPlayersStore(temporaryDirectory.resolve("players.json").toFile(), gson);
+        JSONFPlayer player = new JSONFPlayer(PLAYER_ID);
+        JSONFaction team = new JSONFaction("legacy:ember");
+        team.setTag("Ember");
+        RecruitmentSettings rules = new RecruitmentSettings();
+        Candidate candidate = player.getCandidate();
+        List<String> answers = Arrays.asList("Builder", "Daily");
+        long now = 1000;
+        for (int i = 0; i < rules.getHistoryLimit(); i++) {
+            assertTrue(candidate.submit(team, rules, answers, now));
+            Application pending = candidate.pending(Application.key(team), now);
+            assertTrue(candidate.review(pending, Application.Status.DECLINED, "", now));
+            now += rules.getApplyCooldown() * 1000L;
+        }
+        List<Application> previous = candidate.history();
+        if (invalid.equals("negative-date")) team.setFoundedDate(-1);
+        else team.setTag(invalid.equals("empty-tag") ? "" : String.join("", Collections.nCopies(257, "X")));
+        boolean submitted = candidate.submit(team, rules, answers, now);
+
+        Map<String, FPlayer> players = new HashMap<>();
+        players.put(PLAYER_ID, player);
+        String other = "00000000-0000-0000-0000-000000000002";
+        players.put(other, new JSONFPlayer(other));
+        store.save(players, true);
+        Map<String, FPlayer> loaded = store.load();
+        assertFalse(submitted);
+        assertEquals(players.keySet(), loaded.keySet());
+        assertEquals(previous, candidate.history());
+        assertEquals(previous, ((JSONFPlayer) loaded.get(PLAYER_ID)).getCandidate().history());
+    }
+
+    @Test
+    void importedFactionKeysSurviveWholePlayerFileValidation() {
+        JSONFPlayersStore store = new JSONFPlayersStore(temporaryDirectory.resolve("players.json").toFile(), gson);
+        JSONFPlayer player = new JSONFPlayer(PLAYER_ID);
+        JSONFaction team = new JSONFaction("legacy:ember");
+        team.setTag("Ember");
+        assertTrue(player.getCandidate().submit(team, new RecruitmentSettings(), Arrays.asList("Builder", "Daily"), 1000));
+        Map<String, FPlayer> players = new HashMap<>();
+        players.put(PLAYER_ID, player);
+        String other = "00000000-0000-0000-0000-000000000002";
+        players.put(other, new JSONFPlayer(other));
+        store.save(players, true);
+        Map<String, FPlayer> loaded = store.load();
+        assertEquals(players.keySet(), loaded.keySet());
+        Candidate restored = ((JSONFPlayer) loaded.get(PLAYER_ID)).getCandidate();
+        Application entry = restored.pending(Application.key(team), 2000);
+        assertNotNull(entry);
+        assertEquals("legacy:ember", entry.factionId());
+        assertEquals("Ember", entry.getTag());
+    }
+
+    @Test
+    void privateAnswersListingAndRecruiterNotesSurviveRestartWithTheirOriginalDeadline() throws Exception {
+        File file = temporaryDirectory.resolve("players.json").toFile();
+        JSONFPlayersStore store = new JSONFPlayersStore(file, gson);
+        RecruitmentSettings rules = new RecruitmentSettings();
+        JSONFPlayer player = new JSONFPlayer(PLAYER_ID);
+        player.setName("River");
+        JSONFaction faction = new JSONFaction("12");
+        faction.setTag("Sky");
+        Candidate candidate = player.getCandidate();
+        assertTrue(candidate.profile().edit(rules, "role", "Base Builder"));
+        assertTrue(candidate.profile().publish(rules, 1000, 0, 0));
+        assertTrue(candidate.submit(faction, rules, Arrays.asList("Builder", "Weekends"), 2000));
+        Application first = candidate.history().get(0);
+        assertTrue(candidate.review(first, Application.Status.SHORTLISTED, "Interview", 3000));
+        Map<String, FPlayer> players = new HashMap<>();
+        players.put(PLAYER_ID, player);
+        store.save(players, true);
+        MemoryFPlayers restored = new MemoryFPlayers(new JSONFPlayersStore(file, gson));
+        Candidate saved = restored.recruitment().find("River").getCandidate();
+        assertTrue(saved.profile().visible(4000));
+        Application entry = saved.history().get(0);
+        assertEquals("Interview", entry.getNote());
+        assertEquals("Weekends", entry.getAnswers().get(1));
+        assertEquals(Application.Status.SHORTLISTED, entry.state(4000));
+        assertEquals(Application.Status.EXPIRED, entry.state(first.getExpires()));
+        store.save(players, true);
+        String original = new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        Files.write(file.toPath(), original.replace("Interview", "<bad>").getBytes(StandardCharsets.UTF_8));
+        JSONFPlayer recovered = (JSONFPlayer) store.load().get(PLAYER_ID);
+        assertEquals("Interview", recovered.getCandidate().history().get(0).getNote());
     }
 
     @Test

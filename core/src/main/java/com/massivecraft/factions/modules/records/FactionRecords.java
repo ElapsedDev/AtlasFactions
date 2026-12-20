@@ -15,11 +15,17 @@ public class FactionRecords {
         if (actions == null) actions = new EnumMap<>(FactionAction.class);
     }
 
-    public void addAction(FactionAction action, FactionActionRecord record) {
+    public synchronized FactionRecords snapshot() {
+        FactionRecords copy = new FactionRecords();
+        actions.forEach((action, list) -> copy.actions.put(action, list == null ? null : new ArrayList<>(list)));
+        return copy;
+    }
+
+    public synchronized void addAction(FactionAction action, FactionActionRecord record) {
         actions.computeIfAbsent(action, a -> new ArrayList<>()).add(record);
     }
 
-    public List<FactionActionRecord> getActions(FactionAction action) {
+    public synchronized List<FactionActionRecord> getActions(FactionAction action) {
         return actions.getOrDefault(action, Collections.emptyList());
     }
 
@@ -27,14 +33,18 @@ public class FactionRecords {
         return actions;
     }
 
+    private synchronized List<FactionActionRecord> snapshot(FactionAction action) {
+        return new ArrayList<>(getActions(action));
+    }
+
     public List<FactionActionRecord> getSorted(FactionAction action) {
-        List<FactionActionRecord> list = new ArrayList<>(getActions(action));
+        List<FactionActionRecord> list = snapshot(action);
         list.sort(Comparator.comparingLong(FactionActionRecord::getTimestamp));
         return list;
     }
 
     public List<FactionActionRecord> getSince(FactionAction action, long since) {
-        List<FactionActionRecord> list = getActions(action);
+        List<FactionActionRecord> list = snapshot(action);
         if (list.isEmpty()) return java.util.Collections.emptyList();
 
         List<FactionActionRecord> out = new ArrayList<>();

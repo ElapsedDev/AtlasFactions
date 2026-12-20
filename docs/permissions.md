@@ -35,6 +35,8 @@ The descriptor spells `factoions.shields.admin` differently from the command nod
 | `factions.announce` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.api` | false | — | descriptor, enum, route |
 | `factions.api.hooks` | false | — | descriptor, enum |
+| `factions.applications` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
+| `factions.apply` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.audit` | — | — | enum, route |
 | `factions.autoclaim` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.autoleavebypass` | implicit | — | descriptor, enum |
@@ -123,6 +125,8 @@ The descriptor spells `factoions.shields.admin` differently from the command nod
 | `factions.kit.mod` | implicit | `factions.kit.admin` | descriptor, child |
 | `factions.leave` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.levels` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
+| `factions.lff` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
+| `factions.link` | false | — | descriptor, enum, route |
 | `factions.list` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.lock` | implicit | `factions.kit.admin` | descriptor, child, enum, route |
 | `factions.lockspawners` | — | — | enum, route |
@@ -173,6 +177,7 @@ The descriptor spells `factoions.shields.admin` differently from the command nod
 | `factions.power` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.power.any` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.powerboost` | implicit | `factions.kit.mod` | descriptor, child, enum, route |
+| `factions.profile` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.promote` | — | `factions.kit.halfplayer` | child, enum, route |
 | `factions.quests` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.raidclaim` | — | — | enum, route |
@@ -181,6 +186,9 @@ The descriptor spells `factoions.shields.admin` differently from the command nod
 | `factions.rally` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.rally.clear` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.rally.set` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
+| `factions.recruit` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
+| `factions.recruit.admin` | op | — | descriptor, enum, route |
+| `factions.recruit.manage` | implicit | `factions.kit.halfplayer` | descriptor, child, enum |
 | `factions.relation` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.reload` | implicit | `factions.kit.admin` | descriptor, child, enum, route |
 | `factions.reserve` | — | — | enum, route |

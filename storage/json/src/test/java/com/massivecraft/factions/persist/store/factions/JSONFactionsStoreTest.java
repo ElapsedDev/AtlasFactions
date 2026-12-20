@@ -11,6 +11,7 @@ import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.settings.ActivitySettings;
 import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.config.settings.RaidSettings;
+import com.massivecraft.factions.config.settings.RecruitmentSettings;
 import com.massivecraft.factions.elapsed.objects.Region;
 import com.massivecraft.factions.modules.activity.ActivityMetric;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
@@ -25,6 +26,7 @@ import com.massivecraft.factions.modules.progression.PerkSelection;
 import com.massivecraft.factions.modules.progression.ProgressSource;
 import com.massivecraft.factions.persist.MemoryFactions;
 import com.massivecraft.factions.persist.store.StorageTestSupport;
+import com.massivecraft.factions.persist.store.fplayers.JSONFPlayer;
 import com.massivecraft.factions.storage.json.JsonStorageException;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.Role;
@@ -42,6 +44,10 @@ import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -61,6 +67,71 @@ class JSONFactionsStoreTest {
     @BeforeEach
     void setUp() {
         gson = StorageTestSupport.createGson();
+    }
+
+    @Test
+    void concurrentInvitationsRetainEveryPlayerAndInviterThroughSave() throws Exception {
+        JSONFaction team = new JSONFaction("8");
+        JSONFPlayer inviter = new JSONFPlayer();
+        inviter.setName("Alice");
+        int workers = 4;
+        int perWorker = 500;
+        CyclicBarrier ready = new CyclicBarrier(workers);
+        ExecutorService pool = Executors.newFixedThreadPool(workers);
+        ArrayList<Future<Void>> results = new ArrayList<>();
+        try {
+            for (int worker = 0; worker < workers; worker++) {
+                int offset = worker * perWorker;
+                results.add(pool.submit(() -> {
+                    JSONFPlayer[] targets = new JSONFPlayer[perWorker];
+                    for (int i = 0; i < perWorker; i++) {
+                        targets[i] = new JSONFPlayer();
+                        targets[i].setId(new UUID(0, offset + i).toString());
+                        targets[i].setName("Target" + (offset + i));
+                    }
+                    ready.await(5, TimeUnit.SECONDS);
+                    for (JSONFPlayer target : targets) team.invite(target, inviter);
+                    return null;
+                }));
+            }
+            for (Future<Void> result : results) result.get(10, TimeUnit.SECONDS);
+        } finally {
+            pool.shutdownNow();
+        }
+        assertEquals(workers * perWorker, team.getInvites().size());
+        assertEquals(workers * perWorker, team.getInviteLogs().size());
+        JSONFactionsStore store = new JSONFactionsStore(temporaryDirectory.resolve("team.json").toFile(), gson);
+        store.save(Collections.singletonMap(team.getId(), team), true);
+        JSONFaction restored = (JSONFaction) store.load().get(team.getId());
+        assertEquals(team.getInvites(), restored.getInvites());
+        assertEquals(team.getInviteLogs(), restored.getInviteLogs());
+
+        JSONFaction captured = team.snapshotForSave(gson, GameTime.millis());
+        JSONFPlayer later = new JSONFPlayer();
+        later.setId(new UUID(0, workers * perWorker).toString());
+        later.setName("Later");
+        team.invite(later, inviter);
+        assertFalse(captured.isInvited(later));
+        assertFalse(captured.getInviteLogs().containsKey("Later"));
+    }
+
+    @Test
+    void recruitmentListingAndModerationSurviveJsonSavesWithoutChangingOpenMembership() {
+        File file = temporaryDirectory.resolve("recruitment.json").toFile();
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        JSONFaction team = new JSONFaction("7");
+        RecruitmentSettings rules = new RecruitmentSettings();
+        assertTrue(team.getRecruitment().edit(rules, "role", "PvPer"));
+        assertTrue(team.getRecruitment().publish(rules, 1000, 0, 0));
+        store.save(Collections.singletonMap("7", team), true);
+        JSONFaction restored = (JSONFaction) store.load().get("7");
+        assertTrue(restored.getRecruitment().visible(2000));
+        assertEquals(team.getOpen(), restored.getOpen());
+        restored.getRecruitment().moderate(true);
+        store.save(Collections.singletonMap("7", restored), true);
+        JSONFaction blocked = (JSONFaction) store.load().get("7");
+        assertTrue(blocked.getRecruitment().isBlocked());
+        assertFalse(blocked.getRecruitment().visible(3000));
     }
 
     @Test

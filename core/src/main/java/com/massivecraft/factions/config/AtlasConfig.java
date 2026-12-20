@@ -12,6 +12,7 @@ import com.massivecraft.factions.config.settings.FlySettings;
 import com.massivecraft.factions.config.settings.MenuSettings;
 import com.massivecraft.factions.config.settings.PluginSettings;
 import com.massivecraft.factions.config.settings.RaidSettings;
+import com.massivecraft.factions.config.settings.RecruitmentSettings;
 import com.massivecraft.factions.config.settings.UpgradeSettings;
 import com.massivecraft.factions.databases.ValueData;
 import com.massivecraft.factions.item.ItemLibrary;
@@ -60,6 +61,7 @@ public final class AtlasConfig {
             "anti-sethome",
             "chest-settings",
             "raid-reports",
+            "recruitment",
             "factiontop-settings",
             "tooltips",
             "show",
@@ -119,6 +121,9 @@ public final class AtlasConfig {
 
     @Getter
     private volatile FlySettings fly = new FlySettings();
+
+    @Getter
+    private volatile RecruitmentSettings recruitment = new RecruitmentSettings();
 
     @Getter
     private volatile RaidSettings raid = new RaidSettings();
@@ -201,6 +206,12 @@ public final class AtlasConfig {
                 throw new ConfigLoadException(FACTIONS_CONFIG, "coordination", invalid);
             }
             FlySettings loadedFly = load(new FlySettings());
+            RecruitmentSettings loadedRecruitment = load(new RecruitmentSettings());
+            try {
+                loadedRecruitment.validate();
+            } catch (IllegalArgumentException invalid) {
+                throw new ConfigLoadException(FACTIONS_CONFIG, "recruitment", invalid);
+            }
             RaidSettings loadedRaid = load(new RaidSettings());
             FactionTopSettings loadedFactionTop = load(new FactionTopSettings());
             UpgradeSettings loadedUpgrade = load(new UpgradeSettings());
@@ -233,6 +244,7 @@ public final class AtlasConfig {
             this.plugin = loadedPlugin;
             this.faction = loadedFaction;
             this.fly = loadedFly;
+            this.recruitment = loadedRecruitment;
             this.raid = loadedRaid;
             this.factionTop = loadedFactionTop;
             if (instance == this) ValueData.invalidateMeasurements();
@@ -480,6 +492,7 @@ public final class AtlasConfig {
         if (fileName.equals(FACTIONS_CONFIG)) {
             validateSettingType(target, bundled, "progression");
             validateSettingType(target, bundled, "raid-reports");
+            validateSettingType(target, bundled, "recruitment");
             validateSettingType(target, bundled, "factiontop-settings.history");
             validateDefenseSettings(target, bundled);
             changed |= separateCheckMetrics(target);
@@ -522,6 +535,14 @@ public final class AtlasConfig {
         if (!type.isInstance(value)) {
             throw new ConfigLoadException(FACTIONS_CONFIG, path,
                     new IllegalArgumentException("Expected " + type.getSimpleName() + " at " + path));
+        }
+        if (path.startsWith("recruitment.") && value instanceof List) {
+            for (Object item : (List<?>) value) {
+                if (!(item instanceof String)) {
+                    throw new ConfigLoadException(FACTIONS_CONFIG, path,
+                            new IllegalArgumentException("Expected a list of strings at " + path));
+                }
+            }
         }
         if (expected instanceof ConfigurationSection) {
             for (String key : ((ConfigurationSection) expected).getKeys(false)) {

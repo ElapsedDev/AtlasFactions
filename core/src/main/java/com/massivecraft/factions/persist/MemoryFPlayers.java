@@ -2,6 +2,7 @@ package com.massivecraft.factions.persist;
 
 import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.modules.recruitment.RecruitmentDirectory;
 import com.massivecraft.factions.persist.store.fplayers.FPlayersStore;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -18,8 +19,19 @@ public class MemoryFPlayers extends FPlayers {
 
     private final Map<String, FPlayer> fPlayers = new ConcurrentHashMap<>();
     private final FPlayersStore store;
+    private final MemoryFactions factions;
+    private final RecruitmentDirectory recruitment = new RecruitmentDirectory();
+
+    public RecruitmentDirectory recruitment() {
+        return recruitment;
+    }
 
     public MemoryFPlayers(FPlayersStore store) {
+        this(store, null);
+    }
+
+    public MemoryFPlayers(FPlayersStore store, MemoryFactions factions) {
+        this.factions = factions;
         this.store = Objects.requireNonNull(store, "store");
         load();
     }
@@ -83,12 +95,20 @@ public class MemoryFPlayers extends FPlayers {
     public void load() {
         Map<String, FPlayer> loaded = store.load();
         fPlayers.clear();
+        recruitment.clear();
         if (loaded != null) fPlayers.putAll(loaded);
+        for (FPlayer player : fPlayers.values()) {
+            if (player instanceof MemoryFPlayer && !((MemoryFPlayer) player).getCandidate().empty()) {
+                recruitment.index((MemoryFPlayer) player, Collections.emptyList());
+            }
+        }
+        if (factions != null) factions.attachRecruitment(recruitment);
     }
 
     @Override
     public void remove(String id) {
         if (id == null) return;
-        fPlayers.remove(id);
+        FPlayer removed = fPlayers.remove(id);
+        if (removed instanceof MemoryFPlayer) recruitment.remove((MemoryFPlayer) removed);
     }
 }

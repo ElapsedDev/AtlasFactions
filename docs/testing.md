@@ -1,5 +1,17 @@
 # Testing Strategy
 
+## Recruitment smoke test
+
+List a faction and a factionless player using the [recruitment walkthrough](features/recruitment.md). Filter the directories, apply, add a private note and restart. Verify the player sees their answers but cannot see the note. Withdraw while a recruiter has the old review open, then reapply. The stale click must leave the new application pending. Reserve a roster spot, accept and check the invitation before joining. Confirm the profile stays hidden after leaving. With sharing enabled check both faction API views for counts and the absence of private fields.
+
+Repeat the invitation using `/f invite Alex` and `/f lff invite Alex`. A failed roster check must leave the application open. After a successful invitation, only the inviting faction's count should drop. Disband a team with a shortlisted applicant and verify the slot is free after a restart. On Folia, invite different players to the same team from separate regions and check both the invitations and the audit log after saving.
+
+With one application question, list both `Ember` and an imported faction named `Ember North`. Click **Apply to faction** on the latter. Check that neither inbox changes until you answer the suggested command and that only Ember North receives the answer. Withdraw from the card. Repeat with the tag reassigned before you reply and verify that neither faction receives an application.
+
+Start a note from an application card. Withdraw and reapply before sending the suggested command. Verify the new application has no note. Open the new card and save a fresh note. If two applicants share a saved name, check that a note from the offline player's card reaches only that application.
+
+Test with `recruitment.profiles` on and `recruitment.listings` off. Verify that an authorized recruiter can invite from a profile or with `/f lff invite Alex` while the faction directory stays hidden. Repeat an unblock on a live listing and check that its deadline stays the same. Remove a region from the choices, reload, and verify that publishing a draft with the old region fails until the owner clears or replaces it.
+
 ## Status
 
 The community candidate requires the full release gate and an exact-server smoke run. Historical runs apply to their recorded artifacts.

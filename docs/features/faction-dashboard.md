@@ -7,6 +7,10 @@ Open `/f menu` to see your faction's online count, points and available shortcut
 | Command | Bukkit permission | Default access |
 | --- | --- | --- |
 | `/f menu` | `factions.menu` | Faction members |
+| [Player profile](recruitment.md) | `factions.profile` | Preview your own draft |
+| Find players | `factions.lff` | View published player profiles |
+| Recruitment | `factions.recruit` | Find recruiting factions |
+| Applications | `factions.applications` | Personal history or the recruiter inbox for eligible managers |
 | [`/f levels`](faction-progression.md) | `factions.levels` | Recruit and above when enabled |
 | [`/f achievements`](faction-progression.md) | `factions.achievements` | Recruit and above when enabled |
 | [`/f perks`](faction-progression.md) | `factions.perks` | Recruit and above when enabled. Changes also require `factions.perks.manage` and the management role. |

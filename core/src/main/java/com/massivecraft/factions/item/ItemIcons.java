@@ -17,6 +17,12 @@ public enum ItemIcons implements ItemKey {
     NO_PAGE("buttons.no-page"),
     GO_BACK("buttons.go-back"),
 
+    RECRUIT_PROFILE("dashboard.recruitment.cards.profile"),
+    RECRUIT_FACTION("dashboard.recruitment.cards.faction"),
+    RECRUIT_ENTRY("dashboard.recruitment.cards.entry"),
+    RECRUIT_CHOICE("dashboard.recruitment.cards.choice"),
+    RECRUIT_ANSWER("dashboard.recruitment.cards.answer"),
+    RECRUIT_EMPTY("dashboard.recruitment.cards.empty"),
     RAID_REPORT("dashboard.stats.raid-report"),
     RAID_MILESTONE("dashboard.stats.raid-milestone"),
     RAID_PARTICIPANT("dashboard.stats.raid-participant"),

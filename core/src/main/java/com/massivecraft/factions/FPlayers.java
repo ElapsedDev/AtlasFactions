@@ -1,6 +1,7 @@
 package com.massivecraft.factions;
 
 import com.massivecraft.factions.persist.MemoryFPlayers;
+import com.massivecraft.factions.persist.MemoryFactions;
 import com.massivecraft.factions.persist.store.fplayers.FPlayersStore;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
@@ -37,7 +38,8 @@ public abstract class FPlayers {
             throw new IllegalStateException("FPlayers has already been initialized.");
         }
 
-        instance = new MemoryFPlayers(Objects.requireNonNull(store, "store"));
+        MemoryFactions factions = Factions.instance instanceof MemoryFactions ? (MemoryFactions) Factions.instance : null;
+        instance = new MemoryFPlayers(Objects.requireNonNull(store, "store"), factions);
     }
 
     public static void shutdown(boolean sync) {

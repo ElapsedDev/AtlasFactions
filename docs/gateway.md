@@ -5,8 +5,7 @@ one Minecraft server. Install either Legacy or Modern in Minecraft. Run the opti
 separate Java 17+ process. Both can share a machine. The plugin opens no HTTP port and keeps its JSON
 files. The gateway serves a copy of the latest state and delivers notifications.
 
-**Panel users can complete every step with the file manager.** No environment variables are
-required. Keep the gateway directory private, including backups and panel file access.
+**Basic panel setup works with the file manager.** The optional AtlasWeb portal and staff integrations use separate environment secrets. Keep the gateway directory private, including backups and panel file access.
 
 When upgrading a preview installation, update both JARs, starting with the gateway. Keep the
 existing keys and database. The gateway adds a small retry table automatically. Both processes
@@ -112,6 +111,47 @@ network link from saturation. Arrange upstream DDoS protection with your host fo
 [Cloudflare origin protection](https://developers.cloudflare.com/fundamentals/security/protect-your-origin-server/)
 and [proxied ports](https://developers.cloudflare.com/fundamentals/reference/network-ports/).
 
+## Link a player account
+
+Update both AtlasGateway and AtlasFactions. Grant `factions.link` to players who may
+connect their own dashboard. It defaults to false. The plugin waits for the gateway to
+advertise player linking during signed sync.
+
+1. Create an AtlasWeb account or sign in. Keep the website password out of game chat.
+2. As a non-alt faction member, run `/f link` in Minecraft. Enter the private 16-character code
+   in AtlasWeb within five minutes. Allow one sync before redeeming it. Never share the code.
+3. Use **My faction** for shared progression and **My progress** for your own totals.
+   Configured progression roles still apply. Enable `gateway.member-stats` and the relevant
+   activity or progression settings to publish personal totals. This switch also exposes
+   member statistics to existing faction keys.
+4. Run `/f link revoke` to cancel your code or disconnect your player link on the next sync.
+   Leaving, becoming an alt or disbanding invalidates the link. A leader's `/f api revoke`
+   covers player links in that faction too. Removing permission alone prevents new approvals.
+
+AtlasWeb exchanges the code in a JSON object with a single `code` field. The 201 response
+contains `token` and `playerId`. Keep both on the server. The player bearer authorizes only
+the issuing player's snapshot and self-revocation. Its lifetime follows `key-days`. Signing
+out of AtlasWeb ends the web session and keeps the link. An expired link requires a new code.
+
+### Recover an AtlasWeb password
+
+Use **Forgot password?** in AtlasWeb. Run `/f link reset` privately from the linked Minecraft
+account with `factions.link`. Allow a sync, then enter the AtlasWeb username, the newest reset
+code and a new password on the site. A reset code expires after five minutes and works once.
+It cannot be used to link a different account. Never send a code or password in chat.
+
+In `messages.yml`, keep `<code>` in `COMMAND.LINK.RESET.CODE`. The separate `COMMAND.LINK.RESET.UNAVAILABLE` message explains when recovery is unavailable.
+
+If two-factor authentication is enabled, the player also needs their saved recovery code.
+After resetting, sign in and pair a new authenticator before opening the dashboard.
+Existing links created before this update require a successful website sign-in or a new link
+to enable recovery. A pending link, revoked key or stale game snapshot cannot authorize a reset.
+
+The backend posts `code`, `playerId` and `binding` (the original player key fingerprint) to
+the reset endpoint. On success, the gateway replaces the player key and returns `token` and
+`playerId`. The binding and expiry remain unchanged. Revoking the link also cancels recovery.
+The website handles the password and second factor locally and ends existing player sessions.
+
 ## Approve a key
 
 The non-alt faction leader needs `factions.api` for reads and also `factions.api.hooks` for webhook management.
@@ -133,6 +173,60 @@ Keep the token and fingerprint private.
    issuance. Revoke existing keys separately when withdrawing that permission. The gateway can
    process self-revocation even when Minecraft is offline. Retired fingerprints cannot be reused.
 
+## Private staff review
+
+Run a separate private AtlasWeb instance with `ATLASWEB_MODE=staff`. Set a new, random
+32-byte base64url secret without padding as `ATLAS_STAFF_KEY` on AtlasGateway and
+`ATLASWEB_STAFF_KEY` only on that private instance. Never reuse the Minecraft sync key.
+Without this setting, the private raid feed is disabled. Keep the staff site on a separate hostname
+behind restricted access. Block staff endpoints on public proxies and redact credentials.
+
+Staff register on the private site with a username, password and authenticator app. Each account
+requires explicit approval. Verify the request with the reviewer, then run the appropriate command
+from the private AtlasWeb working directory as the service owner. Replace `USERNAME` with the
+registered staff username.
+
+```sh
+java -jar AtlasWeb.jar staff approve USERNAME
+java -jar AtlasWeb.jar staff revoke USERNAME
+```
+
+Staff can sign in while offline in Minecraft. Each login requires a password and fresh authenticator
+code. Revocation blocks the next request, including from existing sessions. Sessions expire after
+30 minutes. On upgrade, approve existing staff accounts individually. Old staff grants are retired.
+Update AtlasGateway, AtlasFactions and the private AtlasWeb instance together.
+
+Enable `raid-reports.enabled` and `raid-reports.gateway` in `factions.yml` to share up to 50
+active and recent encounters across the server. Active raids appear first. The feed excludes
+participant identities, coordinates and values. Breach confirmation stays in Minecraft.
+The staff instance uses the server-only `X-Atlas-Staff` service header to read fresh signed data.
+AtlasWeb records access decisions and report views with the staff username, UTC time and report ID.
+
+## Optional AtlasWeb controls and faction chat
+
+Enable `gateway.portal` in the plugin and provide an independent 32-byte random secret encoded
+as unpadded base64url through `ATLAS_PORTAL_KEY` on the gateway and `ATLASWEB_PORTAL_KEY` on the
+public AtlasWeb backend. Keep the gateway private. Do not forward untrusted service headers.
+Ordinary player and faction keys retain their existing scopes.
+
+- The backend supplies `X-Atlas-Portal` with the player bearer for the extended player view
+  (roster and faction permissions) and actions. The plugin must have an active link.
+- `/f link profile` toggles the public Minecraft name, tag and role. Leaders use
+  `/f link faction` independently to list faction details. Both start private.
+- `/f link control` requires a linked leader with `factions.api`. Changes require online
+  leadership and the corresponding description, open or permissions access. The plugin checks
+  restrictions, excludes locked role permissions and writes decisions to the server log.
+- Also enable `gateway.web-chat` for faction-only chat. Players use `/f link chat` in game
+  with `factions.chat`. AtlasWeb sends `X-Atlas-Chat: 1` only for authenticated 2FA accounts.
+  The plugin keeps up to 20 plain messages for five minutes per opted-in member, honors
+  ignore lists and identifies web senders to the faction and chat spies. Offline senders
+  rely on prior approval. Third-party mutes are not checked. Keep this off where those
+  moderation tools are required.
+- Repeat a command to opt out. These approvals live in memory until revocation, unlink,
+  plugin restart or bridge reconfiguration. Losing leadership clears leader approvals.
+  Changes arrive only through signed sync replies, expire after 15 seconds and are delivered
+  at most once. An HTTP 202 means queued. Check the receipt on the next player snapshot.
+
 ## HTTP API
 
 All responses use JSON. Send JSON bodies with `Content-Type: application/json`. Query strings
@@ -141,7 +235,15 @@ are rejected. The key determines the faction. There is no faction selector, cons
 | Request | Result |
 | --- | --- |
 | `POST /v1/keys` | Generate an inactive key and fingerprint. No login required. |
-| `GET /v1/faction` | Tag, description, open recruitment, member count, points, shield, raid timer, enabled checks, optional contributions and progression, and sample time. |
+| `GET /v1/staff/raids` | Private staff service only. Review aggregate raid reports from the latest game sync. |
+| `POST /v1/player/link` | Exchange a single-use in-game code for a player key. |
+| `POST /v1/player/reset` | Consume a password reset code for the matching active link and rotate its player key. |
+| `GET /v1/player` | Player key for own stats. The optional portal service adds member views. |
+| `GET /v1/directory` | Portal service only. Up to 512 profiles and 512 factions that opted in. |
+| `POST /v1/player/action` | Portal service and player key. Queue an approved description, open, permission or chat action. |
+| `GET /v1/faction` | Tag, description, open-join setting, member count, points, shield, raid timer, enabled checks, optional contributions, progression and recruitment data, and sample time. |
+| `GET /v1/recruitment` | Linked faction's listing status and published choices. Requires recruitment sharing. |
+| `GET /v1/applications` | Linked faction's pending and shortlisted counts. Requires recruitment sharing and applications. |
 | `GET /v1/raids` | Active raid summaries for the linked faction, including both attacking and defending. |
 | `GET /v1/raids/history` | Up to 20 recent completed raid reports, newest first. |
 | `GET /v1/top/history` | The linked faction's latest 96 complete samples at most, plus available growth, rank movement, peak, leadership time and optional payout deadline. |
@@ -156,6 +258,14 @@ Times are Unix milliseconds. Each check has `remainingMs`, `paused` and, after a
 The service returns 400 for invalid input, 401 for an inactive or expired key, 403 for missing scope,
 409 for a subscription limit, 413 for oversized requests, 415 for a wrong content type, 429 for rate
 limits and 503 for missing or stale snapshots. A webhook request may contain up to 4 KiB.
+
+### Private recruitment snapshots
+
+Update AtlasGateway and enable `recruitment.gateway` in `factions.yml` to share [recruitment](features/recruitment.md) with the linked faction's read clients. The master and listing switches must also be on. The two routes return 404 when their data is absent from the current snapshot.
+
+- `recruitment` contains `listed`. A live listing adds `roles`, `region`, `schedule`, `zone`, `experience` and `expires` (Unix milliseconds). Expiry is reflected at the next sync.
+- `applications` contains separate `pending` and `shortlisted` counts. The recruitment routes omit free text, player profiles, applicant identities, answers and notes.
+- Explicit publication and closure emit events. Editing or moderating a live faction listing closes it. A submitted application emits a receipt and a decision or manual withdrawal sends the status. A successful regular invitation, directory invitation or approval resolves the matching application once. Its count drops at the next sync. Notes and passive expiration do not send events.
 
 ### Private competition snapshots
 
@@ -192,6 +302,7 @@ string containing one Discord role ID. Automatic user and mass mentions are disa
 | Coordination | `ALERT`, `PANIC`, `RAID`, `RALLY_SET`, `RALLY_CLEARED`, `PING` |
 | Membership | `MEMBER_JOINED`, `MEMBER_LEFT`, `PROMOTED`, `DEMOTED` |
 | Progression | `LEVEL_UP` with the new level in `detail`, `QUEST_COMPLETED` with the quest ID in `detail` |
+| Recruitment | `RECRUITMENT_OPENED`, `RECRUITMENT_CLOSED`, `APPLICATION_RECEIVED`, `APPLICATION_UPDATED` |
 | Competition | `BASE_BREACHED`, `RAID_ENDED`, `TOP_CHANGED` for a verified rank change, `BANK` for member bank records |
 | Achievements and perks | `ACHIEVEMENT_UNLOCKED` and `PERK_ACTIVATED` carry the entry ID in `detail`. `PERKS_RESET` has an empty detail. |
 
@@ -302,7 +413,8 @@ Confirm key changes at the API. The gateway retains issued fingerprints and thei
 permanently. A separate retry history covers the 64 outstanding requests the plugin can queue.
 Event deduplication lasts 24 hours.
 
-Sync supports up to 2,048 linked factions. The plugin splits large updates by faction into signed
+Sync supports up to 2,048 linked references across faction keys and individual player links.
+The plugin splits large updates by reference into signed
 requests of at most 4 MiB. If an individual faction exceeds that limit, its member totals and, if
 necessary, description are omitted with a warning. Key changes and alerts continue to sync.
 

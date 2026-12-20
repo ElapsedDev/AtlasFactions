@@ -287,6 +287,34 @@ chest-settings:
     - STONE:0
 
 #
+# Recruitment. Players choose whether to publish. Gateway sharing is faction-only.
+#
+recruitment:
+  enabled: true
+  profiles: true
+  listings: true
+  applications: true
+  statistics: true
+  notes: true
+  notifications: true
+  gateway: false
+  manage-role: "moderator"
+  listing-hours: 72
+  application-hours: 48
+  publish-cooldown-seconds: 300
+  apply-cooldown-seconds: 60
+  max-pending: 5
+  inbox-limit: 50
+  history-limit: 20
+  text-limit: 96
+  roles: ["Cannoner", "Base Builder", "PvPer", "Wall Checker", "Grinder", "Redstone Engineer", "Raid Leader", "General Member"]
+  regions: ["NA", "EU", "SA", "OCE", "Asia", "Africa", "Global"]
+  schedules: ["Weekdays", "Weekends", "Daily", "Evenings", "Flexible"]
+  experience: ["New", "Casual", "Experienced", "Competitive"]
+  time-zones: ["UTC-8", "UTC-5", "UTC", "UTC+1", "UTC+8", "UTC+10"]
+  questions: ["Which role do you prefer?", "When can you play?"]
+
+#
 # Competition settings
 #
 raid-reports:

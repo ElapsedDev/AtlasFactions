@@ -14,6 +14,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
@@ -48,6 +49,47 @@ class GatewayHttpTest {
     void close() throws Exception {
         server.stop(0);
         store.close();
+    }
+
+    @Test
+    void playerLinksAreSingleUseAndCannotReadFactionOrHookRoutes() throws Exception {
+        String uuid = java.util.UUID.randomUUID().toString();
+        String ref = "100:123:player-" + uuid;
+        String code = "ABCDEFGHJKLMNPQR";
+        long now = System.currentTimeMillis();
+        var grant = Map.of("id", "player-grant", "ref", ref, "scope", "player",
+                "hash", GatewayAuth.linkFingerprint(code), "expires", Long.toString(now + 300000));
+        var profile = Map.of("playerId", uuid, "name", "Sam", "contributions", "omitted", "walls", "omitted");
+        byte[] batch = Json.bytes(Map.of("grants", List.of(grant), "events", List.of(),
+                "snapshots", Map.of(ref, profile)));
+        assertEquals(200, send(sync(batch, now, secret)).statusCode());
+        var body = HttpRequest.BodyPublishers.ofByteArray(Json.bytes(Map.of("code", code)));
+        var link = request("/v1/player/link").header("Content-Type", "application/json").POST(body);
+        var response = send(link);
+        assertEquals(201, response.statusCode());
+        String token = Json.parse(response.body()).get("token").getAsString();
+        assertEquals(401, send(link).statusCode());
+        JsonObject player = Json.parse(send(authorized("/v1/player", token)).body());
+        assertEquals("Sam", player.get("name").getAsString());
+        assertFalse(player.has("contributions") || player.has("walls"));
+        assertEquals(403, send(authorized("/v1/faction", token)).statusCode());
+        assertEquals(403, send(authorized("/v1/hooks", token)).statusCode());
+        assertEquals(403, send(authorized("/v1/top", token)).statusCode());
+    }
+
+    @Test
+    void expiredGameCodeDoesNotBecomeUsableOnDelayedSync() throws Exception {
+        String uuid = java.util.UUID.randomUUID().toString();
+        String ref = "100:123:player-" + uuid;
+        String code = "ABCDEFGHJKLMNPQR";
+        long now = System.currentTimeMillis();
+        var grant = Map.of("id", "expired", "ref", ref, "scope", "player",
+                "hash", GatewayAuth.linkFingerprint(code), "expires", Long.toString(now - 1));
+        byte[] batch = Json.bytes(Map.of("grants", List.of(grant), "events", List.of(),
+                "snapshots", Map.of(ref, Map.of("playerId", uuid))));
+        assertEquals(200, send(sync(batch, now, secret)).statusCode());
+        var body = HttpRequest.BodyPublishers.ofByteArray(Json.bytes(Map.of("code", code)));
+        assertEquals(401, send(request("/v1/player/link").header("Content-Type", "application/json").POST(body)).statusCode());
     }
 
     @Test
@@ -95,6 +137,27 @@ class GatewayHttpTest {
                 "events", new Object[0], "grants", new Object[0]));
         assertEquals(200, send(sync(disabled, stamp + 1, secret)).statusCode());
         assertEquals(404, send(authorized("/v1/raids", token)).statusCode());
+    }
+
+    @Test
+    void recruitmentViewsAreScopedToTheLinkedFactionAndDisappearWhenDisabled() throws Exception {
+        String token = "af_" + GatewayConfig.randomKey();
+        byte[] body = Json.bytes(Map.of("snapshots", Map.of(
+                "alpha", Map.of("recruitment", Map.of("listed", true), "applications", Map.of("pending", 2)),
+                "beta", Map.of("recruitment", Map.of("listed", false), "applications", Map.of("pending", 9))),
+                "events", new Object[0], "grants", new Object[] {Map.of("id", "approval", "ref", "alpha",
+                        "scope", "read", "hash", GatewayAuth.fingerprint(token))}));
+        long stamp = System.currentTimeMillis();
+        assertEquals(200, send(sync(body, stamp, secret)).statusCode());
+        assertEquals(401, send(request("/v1/recruitment")).statusCode());
+        assertEquals(401, send(request("/v1/applications")).statusCode());
+        assertTrue(Json.parse(send(authorized("/v1/recruitment", token)).body()).get("listed").getAsBoolean());
+        assertEquals(2, Json.parse(send(authorized("/v1/applications", token)).body()).get("pending").getAsInt());
+        byte[] disabled = Json.bytes(Map.of("snapshots", Map.of("alpha", Map.of("tag", "Alpha")),
+                "events", new Object[0], "grants", new Object[0]));
+        assertEquals(200, send(sync(disabled, stamp + 1, secret)).statusCode());
+        assertEquals(404, send(authorized("/v1/recruitment", token)).statusCode());
+        assertEquals(404, send(authorized("/v1/applications", token)).statusCode());
     }
 
     @Test

@@ -91,6 +91,14 @@ final class GatewayTransport {
             Reply reply = request(bytes, progress);
             // Each signed response contains all linked identities, even on a partial sync.
             progress.refs = reply.refs;
+            progress.playerLinks = reply.playerLinks;
+            progress.staffFeed = reply.staffFeed;
+            progress.activePlayers = reply.activePlayers;
+            progress.portalEnabled = reply.portalEnabled;
+            if (reply.actions != null) {
+                if (reply.actions.size() > 16) throw new IOException("Invalid action count");
+                progress.actions.addAll(reply.actions);
+            }
             progress.serverTime = reply.serverTime;
             progress.receivedAt = reply.receivedAt;
             progress.completed.addAll(batch.snapshots.keySet());
@@ -161,7 +169,7 @@ final class GatewayTransport {
                 int count;
                 while ((count = input.read(buffer)) != -1) {
                     checkDeadline(deadline);
-                    if (output.size() + count > 262144) throw new IOException("Invalid response");
+                    if (output.size() + count > 393216) throw new IOException("Invalid response");
                     output.write(buffer, 0, count);
                 }
                 response = output.toByteArray();
@@ -171,6 +179,9 @@ final class GatewayTransport {
                     connection.getHeaderField("X-Atlas-Signature"))) throw new IOException("Invalid response");
             Reply reply = gson.fromJson(new String(response, StandardCharsets.UTF_8), Reply.class);
             if (reply == null || reply.refs == null || reply.refs.size() > 2048) throw new IOException("Invalid refs");
+            if (reply.activePlayers != null && reply.activePlayers.size() > reply.refs.size()) {
+                throw new IOException("Invalid player count");
+            }
             for (String ref : reply.refs) {
                 if (ref == null || ref.length() > 128 || ref.indexOf(':') < 1) throw new IOException("Invalid ref");
             }
@@ -191,6 +202,11 @@ final class GatewayTransport {
 
     static final class Reply {
         List<String> refs;
+        Set<String> activePlayers;
+        boolean playerLinks;
+        boolean staffFeed;
+        boolean portalEnabled;
+        List<Map<String, String>> actions = new ArrayList<>();
         long serverTime;
         transient long receivedAt;
         final transient Set<String> completed = new HashSet<>();

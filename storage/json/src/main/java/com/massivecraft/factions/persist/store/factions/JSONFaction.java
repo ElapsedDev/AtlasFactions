@@ -14,6 +14,7 @@ import com.massivecraft.factions.modules.competition.RaidReports;
 import com.massivecraft.factions.modules.competition.TopHistory;
 import com.massivecraft.factions.modules.coordination.Alert;
 import com.massivecraft.factions.modules.progression.FactionProgress;
+import com.massivecraft.factions.modules.recruitment.Listing;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.storage.json.JsonStorageException;
@@ -38,6 +39,7 @@ import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore
 
 public class JSONFaction extends MemoryFaction implements Cloneable {
 
+    private static final transient String RECRUITMENT = "atlasfactions:recruitment";
     private JsonObject featureData = new JsonObject();
 
     // The live reference is volatile and excluded by the persistence Gson. Keep the original wire name.
@@ -49,6 +51,7 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
         progress = arg0.getProgress().copy();
         topHistory = arg0.getTopHistory().copy();
         raidReports = arg0.getRaidReports().copy();
+        recruitment = arg0.getRecruitment().copy();
         coordination.restore(arg0.getCoordination().history(Alert.MAX_HISTORY));
         long now = GameTime.millis();
         synchronized (arg0.getDefenseChecks()) {
@@ -94,6 +97,10 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
             snapshot.points = points;
             snapshot.tnt = tnt;
             snapshot.progress = progress.copy();
+            snapshot.invites = new HashSet<>(invites);
+            snapshot.altinvites = new HashSet<>(altinvites);
+            snapshot.inviteLogs = new LinkedHashMap<>(inviteLogs);
+            snapshot.bans = new HashSet<>(bans);
         }
         snapshot.savedBaseRegion = null;
         Region region = snapshot.getBaseRegion();
@@ -106,6 +113,9 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
         for (Map.Entry<String, JsonElement> entry : featureData.entrySet()) {
             snapshot.featureData.add(entry.getKey(), entry.getValue());
         }
+        snapshot.featureData.remove(RECRUITMENT);
+        Listing listing = recruitment.copy();
+        if (!listing.empty()) snapshot.featureData.add(RECRUITMENT, gson.toJsonTree(listing));
         snapshot.featureData.remove(RAID_REPORTS);
         snapshot.featureData.remove(TOP_HISTORY);
         if (!snapshot.raidReports.isEmpty()) snapshot.featureData.add(RAID_REPORTS, gson.toJsonTree(snapshot.raidReports));
@@ -262,6 +272,14 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
     void normalizeAfterLoad(Gson gson) {
         validateBaseRegion();
         if (featureData == null) featureData = new JsonObject();
+        if (featureData.has(RECRUITMENT)) {
+            JsonObject saved = featureData.getAsJsonObject(RECRUITMENT);
+            recruitment = gson.fromJson(saved, Listing.class);
+            if (!saved.has("blocked") || !saved.has("roles") || !saved.has("expires")
+                    || recruitment == null || !recruitment.valid()) {
+                throw new JsonStorageException("Invalid recruitment listing for faction " + getId());
+            }
+        }
         if (featureData.has(TOP_HISTORY)) {
             JsonObject history = featureData.getAsJsonObject(TOP_HISTORY);
             if (!number(history, "peak") || !number(history, "leadMillis") || !history.has("samples")

@@ -1,6 +1,9 @@
 package com.massivecraft.factions.persist.store.fplayers;
 
+import com.google.gson.Gson;
 import com.google.gson.JsonObject;
+import com.massivecraft.factions.modules.recruitment.Candidate;
+import com.massivecraft.factions.storage.json.JsonStorageException;
 import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.FPlayers;
@@ -18,7 +21,9 @@ import java.util.HashSet;
  * Serializable player object for players.json.
  * This is NOT a store. It is runtime data that Gson can persist.
  */
-public class JSONFPlayer extends MemoryFPlayer {
+public class JSONFPlayer extends MemoryFPlayer implements Cloneable {
+
+    private static final transient String RECRUITMENT = "atlasfactions:recruitment";
 
     private JsonObject featureData = new JsonObject();
 
@@ -40,7 +45,35 @@ public class JSONFPlayer extends MemoryFPlayer {
         super(id);
     }
 
-    void normalizeAfterLoad() {
+    JSONFPlayer snapshotForSave(Gson gson) {
+        // Leave live feature data untouched while preparing the ordered JSON write.
+        try {
+            JSONFPlayer snapshot;
+            Candidate saved;
+            synchronized (candidate) {
+                if (candidate.empty() && featureData != null && !featureData.has(RECRUITMENT)) return this;
+                snapshot = (JSONFPlayer) super.clone();
+                saved = candidate.copy();
+            }
+            snapshot.featureData = featureData == null ? new JsonObject() : JsonTreeCopier.copy(featureData).getAsJsonObject();
+            snapshot.featureData.remove(RECRUITMENT);
+            if (!saved.empty()) snapshot.featureData.add(RECRUITMENT, gson.toJsonTree(saved));
+            return snapshot;
+        } catch (CloneNotSupportedException impossible) {
+            throw new AssertionError(impossible);
+        }
+    }
+
+    void normalizeAfterLoad(Gson gson) {
+        if (featureData != null && featureData.has(RECRUITMENT)) {
+            JsonObject saved = featureData.getAsJsonObject(RECRUITMENT);
+            candidate = gson.fromJson(saved, Candidate.class);
+            if (!saved.has("history") || !saved.has("profile") || !saved.getAsJsonObject("profile").has("blocked")
+                    || candidate == null || !candidate.valid()) {
+                throw new JsonStorageException("Invalid recruitment data for player " + getId());
+            }
+            if (factionId != null && !"0".equals(factionId)) candidate.withdrawAll();
+        }
         if (featureData == null) featureData = new JsonObject();
         if (factionId == null || factionId.trim().isEmpty()) factionId = "0";
         if (title == null) title = "";
@@ -65,7 +98,7 @@ public class JSONFPlayer extends MemoryFPlayer {
 
     @Override
     public boolean shouldBeSaved() {
-        return this.hasFaction()
+        return !candidate.empty() || this.hasFaction()
                 || (this.getPowerRounded() != this.getPowerMaxRounded()
                 && this.getPowerRounded() != (int) Math.round(Conf.powerPlayerStarting));
     }

@@ -48,6 +48,12 @@ Run `/f reload`, check the console, then reopen `/f menu`. Compare the result as
 
 The [Faction Shop](features/faction-shop.md) and [TNT Fill](features/tnt-fill.md) pages include slot diagrams and examples. Those features have their own sections in `menus.yml`.
 
+## Recruitment
+
+The [recruitment directory](features/recruitment.md) uses `dashboard.shortcuts` entries `profile`, `lff`, `recruit` and `applications` at slots 27, 28, 34 and 35. Members without inbox access see their own applications. Set a shortcut's `enabled` to false to hide it.
+
+Use `dashboard.recruitment` for the title, row count (3 to 6), labels, cards and buttons. Button slots 0 to 8 are relative to the last row. Buttons can share a slot across separate views. Keep buttons on the same screen in distinct slots. Application dates use `member-stats.time-zone` from `factions.yml`. Selecting a closed entry in the faction history has no action.
+
 ## Competition views
 
 In `menus.yml`, `dashboard.shortcuts.raids` and `dashboard.shortcuts.top` open raid reports and measured standings. Change their slots or set `enabled: false` to hide a shortcut. Both views share `dashboard.stats.rows`, the existing pagination footer and `member-stats.time-zone` in `factions.yml`.

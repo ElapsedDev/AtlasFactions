@@ -28,6 +28,8 @@ import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.permissions.Access;
 import com.massivecraft.factions.modules.permissions.PermissableAction;
+import com.massivecraft.factions.modules.recruitment.Candidate;
+import com.massivecraft.factions.modules.recruitment.RecruitmentPrompt;
 import com.massivecraft.factions.relation.Relation;
 import com.massivecraft.factions.relation.RelationParticipator;
 import com.massivecraft.factions.relation.RelationUtil;
@@ -74,6 +76,9 @@ public abstract class MemoryFPlayer implements FPlayer {
     protected String factionId;
     protected String id;
     protected String name;
+    protected transient Candidate candidate = new Candidate();
+    @Getter @Setter
+    private transient volatile RecruitmentPrompt recruitmentPrompt;
     protected String title;
     protected String enteringPasswordWarp = "";
 
@@ -125,6 +130,15 @@ public abstract class MemoryFPlayer implements FPlayer {
     protected transient Faction autoClaimFor;
 
 
+    public Candidate getCandidate() {
+        return candidate;
+    }
+
+    // Browsing must never trigger an offline profile lookup.
+    public String getRecruitmentName() {
+        return name == null ? "" : name;
+    }
+
     public MemoryFPlayer() {
     }
 
@@ -161,6 +175,8 @@ public abstract class MemoryFPlayer implements FPlayer {
     }
 
     public MemoryFPlayer(MemoryFPlayer other) {
+        this.candidate = other.candidate.copy();
+        this.name = other.name;
         this.factionId = other.factionId;
         this.id = other.id;
         this.isAlt = other.isAlt;
@@ -245,6 +261,7 @@ public abstract class MemoryFPlayer implements FPlayer {
     }
 
     public void logout() {
+        recruitmentPrompt = null;
         loggedIn = false;
         MemberActivity.stop(this);
         this.kills = getPlayer().getStatistic(Statistic.PLAYER_KILLS);
@@ -262,6 +279,7 @@ public abstract class MemoryFPlayer implements FPlayer {
         if (loggedIn) MemberActivity.stop(this);
         Faction oldFaction = this.getFaction();
         if (role == Role.LEADER && (oldFaction != faction || alt)) GatewayBridge.leaderDeparted(oldFaction, id);
+        if (!isAlt() && (oldFaction != faction || alt)) GatewayBridge.playerDeparted(oldFaction, id);
         if (oldFaction != null) {
             if (this.isAlt()) {
                 oldFaction.removeAltPlayer(this);
@@ -269,8 +287,12 @@ public abstract class MemoryFPlayer implements FPlayer {
 
             oldFaction.removeFPlayer(this);
         }
-        this.isAlt = alt;
-        this.factionId = faction.getId();
+        synchronized (candidate) {
+            recruitmentPrompt = null;
+            this.isAlt = alt;
+            this.factionId = faction.getId();
+            if (faction.isNormal()) candidate.withdrawAll();
+        }
         registerInRoster(faction);
         if (oldFaction != faction) {
             GatewayBridge.publish(oldFaction, GatewayEvent.MEMBER_LEFT, name, "");
@@ -438,11 +460,13 @@ public abstract class MemoryFPlayer implements FPlayer {
     }
 
     public void resetFactionData(boolean doSpoutUpdate) {
+        recruitmentPrompt = null;
         if (loggedIn) MemberActivity.stop(this);
         // clean up any territory ownership in old faction, if there is one
         if (factionId != null && Factions.getInstance().isValidFactionId(this.getFactionId())) {
             Faction currentFaction = this.getFaction();
             if (role == Role.LEADER) GatewayBridge.leaderDeparted(currentFaction, id);
+            if (!isAlt()) GatewayBridge.playerDeparted(currentFaction, id);
             if (isAlt()) currentFaction.removeAltPlayer(this);
             currentFaction.removeFPlayer(this);
             if (currentFaction.isNormal()) {
