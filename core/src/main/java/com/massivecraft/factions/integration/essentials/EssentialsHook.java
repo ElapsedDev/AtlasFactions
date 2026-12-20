@@ -21,7 +21,7 @@ import java.util.logging.Logger;
 public final class EssentialsHook {
 
     private static final String INTEGRATION_ID = "essentials";
-    private static final String DEPENDENCY_NAME = "Essentials";
+    static final String DEPENDENCY_NAME = "Essentials";
     private static final EssentialsIntegration UNAVAILABLE = new BukkitEssentials();
 
     private static volatile EssentialsIntegration instance = UNAVAILABLE;

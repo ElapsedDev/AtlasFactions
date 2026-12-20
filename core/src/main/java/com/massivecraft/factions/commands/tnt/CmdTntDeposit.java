@@ -21,12 +21,8 @@ import java.util.Locale;
 
 public class CmdTntDeposit extends FCommand {
 
-    private NumberFormat numberFormat;
-
     public CmdTntDeposit() {
         super();
-
-        this.numberFormat = NumberFormat.getNumberInstance(Locale.US);
 
         addAlias("deposit");
         addAlias("d");
@@ -57,16 +53,26 @@ public class CmdTntDeposit extends FCommand {
             return;
         }
 
-        if (context.faction.getTNT() + amount > context.faction.getUpgrade(UpgradeType.TNT_STORAGE).getExpansion()) {
-            TL.COMMAND_VAULT_TNT_FULL.send(context.player);
+        TL failure;
+        synchronized (context.faction) {
+            failure = deposit(context, amount);
+        }
+        if (failure != null) {
+            failure.send(context.player, new Refactor("<amount>", amount));
             return;
         }
 
+        TL.COMMAND_VAULT_TNT_DEPOSIT.send(context.player,
+                new Refactor("<amount>", NumberFormat.getNumberInstance(Locale.US).format(amount)));
+        Records.getInstance().addRecord(context.faction, FactionAction.BANK, new FactionBankAction(context.player, amount, true, FactionBankAction.Type.TNT));
+    }
+
+    private TL deposit(CommandContext context, int amount) {
+        int capacity = context.faction.getUpgrade(UpgradeType.TNT_STORAGE).getExpansion();
+        if (context.faction.getTNT() > (long) capacity - amount) return TL.COMMAND_VAULT_TNT_FULL;
+
         PlayerInventory inventory = context.player.getInventory();
-        if (countTnt(inventory) < amount) {
-            TL.COMMAND_VAULT_TNT_INVENTORY_EMPTY.send(context.player, new Refactor("<amount>", amount));
-            return;
-        }
+        if (countTnt(inventory) < amount) return TL.COMMAND_VAULT_TNT_INVENTORY_EMPTY;
 
         int remaining = amount;
         for (int slot = 0; slot < 36 && remaining > 0; slot++) {
@@ -78,8 +84,7 @@ public class CmdTntDeposit extends FCommand {
             inventory.setItem(slot, stack.getAmount() == 0 ? null : stack);
         }
         context.faction.depositTNT(amount);
-        TL.COMMAND_VAULT_TNT_DEPOSIT.send(context.player, new Refactor("<amount>", numberFormat.format(amount)));
-        Records.getInstance().addRecord(context.faction, FactionAction.BANK, new FactionBankAction(context.player, amount, true, FactionBankAction.Type.TNT));
+        return null;
     }
 
     public static int countTnt(PlayerInventory inventory) {

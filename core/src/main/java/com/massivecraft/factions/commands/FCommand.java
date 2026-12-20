@@ -18,6 +18,7 @@ import org.bukkit.command.TabCompleter;
 import org.bukkit.entity.Player;
 
 import java.util.*;
+import java.util.function.BooleanSupplier;
 
 public abstract class FCommand implements TabCompleter {
 
@@ -37,6 +38,8 @@ public abstract class FCommand implements TabCompleter {
 
     // alias (lowercase) -> subcommand
     private final Map<String, FCommand> subCommandIndex = new HashMap<>();
+
+    private BooleanSupplier featureEnabled = () -> true;
 
     // Help
     public final List<String> helpLong = new ArrayList<>();
@@ -62,6 +65,12 @@ public abstract class FCommand implements TabCompleter {
     public abstract void perform(CommandContext context);
 
     public void execute(CommandContext context) {
+        // Check the parent before routing so aliases and nested commands share its switch.
+        if (!isFeatureEnabled()) {
+            TL.GENERIC_COMMANDDISABLED.send(context.sender);
+            return;
+        }
+
         // Traverse into a matching subcommand (fast index lookup)
         if (!context.args.isEmpty()) {
             String first = context.args.get(0);
@@ -102,6 +111,15 @@ public abstract class FCommand implements TabCompleter {
         this.aliases.addAll(Arrays.asList(aliases));
     }
 
+    public boolean isFeatureEnabled() {
+        return featureEnabled.getAsBoolean();
+    }
+
+    protected void addSubCommand(FCommand subCommand, BooleanSupplier enabled) {
+        subCommand.featureEnabled = enabled;
+        addSubCommand(subCommand);
+    }
+
     public void addSubCommand(FCommand subCommand) {
         this.subCommands.add(subCommand);
 
@@ -137,6 +155,7 @@ public abstract class FCommand implements TabCompleter {
 
             FCommand next = node.getSubCommand(token);
             if (next == null) break;
+            if (!next.isFeatureEnabled()) return Collections.emptyList();
             node = next;
         }
 
@@ -152,7 +171,7 @@ public abstract class FCommand implements TabCompleter {
         final List<String> out = new ArrayList<>();
 
         for (FCommand sub : parent.subCommands) {
-            if (sub.visibility == CommandVisibility.INVISIBLE) continue;
+            if (!sub.isFeatureEnabled() || sub.visibility == CommandVisibility.INVISIBLE) continue;
 
             // playerOnly commands should not be suggested to console
             if (sub.requirements != null && sub.requirements.playerOnly && !(sender instanceof Player)) continue;
@@ -208,7 +227,7 @@ public abstract class FCommand implements TabCompleter {
             TL.message(context.player, "Factions was locked by an admin. Please try again later.");
             return false;
         }
-        return true;
+        return isFeatureEnabled();
     }
 
     public boolean validArgs(CommandContext context) {

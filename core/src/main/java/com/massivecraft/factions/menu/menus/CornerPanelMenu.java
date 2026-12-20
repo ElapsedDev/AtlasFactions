@@ -35,7 +35,9 @@ public class CornerPanelMenu extends Menu {
             ItemStack itemStack = ItemLibrary.getInstance().create(panel);
 
             setItem(panel.getSlot(), itemStack, event -> {
-                new CornerMenu(this.player, panel.getId()).displayMenu();
+                if (AtlasConfig.getInstance().getFaction().isCornersCommand()) {
+                    new CornerMenu(this.player, panel.getId()).displayMenu();
+                }
             });
         }
 

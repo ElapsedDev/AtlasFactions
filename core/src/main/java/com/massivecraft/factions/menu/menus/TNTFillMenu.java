@@ -1,7 +1,15 @@
 package com.massivecraft.factions.menu.menus;
 
-import com.massivecraft.factions.*;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.Records;
+import com.massivecraft.factions.commands.CommandContext;
+import com.massivecraft.factions.commands.tnt.CmdTntMenu;
+import com.massivecraft.factions.commands.tnt.TntDispenserTransfer;
 import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.config.settings.FactionSettings;
 import com.massivecraft.factions.config.settings.MenuSettings;
 import com.massivecraft.factions.item.ItemIcons;
 import com.massivecraft.factions.item.ItemLibrary;
@@ -13,13 +21,10 @@ import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
-import org.bukkit.Material;
-import org.bukkit.block.BlockState;
-import org.bukkit.block.Dispenser;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
-import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 public class TNTFillMenu extends Menu {
@@ -49,12 +54,30 @@ public class TNTFillMenu extends Menu {
         menuUpdate(this::init);
     }
 
+    private boolean canFill() {
+        FactionSettings settings = AtlasConfig.getInstance().getFaction();
+        if (!player.isOnline() || !settings.isTntVaultCommand() || !settings.isTntFillCommand()) return false;
+        CommandContext context = new CommandContext(player, Collections.emptyList(), "menu");
+        CmdTntMenu command = FactionsPlugin.getInstance().getBaseCommand().cmdTnt.cmdTntMenu;
+        return context.faction == faction && command.isEnabled(context)
+                && command.requirements.computeRequirements(context, false);
+    }
+
+    private static int limitRadius(MenuSettings settings, int requested) {
+        return Math.min(Math.max(1, requested), Math.max(0, settings.getTntFillMaxRadius()));
+    }
+
     public void init() {
+        if (!canFill()) {
+            getInventory().clear();
+            clearExecutors();
+            return;
+        }
+
         // TNT Information
 
         MenuSettings settings = AtlasConfig.getInstance().getMenu();
-        int max = settings.getTntFillMaxRadius();
-        int increments = settings.getTntFillRadiusIncrement();
+        radius = limitRadius(settings, radius);
         ItemStack vaultInfo = ItemLibrary.getInstance().create(
                 ItemIcons.TNT_FILL_INFORMATION,
                         new Refactor("<balance>", faction.getTNT()),
@@ -72,6 +95,9 @@ public class TNTFillMenu extends Menu {
 
         setItem(settings.getTntFillSlot(), fillButton, event -> {
 
+            if (!canFill()) return;
+            // Configuration can reload between the last render and this click.
+            radius = limitRadius(AtlasConfig.getInstance().getMenu(), radius);
             switch (event.getClick()) {
                 case MIDDLE:
                     fill = fill == 1 ? 64 : 1;
@@ -79,11 +105,15 @@ public class TNTFillMenu extends Menu {
                     break;
                 case LEFT:
                     int filled = this.fillTNT(this.fPlayer, player.getLocation(), radius, fill, true);
-                    Records.getInstance().addRecord(faction, FactionAction.TNT, new FactionTNTAction(player, filled, false));
+                    if (filled > 0) {
+                        Records.getInstance().addRecord(faction, FactionAction.TNT, new FactionTNTAction(player, filled, false));
+                    }
                     break;
                 case RIGHT:
                     int took = this.fillTNT(this.fPlayer, player.getLocation(), radius, fill, false);
-                    Records.getInstance().addRecord(faction, FactionAction.TNT, new FactionTNTAction(player, took, true));
+                    if (took > 0) {
+                        Records.getInstance().addRecord(faction, FactionAction.TNT, new FactionTNTAction(player, took, true));
+                    }
                     break;
             }
 
@@ -93,20 +123,24 @@ public class TNTFillMenu extends Menu {
         // Radius Button
         ItemStack radiusButton = ItemLibrary.getInstance().create(
                 ItemIcons.TNT_FILL_RADIUS,
-                        new Refactor("<max>", max),
-                        new Refactor("<min>", increments),
+                        new Refactor("<max>", settings.getTntFillMaxRadius()),
+                        new Refactor("<min>", limitRadius(settings, settings.getTntFillRadiusIncrement())),
                         new Refactor("<amount>", radius)
         );
 
         setItem(settings.getTntRadiusSlot(), radiusButton, event -> {
 
+            if (!canFill()) return;
+            MenuSettings current = AtlasConfig.getInstance().getMenu();
+            int increments = limitRadius(current, current.getTntFillRadiusIncrement());
+            radius = limitRadius(current, radius);
             switch (event.getClick()) {
 
                 case MIDDLE:
                     radius = increments;
                     break;
                 case LEFT:
-                    if (radius + increments > max) return;
+                    if (radius > current.getTntFillMaxRadius() - increments) return;
                     radius += increments;
                     break;
                 case RIGHT:
@@ -122,101 +156,16 @@ public class TNTFillMenu extends Menu {
 
     public int fillTNT(FPlayer player, Location location, int radius, int amount, boolean fill) {
 
-        int dispenserCount = 0;
-        int tntCount = 0;
-        long cachedValue = fPlayer.getFaction().getTNT();
-
-        for (Chunk chunk : getChunks(location, radius)) {
-
-            Faction faction = Board.getInstance().getFactionAt(new FLocation(chunk.getWorld().getName(), chunk.getX(), chunk.getZ()));
-
-            if (!player.getFactionId().equalsIgnoreCase(faction.getId())) continue;
-
-            for (BlockState tile : chunk.getTileEntities()) {
-
-                if (!(tile instanceof Dispenser)) continue;
-
-                if (location.toVector().distance(tile.getLocation().toVector()) > radius) continue;
-
-                if (fill) {
-
-                    if (faction.getTNT() < amount || cachedValue < amount) break;
-
-                    int contentAmount = 0;
-
-                    for (ItemStack content : ((Dispenser) tile).getInventory().getContents()) {
-
-                        if (content == null || content.getType() == null) continue;
-                        if (content.getType() != Material.TNT) continue;
-
-                        contentAmount += content.getAmount();
-                    }
-
-                    if (contentAmount >= 576) continue;
-
-                    contentAmount = 576 - contentAmount;
-
-                    if (amount > contentAmount) {
-
-                        ((Dispenser) tile).getInventory().addItem(new ItemStack(Material.TNT, contentAmount));
-
-                        ++dispenserCount;
-
-                        tntCount += contentAmount;
-                        cachedValue -= contentAmount;
-                    } else {
-
-                        ((Dispenser) tile).getInventory().addItem(new ItemStack(Material.TNT, amount));
-
-                        ++dispenserCount;
-
-                        tntCount += amount;
-                        cachedValue -= amount;
-                    }
-                } else {
-
-                    for (ItemStack itemStack : ((Dispenser) tile).getInventory().getContents()) {
-
-                        if (itemStack == null || itemStack.getType() != Material.TNT) continue;
-
-                        if (amount == 1 && itemStack.getAmount() > 1) {
-                            itemStack.setAmount(itemStack.getAmount() - 1);
-                            tntCount += amount;
-                        } else {
-                            tntCount += itemStack.getAmount();
-                            ((Dispenser) tile).getInventory().remove(itemStack);
-                        }
-
-                        ++dispenserCount;
-                        break;
-                    }
-                }
-            }
-        }
-
-        if (fill) {
-            player.getFaction().withdrawTNT(tntCount);
-            TL.message(fPlayer.getPlayer(), "&eFilled &c<tnt>x &eTNT (Dispensers <dispenser>)", new Refactor("<tnt>", tntCount), new Refactor("<dispenser>", dispenserCount));
-        } else {
-            player.getFaction().depositTNT(tntCount);
-            TL.message(fPlayer.getPlayer(), "&eTook &c<tnt>x &eTNT (Dispensers <dispenser>)", new Refactor("<tnt>", tntCount), new Refactor("<dispenser>", dispenserCount));
-        }
-
-        return tntCount;
+        TntDispenserTransfer result = TntDispenserTransfer.transfer(player.getFaction(), getChunks(location, radius),
+                location, radius, amount, fill, false);
+        String message = fill ? "&eFilled &c<tnt>x &eTNT (Dispensers <dispenser>)"
+                : "&eTook &c<tnt>x &eTNT (Dispensers <dispenser>)";
+        TL.message(player.getPlayer(), message, new Refactor("<tnt>", result.getTotal()),
+                new Refactor("<dispenser>", result.getDispensers()));
+        return result.getTotal();
     }
 
     public List<Chunk> getChunks(Location location, int radius) {
-        List<Chunk> chunks = new ArrayList<>();
-        Chunk playerChunk = location.getChunk();
-        if (radius <= 16) {
-            radius += 20;
-        }
-        radius /= 16;
-        for (int x = -radius; x <= radius; ++x) {
-            for (int z = -radius; z <= radius; ++z) {
-                chunks.add(playerChunk.getWorld().getChunkAt(playerChunk.getX() + x, playerChunk.getZ() + z));
-            }
-        }
-        return chunks;
+        return TntDispenserTransfer.getChunks(location, radius);
     }
 }

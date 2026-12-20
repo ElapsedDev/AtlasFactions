@@ -109,7 +109,9 @@ final class ProgressionDisplay {
         String remaining = perks.getNextChange() <= now ? label("ready")
                 : Times.getDurationBreakdown(perks.getNextChange() - now);
         String action = "";
-        if (manage && choice.isUnlocked() && !choice.isActive()) {
+        if (!manage) {
+            action = label("perk-view-only");
+        } else if (choice.isUnlocked() && !choice.isActive()) {
             action = allowed ? action(choice) : label("perk-restricted");
         }
         String requirement = rule.getAchievement().isEmpty() ? "" : label("requires-achievement");

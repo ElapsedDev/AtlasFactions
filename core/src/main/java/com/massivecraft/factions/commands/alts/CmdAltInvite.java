@@ -65,15 +65,16 @@ public class CmdAltInvite extends FCommand {
 
         if (target.isOnline()) {
 
+            String join = "/" + Conf.baseCommandAliases.get(0) + " alt join " + context.faction.getTag();
             AtlasMessage message = new AtlasMessage(context.fPlayer.describeTo(target, true))
                     .tooltip(TL.COMMAND_INVITE_CLICKTOJOIN.toString())
-                    .command("/" + Conf.baseCommandAliases.get(0) + " join " + context.faction.getTag())
+                    .command(join)
                     .then(TL.COMMAND_INVITE_INVITEDYOU.toString())
                     .color(ChatColor.YELLOW)
                     .tooltip(TL.COMMAND_INVITE_CLICKTOJOIN.toString())
-                    .command("/" + Conf.baseCommandAliases.get(0) + " join " + context.faction.getTag())
+                    .command(join)
                     .then(context.faction.describeTo(target)).tooltip(TL.COMMAND_INVITE_CLICKTOJOIN.toString())
-                    .command("/" + Conf.baseCommandAliases.get(0) + " join " + context.faction.getTag());
+                    .command(join);
 
             message.send(target.getPlayer());
             return;

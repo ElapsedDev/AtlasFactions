@@ -14,4 +14,10 @@ The alt system lets a faction invite and manage alternate accounts separately. T
 
 The list is read-only. Factions can grant `ALT_LIST` and `ALT_KICK` independently. Kicking or banning an alt frees its slot and removes it from the list.
 
-Server owners can toggle the feature with `commands.alt` in `factions.yml`. To customize player entries or the empty roster message, edit `list-entry` or `empty` under `alt-settings.alt-menu` in `menus.yml`.
+Clicking an invitation from Ember runs `/f alt join Ember`. With `factions.alts`, the invited player can accept without a regular roster spot. Players who also have `factions.join` can type `/f join Ember` to accept the same invitation. Both routes check the alt limit and leave regular members in place.
+
+You still need `factions.alts` during grace, with the roster disabled or if you already have a roster spot. Losing that permission during `/f join Ember` leaves the invitation available for later.
+
+Set `commands.alt` to false in `factions.yml` to suspend alt invitations. Neither `/f join <faction>` nor `/f alt join <faction>` can use a pending alt invitation until you turn alts back on. The invitation stays on file and never takes a regular member slot.
+
+To customize player entries or the empty roster message, edit `list-entry` or `empty` under `alt-settings.alt-menu` in `menus.yml`.

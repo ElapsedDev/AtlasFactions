@@ -1,6 +1,11 @@
 package com.massivecraft.factions.menu.menus;
 
 import com.cryptomorin.xseries.XMaterial;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.commands.CommandContext;
+import com.massivecraft.factions.commands.misc.CmdInventorySee;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.item.ItemIcons;
 import com.massivecraft.factions.item.ItemLibrary;
@@ -11,10 +16,13 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Collections;
+
 public class InventorySeeMenu extends Menu {
 
-    Player player;
-    Player target;
+    private final Player player;
+    private final Player target;
+    private final Faction faction;
 
     public InventorySeeMenu(Player player, Player target) {
         super(
@@ -26,6 +34,7 @@ public class InventorySeeMenu extends Menu {
 
         this.player = player;
         this.target = target;
+        this.faction = FPlayers.getInstance().getByPlayer(player).getFaction();
 
         init();
 
@@ -33,6 +42,16 @@ public class InventorySeeMenu extends Menu {
     }
 
     public void init() {
+
+        CommandContext context = new CommandContext(player, Collections.singletonList(target.getName()), "invsee");
+        CmdInventorySee command = FactionsPlugin.getInstance().getBaseCommand().cmdInventorySee;
+        if (!player.isOnline() || !target.isOnline() || context.faction != faction
+                || FPlayers.getInstance().getByPlayer(target).getFaction() != faction
+                || !command.isEnabled(context) || !command.requirements.computeRequirements(context, false)) {
+            getInventory().clear();
+            if (Menu.getMenu(player) == this) player.closeInventory();
+            return;
+        }
 
         int slot = 0;
 

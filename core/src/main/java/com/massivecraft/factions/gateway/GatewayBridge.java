@@ -210,7 +210,8 @@ public final class GatewayBridge implements AutoCloseable {
             if (linked.contains(ref) && snapshots.get(ref) != null) notifications.add(event);
             if (notifications.size() == 100) break;
         }
-        return new GatewayBatch(captured, snapshots, requests, notifications, ranking);
+        return new GatewayBatch(captured, snapshots, requests, notifications,
+                AtlasConfig.getInstance().getFactionTop().isEnabled() ? ranking : Collections.emptyList());
     }
 
     private void acknowledge(GatewayTransport.Reply reply) {

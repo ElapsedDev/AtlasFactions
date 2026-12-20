@@ -63,6 +63,12 @@ public class StrikeMenu extends Menu {
     }
 
     public void init() {
+        if (!AtlasConfig.getInstance().getFaction().isStrikesCommand()) {
+            getInventory().clear();
+            clearExecutors();
+            return;
+        }
+
 
         MenuPage pages = MathUtility.getPageNumber(faction.getStrikes().size(), page, 45);
 
@@ -82,6 +88,7 @@ public class StrikeMenu extends Menu {
 
             setItem(slotCount, showCaseItem, event -> {
 
+                if (!AtlasConfig.getInstance().getFaction().isStrikesCommand()) return;
                 if (fPlayer.isAdminBypassing() || player.isOp()) {
 
                     faction.getStrikes().remove(strike);

@@ -33,6 +33,7 @@ faction-settings:
   faction-map-cooldown: 2000
   disable-pistons-in-territory: false
   toggles:
+    # Legacy name. True allows shield changes and false locks them.
     shields_lock: false
     spawner_lock: false
     sotw: false
@@ -213,6 +214,19 @@ coordination:
     defense: {enabled: true, role: "recruit"}
 
 commands:
+  # Chest contents and active missions are kept when access or progress is disabled.
+  chest: true
+  missions: true
+  strikes: true
+  base-region: true
+  corners: true
+  wild: true
+  wand: true
+  reserve: true
+  announcements: true
+  inventory-see: true
+  low-power: true
+  spawner-monitor: true
   menu: true
   activity: true
   contributions: true
@@ -221,6 +235,7 @@ commands:
   alt: true
   money-vault: true
   exp-vault: true
+  # Master switch for the TNT vault, including TNT Fill and stacked creeper deposits.
   tnt-vault: true
   focus: true
   inspect-mode: true
@@ -248,6 +263,7 @@ commands:
   tnt: true
   tnt-fill: true
   warp: true
+  # Also require a roster spot for invitations and joins outside grace. Restart after changing.
   roster: true
   raidclaims: true
 
@@ -274,6 +290,7 @@ chest-settings:
 # Faction Top Settings
 #
 factiontop-settings:
+  enabled: true
   entries: 10
   chunks-per-tick: 30
   broadcast-changes:

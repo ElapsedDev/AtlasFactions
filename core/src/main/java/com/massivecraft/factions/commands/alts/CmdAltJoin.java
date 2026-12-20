@@ -69,7 +69,14 @@ public class CmdAltJoin extends FCommand {
         FPlayerJoinEvent joinEvent = new FPlayerJoinEvent(context.fPlayer, faction, FPlayerJoinEvent.PlayerJoinReason.COMMAND);
         Bukkit.getServer().getPluginManager().callEvent(joinEvent);
 
-        if (joinEvent.isCancelled()) return;
+        if (joinEvent.isCancelled() || !AtlasConfig.getInstance().getFaction().isAltCommand()) return;
+
+        // Join listeners can revoke the invitation or fill the last alt slot.
+        altLimit = faction.getUpgrade(UpgradeType.ALTS).getExpansion();
+        if (context.fPlayer.hasFaction() || !requirements.computeRequirements(context, false)
+                || (!faction.isAltOpen() && !faction.altInvited(context.fPlayer))
+                || (!context.fPlayer.isAdminBypassing() && faction.isBanned(context.fPlayer))
+                || (altLimit > 0 && faction.getAltPlayers().size() >= altLimit)) return;
 
         TL.COMMAND_JOIN_JOINED.send(faction, new Refactor("<player>", context.fPlayer.describeTo(faction, true)));
 

@@ -47,6 +47,14 @@ public abstract class FactionData {
     public abstract boolean hasHome(UUID uuid, String homeName);
 
     public abstract List<FactionTagReserve> getReversedTags();
+
+    public FactionTagReserve getTagReservation(String tag) {
+        for (FactionTagReserve reservation : getReversedTags()) {
+            if (tag.equalsIgnoreCase(reservation.getFaction())) return reservation;
+        }
+        return null;
+    }
+
     public abstract boolean isTagReversed(String tag);
     public abstract void addReversedTag(FactionTagReserve reserve);
     public abstract void removeReversedTag(String tag);

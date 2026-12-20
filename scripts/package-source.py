@@ -9,8 +9,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUTPUT = ROOT / "build/public/AtlasFactions-source.zip"
 MODULES = ("commons", "core", "gateway", "platform", "compatibility", "nms", "storage", "integrations", "distribution")
 DOCS = ("README", "STYLE", "SUMMARY", "architecture", "build-system", "commands", "compatibility", "configuration",
-        "contributing", "core-api", "dependencies", "developers", "failure-policy", "features", "gateway", "gateway-client",
-        "index", "install", "integrations", "menus", "permissions", "placeholders", "players", "release", "roadmap",
+        "contributing", "core-api", "dependencies", "developers", "failure-policy", "feature-toggles", "features", "gateway",
+        "gateway-client", "index", "install", "integrations", "menus", "permissions", "placeholders", "players", "release", "roadmap",
         "showcase", "storage", "tags", "testing", "threading", "troubleshooting")
 WIKI_FILES = ("package.json", "package-lock.json", "docs/.vitepress/config.mjs", "docs/.vitepress/theme/Handbook.vue",
               "docs/.vitepress/theme/Showcase.vue",

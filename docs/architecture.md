@@ -288,7 +288,14 @@ the integration child back to Bukkit.
 
 Essentials uses a Core-owned integration and immutable home value. The direct
 `:integrations:essentialsx-v2` child owns typed asynchronous teleport, user, vanish, and home API
-calls. Bukkit wraps that adapter with faction policy, `/back` event handling, the scheduled
+calls. A personal `/back` includes a sender who explicitly names themselves. When the
+target is ambiguous, the provider warmup must match the sender and their return point.
+EssentialsX carries the same target through warmup. Bukkit omits its identity at landing.
+For up to 30 seconds, Atlas matches the player and original destination, including centered
+safe blocks with the requested facing, then checks the final destination after redirects.
+An ambiguous relocation keeps both arrivals protected. Cancellation retires the matching
+warp without consuming the personal return.
+Bukkit wraps that adapter with faction policy, command handling, the scheduled
 enemy-home check, configuration, safe degraded results, and deterministic listener/task cleanup.
 The shared historical `EssentialsX` class delegates to the selected hook and imports no external
 API. GalacticEssentials is outside the supported architecture and has no provider.

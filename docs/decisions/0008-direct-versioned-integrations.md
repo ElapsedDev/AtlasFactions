@@ -110,10 +110,11 @@ Bukkit lifecycle, persists through PlaceholderAPI reloads, and unregisters durin
 Provider failure preserves original text. MVdWPlaceholderAPI is not declared as supported until a
 direct adapter can provide symmetric registration and cleanup.
 
-EssentialsX 2.18 and newer is optional. The direct child compiles against the oldest pinned
-2.18.0.0 API and separately verifies the same source against the officially published 2.21.2 API.
-It uses `IAsyncTeleport` rather than the removed synchronous teleport implementation. Bukkit owns
-`/back` listeners, enemy-home scheduling, configuration, and cleanup. Missing or failed providers
+EssentialsX 2.18 and newer within 2.x is optional at runtime. Both build profiles ship the
+adapter. The public build uses the pinned 2.21.2 API. The extended build compiles against the
+oldest pinned 2.18.0.0 API and separately checks the same source against 2.21.2.
+It uses `IAsyncTeleport` and tracks the EssentialsX warmup target for personal `/back` requests.
+Bukkit owns territory checks, enemy-home scheduling, configuration, and cleanup. Missing or failed providers
 decline teleport/home operations; active vanish failures hide the player. GalacticEssentials
 runtime selection and source coupling are removed.
 

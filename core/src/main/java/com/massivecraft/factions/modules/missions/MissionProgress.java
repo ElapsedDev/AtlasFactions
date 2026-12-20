@@ -3,6 +3,7 @@ package com.massivecraft.factions.modules.missions;
 import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.message.AdvancedMessage;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
@@ -39,7 +40,8 @@ public final class MissionProgress {
         Faction faction = member.getFaction();
         String memberId = member.getId();
         boolean alt = member.isAlt();
-        Mission mission = faction.getMissionStatus();
+        // A source event such as fishing can still count toward quests when missions are paused.
+        Mission mission = AtlasConfig.getInstance().getFaction().isMissionsCommand() ? faction.getMissionStatus() : null;
         Contribution credit = mission != null && mission.getType() == type && matches.test(mission)
                 ? advance(faction, mission, type, amount) : null;
         if (credit == null) {

@@ -12,6 +12,9 @@ import java.util.SortedMap;
 @Getter
 public final class RaidSettings {
 
+    @ConfigValue(value = "raidtimer-settings.enabled", file = "menus.yml")
+    private boolean enabled = true;
+
     @ConfigValue(value = "raidtimer-settings.raid-cooldown", file = "menus.yml")
     private long cooldown = 300_000L;
 
@@ -45,6 +48,7 @@ public final class RaidSettings {
     private SortedMap<Integer, FactionPhase> phases = Collections.emptySortedMap();
 
     public int getDefaultPhase() {
+        // Existing raids still need their duration while starts and renewals are disabled.
         return phases.isEmpty() ? 0 : phases.lastKey();
     }
 }

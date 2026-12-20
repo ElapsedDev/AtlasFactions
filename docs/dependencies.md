@@ -22,7 +22,9 @@ java -jar BuildTools.jar --rev 1.16.5
 
 ## Additional adapters
 
-The default Gradle profile builds the integrations available from public Maven repositories. The source also includes CombatTagPlus, EssentialsX, CoreProtect, PrinterMode, AtlasStacker, AdvancedSpawners, FactionsKore and WorldGuard 6 adapters. To include that set, supply the ten matching JARs in the ignored local-apis directory. Filenames and SHA-256 digests are listed in [the lockfile](https://github.com/ElapsedDev/AtlasFactions/blob/main/gradle/local-dependencies.lock).
+The default Gradle profile uses public Maven artifacts, including the pinned EssentialsX 2.21.2 API. The [EssentialsX adapter](integrations.md#essentialsx) is included in both profiles. The external plugin stays separate.
+
+The extended profile adds CombatTagPlus, CoreProtect, PrinterMode, AtlasStacker, AdvancedSpawners, FactionsKore and WorldGuard 6. It also compiles the EssentialsX adapter against the minimum 2.18.0.0 API. Supply the ten matching JARs in the ignored `local-apis/` directory. Filenames and SHA-256 digests are listed in [the lockfile](https://github.com/ElapsedDev/AtlasFactions/blob/main/gradle/local-dependencies.lock).
 
 ~~~sh
 ./gradlew -Patlas.localAdapters=true verifyLocalDependencies verifyModernArtifact

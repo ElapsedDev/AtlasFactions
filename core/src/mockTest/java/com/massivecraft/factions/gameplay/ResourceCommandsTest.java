@@ -4,18 +4,28 @@ import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.GameplayTest;
 import com.massivecraft.factions.Records;
+import com.massivecraft.factions.commands.CommandContext;
+import com.massivecraft.factions.commands.tnt.CmdTntDeposit;
+import com.massivecraft.factions.commands.tnt.CmdTntWithdraw;
 import com.massivecraft.factions.config.ConfigurationTestFiles;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.ActivityPeriod;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.records.FactionAction;
+import com.massivecraft.factions.modules.upgrades.UpgradeType;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.util.EXPUtility;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
+
+import java.util.Collections;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -149,6 +159,51 @@ class ResourceCommandsTest extends GameplayTest {
         assertEquals(12, total("tnt-in"));
         assertEquals(3, total("tnt-out"));
         assertEquals(2, Records.getInstance().getRecords(faction, FactionAction.BANK).size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void competingTransferCannotSpendTheSameBalanceOrStorageSpace(boolean deposit) throws InterruptedException {
+        int capacity = faction.getUpgrade(UpgradeType.TNT_STORAGE).getExpansion();
+        faction.depositTNT(deposit ? capacity - 1 : 1);
+        if (deposit) leader.getInventory().setItem(0, new ItemStack(Material.TNT));
+
+        // A dispenser on another region thread competes for the last item or storage slot.
+        Thread competing = new Thread(() -> {
+            synchronized (faction) {
+                if (deposit && faction.getTNT() < capacity) faction.depositTNT(1);
+                if (!deposit && faction.getTNT() > 0) faction.withdrawTNT(1);
+            }
+        });
+        CommandContext context = new CommandContext(leader, Collections.singletonList("1"), "tnt");
+        context.player = new PlayerMock(server, "Transfer") {
+            @Override
+            public PlayerInventory getInventory() {
+                if (competing.getState() == Thread.State.NEW) {
+                    competing.start();
+                    long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2);
+                    while (competing.isAlive() && competing.getState() != Thread.State.BLOCKED) {
+                        assertTrue(System.nanoTime() < deadline, "Competing transfer stalled");
+                        Thread.yield();
+                    }
+                }
+                return leader.getInventory();
+            }
+        };
+        if (deposit) new CmdTntDeposit().perform(context);
+        else new CmdTntWithdraw().perform(context);
+        competing.join(2000);
+        assertEquals(Thread.State.TERMINATED, competing.getState());
+        assertEquals(deposit ? capacity : 0, faction.getTNT());
+        assertEquals(!deposit, leader.getInventory().contains(Material.TNT));
+    }
+
+    @Test
+    void staffRemovalCannotOverdrawADepletedVault() {
+        faction.depositTNT(1);
+        dispatch(leader, "tnt withdraw 1");
+        dispatch(staff, "tnt remove River 1");
+        assertEquals(0, faction.getTNT());
     }
 
     @Test

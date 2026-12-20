@@ -14,6 +14,9 @@ import java.util.Map;
 @Getter
 public final class MenuSettings {
 
+    @ConfigValue(value = "shield-settings.enabled", file = "menus.yml")
+    private boolean shieldsEnabled = true;
+
     @ConfigValue(value = "dashboard.title", file = "menus.yml")
     private String dashboardTitle = "&8Faction menu";
 

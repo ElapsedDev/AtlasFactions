@@ -75,7 +75,7 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
                 ChatColor color = firstFPlayer.getColorTo(secondFPlayer);
                 return color == null ? "" : color.toString();
             case "ftop_place":
-                if (!firstFPlayer.hasFaction()) return "0";
+                if (!AtlasConfig.getInstance().getFactionTop().isEnabled() || !firstFPlayer.hasFaction()) return "0";
 
                 FactionValue factionValue = ValueData.get(firstFPlayer.getFactionId());
                 return factionValue == null ? "0" : String.valueOf(factionValue.getPosition());
@@ -275,7 +275,8 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
         String[] parts = placeholder.split("_");
         if (parts.length != 3 && parts.length != 4) return null;
 
-        FactionValue factionValue = ValueData.get(faction.getId());
+        FactionValue factionValue = AtlasConfig.getInstance().getFactionTop().isEnabled()
+                ? ValueData.get(faction.getId()) : null;
         if ("faction_value_verified".equals(placeholder)) {
             return Boolean.toString(factionValue != null && factionValue.isVerified());
         }
@@ -303,7 +304,7 @@ public class ClipPlaceholderAPIManager implements PlaceholderResolver {
 
         try {
             int place = Integer.parseInt(parts[2]);
-            if (place < 1) return "N/A";
+            if (place < 1 || !AtlasConfig.getInstance().getFactionTop().isEnabled()) return "N/A";
 
             String factionTag = ValueData.getPosition(place);
             return factionTag == null ? "N/A" : factionTag;

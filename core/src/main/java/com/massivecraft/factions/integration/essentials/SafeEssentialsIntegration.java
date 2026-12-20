@@ -2,12 +2,14 @@ package com.massivecraft.factions.integration.essentials;
 
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Listener;
 
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiPredicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -67,6 +69,22 @@ final class SafeEssentialsIntegration implements EssentialsIntegration {
     }
 
     @Override
+    public Location getBackLocation(Player player, boolean hasArguments) {
+        if (player == null) return null;
+        try {
+            return delegate.getBackLocation(player, hasArguments);
+        } catch (RuntimeException | LinkageError failure) {
+            reportOnce("back location", failure);
+            return null;
+        }
+    }
+
+    @Override
+    public Listener createBackListener(BiPredicate<Player, Location> takeRequest, BiPredicate<Player, Location> blocked) {
+        return delegate.createBackListener(takeRequest, blocked);
+    }
+
+    @Override
     public Collection<EssentialsHome> getOnlineHomes() {
         try {
             Collection<EssentialsHome> homes = delegate.getOnlineHomes();
@@ -83,6 +101,16 @@ final class SafeEssentialsIntegration implements EssentialsIntegration {
 
         try {
             return delegate.deleteHome(ownerId, homeName);
+        } catch (RuntimeException | LinkageError failure) {
+            reportOnce("home deletion", failure);
+            return false;
+        }
+    }
+
+    @Override
+    public boolean deleteHomeIfUnchanged(EssentialsHome expected) {
+        try {
+            return delegate.deleteHomeIfUnchanged(expected);
         } catch (RuntimeException | LinkageError failure) {
             reportOnce("home deletion", failure);
             return false;

@@ -146,7 +146,7 @@ same model; no support is claimed without its real API artifact and compatibilit
 | Vault economy | 1.x | Official VaultAPI 1.7.1 | Legacy and Modern | Direct adapter builds; live test pending |
 | CombatTagPlus | 1.x | Checksum-locked CombatTagPlus 1.3.1 | Legacy and Modern | Direct adapter builds; live test pending |
 | PlaceholderAPI | 2.x | Official PlaceholderAPI 2.11.5 | Legacy and Modern | Direct adapter builds; live test pending |
-| EssentialsX | 2.18+ | EssentialsX 2.18.0.0 and 2.21.2 API compilation | Legacy and Modern | Direct async adapter builds; live test pending |
+| EssentialsX | 2.18+ within 2.x | 2.18.0.0 and 2.21.2 API compilation | Legacy and Modern | 2.22.0 home teleport and Bukkit fallback checked on Legacy, GemSpigot 1.8.8 and Java 25 |
 | CoreProtect | API 5+; plugin 2+ | Checksum-locked CoreProtect 2.12.0 / API 5 | Legacy and Modern | Direct block-history adapter builds; live test pending |
 | PrinterMode | 1.6+ within 1.x | Checksum-locked PrinterMode 1.6-SNAPSHOT event API | Legacy and Modern | Direct listener adapter builds; live test pending |
 | AtlasStacker/MobStacker | 1.x | Checksum-locked MobStacker 1.0-SNAPSHOT API | Legacy and Modern | Direct stack/event adapter builds; live test pending |
@@ -187,13 +187,16 @@ PlaceholderAPI, and 2.11.5 remains uncertified until registration, relational va
 shutdown pass on a live server. MVdWPlaceholderAPI is not a supported integration because the
 baseline contained no active Atlas registration and no lifecycle-safe adapter has been defined.
 
-EssentialsX versions from 2.18 onward are selected once during startup. The adapter compiles
-against the oldest 2.18.0.0 anchor and is separately compiled against the officially published
-2.21.2 API. It uses the public asynchronous teleport API retained by current 2.x releases. Absence
-falls back to Bukkit; active vanish failures remain hidden and teleport/home failures decline the
-operation. The adapter emits Java 8 bytecode and neither distribution bundles EssentialsX.
-GalacticEssentials is retired and unsupported. Live testing must cover both the oldest anchor and
-a current 2.x build before either is certified.
+Both profiles include the Java 8 adapter for EssentialsX 2.x from 2.18 onward. The public build
+uses the 2.21.2 API. The extended build compiles against 2.18.0.0 and checks the same source
+against 2.21.2. Install EssentialsX separately. Without a usable provider, Bukkit handles
+teleports and visibility. Active vanish failures hide the player. GalacticEssentials is unsupported.
+
+On GemSpigot 1.8.8 with Java 25, Legacy b198 selected EssentialsX 2.22.0 and used its home
+teleport. Removing EssentialsX restored the Atlas warmup. Both runs checked FatalityChat
+0.16.0 public messages, private faction chat and relation colors on inline inventory previews.
+This check covers the Legacy setup above. The oldest supported API and Modern still need
+separate runtime verification.
 
 Spawner providers are selected in the established priority order: AtlasStacker/MobStacker,
 AdvancedSpawners, FactionsKore, then native Bukkit. An absent or failed provider returns a safe

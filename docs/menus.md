@@ -38,7 +38,7 @@ The bundled `achievements` and `perks` shortcuts use slots 18 and 25. Check for 
 | `achievement-entry` | `<tier>`, `<source>`, `<scope>`, `<target>`, `<progress>`, `<personal>`, `<xp>`, `<points>`, `<badge>`, `<title>` |
 | `perk-entry` | `<id>`, `<category>`, `<level>`, `<requirement>`, `<effect>`, `<bonus>`, `<slots>`, `<used>`, `<remaining>`, `<action>` |
 
-Keep `<action>` in the perk lore. It shows eligible managers when they can click and explains restrictions such as a full selection or a raid lock. [Perk settings](features/faction-progression.md#perks) determine eligibility.
+Keep `<action>` in the perk lore. It shows **View only** to players without management access and explains restrictions such as a full selection or a raid lock to managers. Edit `dashboard.stats.labels.perk-view-only` to change that message. The filtered lists use `dashboard.stats.no-active-perks` and `dashboard.stats.no-achievements` for empty results. [Perk settings](features/faction-progression.md#perks) determine eligibility.
 
 ## Check the result
 

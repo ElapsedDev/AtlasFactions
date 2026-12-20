@@ -14,6 +14,7 @@
 * [Permissions](permissions.md)
 * [PlaceholderAPI](placeholders.md)
 * [Configuration](configuration.md)
+* [Feature toggles](feature-toggles.md)
 * [Menu customization](menus.md)
 * [Integrations](integrations.md)
 * [Compatibility](compatibility.md)

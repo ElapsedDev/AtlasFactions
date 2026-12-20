@@ -64,8 +64,21 @@ function checkReadme(pages) {
     }
 }
 
+// Preserve shared wiki bookmarks even after the last internal link has changed.
+export function checkProgressionBookmarks(pages) {
+    for (const [path, fragment] of [
+        ['features/faction-progression.html', 'faction-levels-and-quests'],
+        ['features/faction-progression.html', 'faction-progression'],
+        ['placeholders.html', 'levels-and-quests'],
+        ['placeholders.html', 'faction-progression']
+    ]) {
+        if (!pages.get(path)?.ids.has(fragment)) throw new Error('Missing bookmark ' + path + '#' + fragment)
+    }
+}
+
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
     const pages = checkSite('docs/.vitepress/dist')
+    checkProgressionBookmarks(pages)
     checkReadme(pages)
     console.log('Checked README and local links, headings and assets in', pages.size, 'HTML pages')
 }

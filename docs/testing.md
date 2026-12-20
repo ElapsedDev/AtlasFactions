@@ -52,6 +52,29 @@ cover faction transfers during ranking and mission progress, changes to alt stat
 events, saves and menu refreshes across day and week boundaries. The JSON suite checks that
 saved totals survive a restart alongside unrelated feature data without restoring open sessions.
 
+Run `./gradlew :core:mockTest --tests '*UpgradeAndShieldAccessTest' --tests '*EssentialsProtectionTest'`
+to check competing Vault purchases, permissions revoked during purchases and shield confirmations,
+home deadlines across reconnects, registered EssentialsX aliases, competing command
+owners and claim changes during `/back`.
+Run `./gradlew :integrations:essentialsx-v2:test` for metadata, warmup identity, safe landings
+across a claim boundary, late redirects and overlapping or cancelled warps. The tests
+include a warp that EssentialsX moves onto the saved return point and a cancelled warp
+followed by a return to the same block. The core tests distinguish self-targeted
+`/back` requests from requests to move another player.
+
+Run `./gradlew :core:mockTest --tests '*MemberMenuAccessTest' --tests '*MembershipTest'`
+to check revoked inventory, dispenser and mission access, including an in-progress spin.
+The menu tests also cover resizing a chest during a staff preview, revoking vault access
+before a click or refresh, disabling a live TNT balance and losing access during a base scan.
+Run `./gradlew :core:mockTest --tests '*TntDispenserTest' --tests '*ResourceCommandsTest'`
+for partial chunks, strict top-ups, full dispensers, matching stacks, competing transactions
+and vault capacity. The menu tests lower the radius while the panel is open and check
+both transfer directions before and after refresh.
+The concurrency test runs a competing balance change on a second thread
+and keeps inventory access on the mock server thread.
+The membership cases cover both alt invitation routes, regular roster requirements,
+grace periods and permission changes during admission.
+
 Run `./gradlew :core:mockTest --tests '*DefenseChecksTest'` to exercise location checks, shared
 cooldowns, missed deadlines, pause rules, menu access, configuration upgrades and rankings.
 `JSONFactionsStoreTest` covers check history, restart cooldowns and malformed records.
@@ -206,8 +229,8 @@ Use disposable worlds with the target plugins and scheduler. Repeat the cross-re
   provider descriptor, non-null Bukkit fallback, absent-plugin lifecycle, preserved hook/facade
   descriptors, exact `/back` matching, operation-specific runtime fallbacks, one-time logging,
   retired Galactic source isolation, and rejection of bundled Essentials API classes.
-- Dual EssentialsX API-surface compilation against the oldest supported 2.18.0.0 JAR and the
-  officially published 2.21.2 API artifact.
+- Both Legacy and Modern artifact checks require the EssentialsX provider in every profile.
+  The default build compiles against 2.21.2. The extended profile also checks 2.18.0.0.
 - Direct AtlasStacker/MobStacker 1, AdvancedSpawners 1-3, and FactionsKore 0.4+ provider ranges;
   exact retained/retired soft-dependency metadata; non-null Bukkit count fallback; invalid-count
   normalization; lifecycle reset; facade compatibility; merged provider descriptors; direct API
@@ -290,6 +313,24 @@ Bukkit checks active. It is a development aid, not proof that Minecraft 1.8, NMS
 LuckPerms, Vault, CombatTagPlus, PlaceholderAPI, or EssentialsX behavior works on a real server.
 Legacy MockBukkit code is too old to serve as the compatibility certificate for the planned Legacy
 distribution.
+
+### Legacy EssentialsX and FatalityChat
+
+Use an isolated GemSpigot 1.8.8 server on Java 25 with Legacy b198, EssentialsX 2.22.0,
+FatalityCore, FatalityCosmetics and FatalityChat for Gem. Check the startup log for
+`essentials: ACTIVE`, `adapter=essentialsx-v2` and FatalityChat relation color registration.
+Set the EssentialsX delay to zero and leave the Atlas home warmup at five seconds.
+
+1. Create a faction, claim land, run `/f sethome`, move away and run `/f home`. Check the
+   destination and that EssentialsX takes the teleport without the Atlas warmup.
+2. With a member and an outsider connected, send a public message and a message containing
+   `[inv]`. Both clients should get one copy with a clickable preview and the appropriate tag color.
+3. Switch to `/f chat f`. Only the member should see the next message. Use `/f chat p` to return.
+4. With teleport safety enabled, arrange a saved `/back` location beside a claim boundary.
+   Obstruct it so the safe spot is in the other faction's claim. Check that the move is
+   cancelled, then verify an unrelated warp still works.
+5. Restart without EssentialsX. Check for `essentials: ABSENT` and repeat with a fresh faction.
+   Verify that the five-second Atlas warmup returns and chat behavior stays the same.
 
 ### Paper calendar versions
 

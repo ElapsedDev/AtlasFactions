@@ -15,7 +15,8 @@ public class MessageReminders implements Runnable {
     @Override
     public void run() {
 
-        if (!AtlasConfig.getInstance().getFaction().isBaseRegionNotification()) return;
+        if (!AtlasConfig.getInstance().getFaction().isBaseRegionCommand()
+                || !AtlasConfig.getInstance().getFaction().isBaseRegionNotification()) return;
 
         TaskScheduler scheduler = FactionsPlugin.getInstance().getTaskScheduler();
 

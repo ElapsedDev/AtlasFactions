@@ -264,7 +264,8 @@ public class FactionsBlockListener implements Listener {
 
             for (FPlayer player : faction.getFPlayersWhereOnline(true)) {
 
-                if (!player.getSetting(SettingsMenu.FactionSettings.SPAWNER_MONITOR)) continue;
+                if (!AtlasConfig.getInstance().getFaction().isSpawnerMonitorCommand()
+                        || !player.getSetting(SettingsMenu.FactionSettings.SPAWNER_MONITOR)) continue;
 
                 TL.GENERIC_SPAWNER_NOTIFICATION.send(player,
                         new Refactor("<player>", fPlayer.getName()),
@@ -317,7 +318,8 @@ public class FactionsBlockListener implements Listener {
 
             for (FPlayer player : faction.getFPlayersWhereOnline(true)) {
 
-                if (!player.getSetting(SettingsMenu.FactionSettings.SPAWNER_MONITOR)) continue;
+                if (!AtlasConfig.getInstance().getFaction().isSpawnerMonitorCommand()
+                        || !player.getSetting(SettingsMenu.FactionSettings.SPAWNER_MONITOR)) continue;
 
                 TL.GENERIC_SPAWNER_NOTIFICATION.send(player,
                         new Refactor("<player>", fPlayer.getName()),

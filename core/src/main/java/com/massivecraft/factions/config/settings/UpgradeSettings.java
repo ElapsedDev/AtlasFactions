@@ -12,6 +12,9 @@ import java.util.Map;
 @Getter
 public final class UpgradeSettings {
 
+    @ConfigValue(value = "upgrade-settings.enabled", file = "menus.yml")
+    private boolean enabled = true;
+
     @ConfigValue(value = "upgrade-settings.vault", file = "menus.yml")
     private boolean vault = true;
 

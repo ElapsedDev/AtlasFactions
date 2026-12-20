@@ -54,6 +54,8 @@ Normal placeholders require an online player. Missing player context returns an 
 | `%factionsuuid_faction_bank_balance_human%` | Short balance or the off label at zero |
 | `%factionsuuid_faction_tnt_balance%` | Stored TNT |
 
+<a id="levels-and-quests"></a>
+
 ## Faction progression
 
 Progression values return zero when the system is disabled, the faction is special or the player is an excluded alt.

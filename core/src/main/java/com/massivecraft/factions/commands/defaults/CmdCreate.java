@@ -1,20 +1,26 @@
 package com.massivecraft.factions.commands.defaults;
 
-import com.massivecraft.factions.config.AtlasConfig;
-import com.massivecraft.factions.*;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionData;
+import com.massivecraft.factions.Factions;
+import com.massivecraft.factions.GameTime;
+import com.massivecraft.factions.Records;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
+import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.databases.ValueData;
-import com.massivecraft.factions.structure.FactionValue;
-import com.massivecraft.factions.structure.FactionTagReserve;
 import com.massivecraft.factions.event.FPlayerJoinEvent;
 import com.massivecraft.factions.event.FactionCreateEvent;
+import com.massivecraft.factions.message.Refactor;
+import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.structure.FactionTagReserve;
+import com.massivecraft.factions.structure.FactionValue;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.Role;
 import com.massivecraft.factions.util.MiscUtil;
-import com.massivecraft.factions.message.Refactor;
-import com.massivecraft.factions.message.TL;
 import org.bukkit.Bukkit;
 
 import java.util.ArrayList;
@@ -50,19 +56,10 @@ public class CmdCreate extends FCommand {
             return;
         }
 
-        FactionTagReserve reservedFaction = null;
-
-        for (FactionTagReserve data : FactionData.getInstance().getReversedTags()) {
-            if (data.getFaction().equalsIgnoreCase(context.argAsString(0))) {
-                reservedFaction = data;
-            }
-        }
-
-        if(reservedFaction != null) {
-            if (!reservedFaction.getPlayer().equalsIgnoreCase(context.player.getName())) {
-                TL.COMMAND_RESERVE_RESERVED.send(context.player);
-                return;
-            }
+        FactionTagReserve reservedFaction = FactionData.getInstance().getTagReservation(tag);
+        if (reservedFaction != null && !context.player.getName().equalsIgnoreCase(reservedFaction.getPlayer())) {
+            TL.COMMAND_RESERVE_RESERVED.send(context.player);
+            return;
         }
 
         ArrayList<String> tagValidationErrors = MiscUtil.validateTag(tag);

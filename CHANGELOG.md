@@ -2,6 +2,64 @@
 
 ## Community source release candidate
 
+- Check personal EssentialsX returns even when players with `essentials.back.others`
+  specify their own name. A cancelled warp no longer exempts a later return to that block.
+- Apply a lower TNT Fill radius to open menus before the next load or return, even
+  if the menu has yet to refresh.
+- Keep the final EssentialsX `/back` claim check active when a nearby warp also
+  moves to a safe block, including the saved return point.
+- Require `factions.alts` for personal alt invitations accepted through `/f join`
+  even during grace, with the roster disabled or with an existing roster spot.
+- Close staff chest previews when storage changes size. Reopen to see the new slots.
+- Recheck vault access on the selector and all three balance screens before
+  acting on clicks and on refresh.
+- Check registered EssentialsX `/back` aliases and namespaced commands. Leave other
+  plugins' commands alone and keep pending returns protected during overlapping warps.
+- Coordinate TNT vault transfers across region threads and reject staff removals
+  above the balance. Strict fill checks the missing amount. Both fill routes now
+  search partial chunks at the edge of the radius.
+- Include the EssentialsX 2 adapter in both build profiles. Legacy b198 now
+  recognizes EssentialsX 2.22.0 on GemSpigot 1.8.8. Bukkit still handles
+  teleports when EssentialsX is unavailable.
+- Respect false vanish metadata after players become visible. Check personal
+  EssentialsX `/back` destinations after warmup and at the final Bukkit teleport,
+  including safe landings across claim boundaries.
+- Close staff chest previews when bypass or chest access ends. Clear open TNT
+  balance views when the vault is disabled, preserving the stored balance.
+- Charge the TNT vault only for items that fit in each dispenser. Returns use
+  one slot at a time, respect remaining vault space and leave matching stacks intact.
+- Keep the previous base region if the player disconnects, changes factions or
+  loses access before the selection finishes.
+- Recheck EssentialsX homes before removal. Give a moved or newly observed
+  home its own grace period. Logging out keeps the deadline for an unchanged home.
+- Close inventory inspection when teammates disconnect or access ends. Recheck
+  faction access before loading or emptying dispensers, starting or cancelling
+  missions, and assigning a random objective after the picker stops.
+- Send alt invitations with the alt join command. Invited players with alt
+  access can also accept through `/f join` without a regular roster spot.
+- Prevent duplicate Vault charges for the same upgrade tier. Recheck faction
+  access before spending points or money and before changing or disabling a shield.
+- Keep active raids on their countdown when raid timers are disabled. Block new
+  timers and renewals until the switch is enabled again.
+- Suspend pending alt invitations through both join commands while alts are
+  disabled. Preserve the invitation for later use.
+- Deposit stacked creeper rewards up to the remaining TNT vault capacity and
+  drop the excess without reducing an existing balance above the limit.
+- Reject ordinary joins at the member cap with the roster off. Protect leaders
+  during rotation and respect cancelled removals. Check bans and roster spots
+  against the player joining, including when another player runs the command.
+  Check alt and regular member limits separately when accepting invitations.
+- Honor reserved tags on creation and rename. A cancelled rename keeps the reservation.
+- Hide upgrades for disabled features and recheck availability before charging.
+  Split stacked creeper TNT drops into normal stacks and spread large drops over multiple ticks.
+- Add opt-out switches for missions, chests, Faction Top, raid timers, shield
+  protection, strikes, base selection and utility commands. Honor the TNT vault
+  and upgrade switches. Disabling the roster now also removes the roster check
+  when joining. Existing storage and progress are preserved.
+- Document feature switches, their defaults and limits in the wiki and printable
+  handbook. Preserve the previous progression and PlaceholderAPI bookmarks.
+- Explain achievement command delivery, distinguish empty reward lists from
+  member lists and show when players can only view perks.
 - Add optional tiered faction achievements, personal credit, seasonal and permanent honors,
   verified Faction Top records and configurable rewards under `progression.achievements`.
 - Add level-based perk slots, achievement prerequisites, a management permission and raid

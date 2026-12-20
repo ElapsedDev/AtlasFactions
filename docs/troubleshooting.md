@@ -9,6 +9,12 @@ Start with `f health` in the server console. Save the first startup error and th
 - **Duplicate plugin.** Keep a single distribution in `plugins/`. Bukkit registers the name `Factions`. Start the optional gateway separately.
 - **Missing integration.** Compare the installed plugins and build profile against [the adapter list](integrations.md). A missing optional provider can disable one feature while factions continue working.
 
+## EssentialsX adapter warning
+
+If the log says `No integration adapter supports Essentials 2.22.0`, check which Atlas JAR is installed. Earlier public builds of b198 omitted the provider. Stop the server, replace the old Atlas JAR with the rebuilt distribution and restart. Check [EssentialsX startup status](integrations.md#essentialsx). The optional local build profile is unnecessary.
+
+EssentialsX can also report limited server API functionality on GemSpigot 1.8.8 while the Atlas adapter is active. If simultaneous first joins trigger `Unable to create userdata folder!`, check that `plugins/Essentials/userdata/` exists and is writable by the server account.
+
 ## A player cannot use a command
 
 Try the [command](commands.md) directly as that player. Check faction membership, the [Bukkit node or faction action](permissions.md) listed for the route, any rank requirement and world or territory restrictions. Check the feature switch in `factions.yml`. Test again after a successful reload. Operator bypass can hide a misconfiguration.
@@ -17,9 +23,9 @@ For a missing progression shortcut, check `progression.enabled` and the [individ
 
 ## A perk is unavailable
 
-Run `/f perks active` and check the selected effects and free slots. The default first slot opens at level one. A missing or disabled achievement keeps any perk that requires it locked.
+Open `/f perks` and hover over a choice to check **Slots used**, the required level and the next change time. The first slot opens at level one by default. A missing or disabled achievement keeps dependent perks locked. Use `/f perks active` only to list selected effects. An empty list means no perk is active.
 
-Viewing and managing perks have separate checks. The player needs `factions.perks.manage` and the configured management role. Turn off admin bypass and use a regular member account. Check the change timer, territory restrictions and whether either side of an active raid is locked. A [reset](features/faction-progression.md#perks) clears every slot and starts the cooldown again.
+If the tooltip says **View only**, check `factions.perks.manage` and the configured management role (leader by default). Use a non-alt account, disable admin bypass and check the server command lock. Managers should also check the cooldown, territory restrictions and raid lock. A [reset](features/faction-progression.md#perks) clears every slot and starts the cooldown again.
 
 ## A reload appears to do nothing
 

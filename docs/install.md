@@ -22,7 +22,7 @@ Use JDK 21 and run the Gradle wrapper from the repository root. On Windows use `
 ./gradlew verifyModernArtifact
 ```
 
-For Legacy, first install **all three** [Spigot BuildTools inputs](dependencies.md), then run `./gradlew verifyLegacyArtifact`. The public profile already includes adapters for Vault, LuckPerms 5, PlaceholderAPI 2 and WorldGuard 7. Consult [integrations](integrations.md) for the optional local profile and the corresponding runtime plugins.
+For Legacy, first install **all three** [Spigot BuildTools inputs](dependencies.md), then run `./gradlew verifyLegacyArtifact`. The public profile includes adapters for Vault, LuckPerms 5, PlaceholderAPI 2, WorldGuard 7 and EssentialsX 2. Consult [integrations](integrations.md) for the optional local profile and the corresponding runtime plugins.
 
 ## First start
 

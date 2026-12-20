@@ -3,7 +3,11 @@ package com.massivecraft.factions.menu.menus;
 import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.commands.CommandContext;
+import com.massivecraft.factions.commands.misc.CmdUpgrades;
 import com.massivecraft.factions.config.AtlasConfig;
+import com.massivecraft.factions.config.settings.FactionSettings;
 import com.massivecraft.factions.config.settings.MenuEntry;
 import com.massivecraft.factions.config.settings.MenuSettings;
 import com.massivecraft.factions.config.settings.UpgradeSettings;
@@ -21,7 +25,14 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+
 public class FactionUpgradeMenu extends Menu {
+
+    // Vault and upgrade listeners may call back into a menu before the first payment completes.
+    private static final Set<String> PENDING_PURCHASES = ConcurrentHashMap.newKeySet();
 
     Player player;
     FPlayer fPlayer;
@@ -50,7 +61,10 @@ public class FactionUpgradeMenu extends Menu {
 
         for (MenuEntry.Upgrade entry : menuSettings.getUpgradeItems()) {
             UpgradeType upgradeType = entry.getType();
-            if (!upgradeSettings.getUpgrades().containsKey(upgradeType)) continue;
+            if (!upgradeSettings.getUpgrades().containsKey(upgradeType) || !isAvailable(upgradeSettings, upgradeType)) {
+                removeItem(entry.getSlot());
+                continue;
+            }
             FactionUpgrade effective = faction.getUpgrade(upgradeType);
             if (effective == null) continue;
             int currentLevel = effective.getLevel();
@@ -90,41 +104,13 @@ public class FactionUpgradeMenu extends Menu {
             }
 
             setItem(entry.getSlot(), showcase, event -> {
-
-                if (currentLevel >= maxLevels) {
-                    TL.COMMAND_UPGRADES_MAXEDOUT.send(player);
-                    return;
+                String key = faction.getId() + ":" + upgradeType.name();
+                if (!PENDING_PURCHASES.add(key)) return;
+                try {
+                    purchase(upgradeSettings, upgradeType, currentLevel, maxLevels, nextUpgrade.getCost());
+                } finally {
+                    PENDING_PURCHASES.remove(key);
                 }
-
-                if (upgradeSettings.isVault()) {
-                    if (EconomyHook.getInstance().getBalance(player.getName()) < nextUpgrade.getCost()) {
-                        TL.COMMAND_SHOP_VAULT_NOTENOUGH.send(player);
-                        return;
-                    }
-                } else if (faction.getPoints() < nextUpgrade.getCost()) {
-                    TL.COMMAND_SHOP_NOTENOUGH.send(player);
-                    return;
-                }
-
-                FactionUpgradeEvent factionUpgradeEvent = new FactionUpgradeEvent(player, faction.getId(), upgradeType, currentLevel + 1);
-                Bukkit.getServer().getPluginManager().callEvent(factionUpgradeEvent);
-
-                if (factionUpgradeEvent.isCancelled()) return;
-
-                if (upgradeSettings.isVault()) {
-                    if (!EconomyHook.getInstance().withdraw(player.getName(), nextUpgrade.getCost())) {
-                        TL.COMMAND_VAULT_MONEY_FAILED.send(player);
-                        return;
-                    }
-                    faction.setUpgrade(upgradeType, factionUpgradeEvent.getLevel());
-                } else if (!purchaseWithPoints(upgradeSettings, upgradeType, currentLevel, nextUpgrade.getCost(),
-                        factionUpgradeEvent.getLevel())) {
-                    init();
-                    return;
-                }
-
-                TL.COMMAND_UPGRADES_PURCHASED.send(player, new Refactor("<upgrade>", upgradeType.name()), new Refactor("<points>", nextUpgrade.getCost()));
-
                 init();
             });
         }
@@ -132,19 +118,71 @@ public class FactionUpgradeMenu extends Menu {
         fillEmpty(ItemLibrary.getInstance().create(ItemIcons.UPGRADE_FILL));
     }
 
-    private boolean purchaseWithPoints(UpgradeSettings settings, UpgradeType type, int expected, int cost, int level) {
-        // A listener or another region may have spent points or bought this tier during the event.
-        synchronized (faction) {
-            if (settings != AtlasConfig.getInstance().getUpgrade() || fPlayer.getFaction() != faction
-                    || faction.getUpgrade(type).getLevel() != expected) return false;
-            if (cost >= 0 && faction.getPoints() >= cost) {
-                faction.subtractPoints(cost);
-                faction.setUpgrade(type, level);
-                return true;
-            }
+    private boolean isAvailable(UpgradeSettings settings, UpgradeType type) {
+        AtlasConfig config = AtlasConfig.getInstance();
+        FactionSettings features = config.getFaction();
+        if (config.getUpgrade() != settings || !settings.isEnabled()
+                || !features.isUpgradesCommand() || fPlayer.getFaction() != faction) return false;
+
+        switch (type) {
+            case CHEST_STORAGE: return features.isChestCommand();
+            case TNT_STORAGE: return features.isTntVaultCommand();
+            case SHIELD_TIME: return config.getMenu().isShieldsEnabled() && features.isFactionShieldsCommand();
+            case ALTS: return features.isAltCommand();
+            case RAID_CLAIMS: return features.isRaidClaimsCommand();
+            case WARPS: return features.isWarpCommand();
+            default: return true;
         }
-        TL.COMMAND_SHOP_NOTENOUGH.send(player);
-        return false;
     }
 
+    private boolean canPurchase(UpgradeSettings settings, UpgradeType type, int expected) {
+        if (!isAvailable(settings, type)) return false;
+        CommandContext context = new CommandContext(player, Collections.emptyList(), "upgrades");
+        CmdUpgrades command = FactionsPlugin.getInstance().getBaseCommand().cmdUpgrades;
+        FactionUpgrade current = faction.getUpgrade(type);
+        return current != null && current.getLevel() == expected && context.faction == faction
+                && command.isEnabled(context) && command.requirements.computeRequirements(context, true);
+    }
+
+    private void purchase(UpgradeSettings settings, UpgradeType type, int expected, int maxLevel, int cost) {
+        if (cost < 0 || !canPurchase(settings, type, expected)) return;
+        if (expected >= maxLevel) {
+            TL.COMMAND_UPGRADES_MAXEDOUT.send(player);
+            return;
+        }
+        if (settings.isVault()) {
+            if (EconomyHook.getInstance().getBalance(player.getName()) < cost) {
+                TL.COMMAND_SHOP_VAULT_NOTENOUGH.send(player);
+                return;
+            }
+        } else if (faction.getPoints() < cost) {
+            TL.COMMAND_SHOP_NOTENOUGH.send(player);
+            return;
+        }
+
+        FactionUpgradeEvent event = new FactionUpgradeEvent(player, faction.getId(), type, expected + 1);
+        Bukkit.getPluginManager().callEvent(event);
+        if (event.isCancelled()) return;
+
+        if (settings.isVault()) {
+            if (!canPurchase(settings, type, expected)) return;
+            if (!EconomyHook.getInstance().withdraw(player.getName(), cost)) {
+                TL.COMMAND_VAULT_MONEY_FAILED.send(player);
+                return;
+            }
+            faction.setUpgrade(type, event.getLevel());
+        } else {
+            synchronized (faction) {
+                if (!canPurchase(settings, type, expected)) return;
+                if (faction.getPoints() < cost) {
+                    TL.COMMAND_SHOP_NOTENOUGH.send(player);
+                    return;
+                }
+                faction.subtractPoints(cost);
+                faction.setUpgrade(type, event.getLevel());
+            }
+        }
+        TL.COMMAND_UPGRADES_PURCHASED.send(player, new Refactor("<upgrade>", type.name()),
+                new Refactor("<points>", cost));
+    }
 }

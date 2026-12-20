@@ -55,7 +55,7 @@ These are build targets. Check [compatibility and Folia requirements](docs/compa
 1. Stop the server and back up `plugins/Factions/`. Copy **one** AtlasFactions plugin JAR from `build/libs/` into `plugins/`. Remove conflicting copies of `Factions`.
 2. Start the server and run `f health` in the console. Check the adapter and storage status.
 3. Run `/f help` in game. Try `/f create Ember`, `/f map` and `/f claim` on available land.
-4. Customize [gameplay](docs/configuration.md), [menus](docs/menus.md) and [integrations](docs/integrations.md).
+4. Choose [which features to enable](docs/feature-toggles.md), then customize [gameplay](docs/configuration.md), [menus](docs/menus.md) and [integrations](docs/integrations.md).
 
 ## AtlasGateway
 

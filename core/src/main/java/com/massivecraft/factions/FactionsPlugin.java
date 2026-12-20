@@ -299,7 +299,11 @@ public class FactionsPlugin extends JavaPlugin {
                 factionTop.getUpdateIntervalMillis() / 50L
         );
 
-        if (factionTopTask == null
+        if (!factionTop.isEnabled()) {
+            if (factionTopTask != null) factionTopTask.cancel();
+            factionTopTask = null;
+            factionTopIntervalTicks = -1L;
+        } else if (factionTopTask == null
                 || factionTopTask.isCancelled()
                 || factionTopIntervalTicks != factionTopInterval) {
             if (factionTopTask != null) factionTopTask.cancel();

@@ -1,6 +1,5 @@
 package com.massivecraft.factions.menu.menus;
 
-import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.config.AtlasConfig;
@@ -17,6 +16,7 @@ import com.massivecraft.factions.FactionsPlugin;
 import com.massivecraft.factions.commands.tnt.CmdTntDeposit;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.ItemStack;
 
 import java.text.NumberFormat;
@@ -24,11 +24,10 @@ import java.util.Locale;
 
 public class VaultMenu extends Menu {
 
-    private NumberFormat numberFormat;
-    Player player;
-    FPlayer fPlayer;
-    Faction faction;
-    VaultType type;
+    private final NumberFormat numberFormat;
+    private final Player player;
+    private final Faction faction;
+    private final VaultType type;
 
     long current = 0;
     int increment = 0;
@@ -43,15 +42,30 @@ public class VaultMenu extends Menu {
 
         this.numberFormat = NumberFormat.getNumberInstance(Locale.US);
         this.player = player;
-        this.fPlayer = FPlayers.getInstance().getByPlayer(player);
-        this.faction = this.fPlayer.getFaction();
+        this.faction = FPlayers.getInstance().getByPlayer(player).getFaction();
         this.type = type;
 
         init();
         menuUpdate(this::init);
     }
 
+    private boolean checkAccess() {
+        if (VaultManagerMenu.canView(player, faction)
+                && (type != VaultType.TNT || AtlasConfig.getInstance().getFaction().isTntVaultCommand())) return true;
+
+        getInventory().clear();
+        clearExecutors();
+        if (Menu.getMenu(player) == this) player.closeInventory();
+        return false;
+    }
+
+    @Override
+    public boolean execute(int slot, InventoryClickEvent event) {
+        return checkAccess() && super.execute(slot, event);
+    }
+
     public void init() {
+        if (!checkAccess()) return;
 
         MenuSettings settings = AtlasConfig.getInstance().getMenu();
         switch (type) {
@@ -121,11 +135,6 @@ public class VaultMenu extends Menu {
     }
 
     private void transfer(boolean withdraw, boolean all) {
-        if (!fPlayer.hasFaction() || fPlayer.getFaction() != faction) {
-            player.closeInventory();
-            return;
-        }
-
         String amount;
         if (type == VaultType.MONEY && all) {
             amount = "all";

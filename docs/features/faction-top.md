@@ -10,6 +10,8 @@ Use the rankings to see which faction has the highest measured value. Leaders ca
 
 ![Ember’s Faction Top tooltip breaks down $300,000 in current value by spawner type.](../assets/showcase/top.png)
 
+Set `factiontop-settings.enabled` to false in `factions.yml` to stop ranking commands, scans and gateway standings. Re-enable it and run a new scan before awarding prizes.
+
 The bundled rules count owned chunks inside the base region. Set block and spawner values under `factiontop-settings` in `factions.yml`. The bundled ranking shows ten entries per page. The scan submits up to 30 chunks per batch every five ticks and caps outstanding loads at the same number. The update interval below is 30 minutes.
 
 ```yaml

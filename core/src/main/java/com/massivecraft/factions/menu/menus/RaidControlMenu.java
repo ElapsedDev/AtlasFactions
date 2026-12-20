@@ -40,6 +40,7 @@ public class RaidControlMenu extends Menu {
         long now = GameTime.millis();
         clearExecutors();
         getInventory().clear();
+        if (!settings.isEnabled()) return;
         for (Faction faction : Factions.getInstance().getAllFactions()) {
             if (counter >= getInventory().getSize()) break;
             Optional<RaidTimer> timer;
@@ -64,6 +65,7 @@ public class RaidControlMenu extends Menu {
                 if (!player.isOnline() || (!player.isOp() && !Permission.BYPASS.has(player)
                         && !FPlayers.getInstance().getByPlayer(player).isAdminBypassing())) return;
                 RaidSettings current = AtlasConfig.getInstance().getRaid();
+                if (!current.isEnabled()) return;
                 synchronized (Factions.getInstance()) {
                     if (defender.getRaidTimer() != startedAt
                             || !RaidTimer.forPair(current, faction, defender, GameTime.millis()).isPresent()) return;

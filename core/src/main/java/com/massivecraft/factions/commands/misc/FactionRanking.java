@@ -42,6 +42,11 @@ public final class FactionRanking implements Runnable {
     @Override
     public void run() {
         FactionTopSettings settings = AtlasConfig.getInstance().getFactionTop();
+        if (!settings.isEnabled()) {
+            previousOrder = Collections.emptyList();
+            previousVerified = Collections.emptyMap();
+            return;
+        }
         List<Entry> ranked = entries(false);
         Map<Integer, String> positions = new HashMap<>();
         List<String> order = new ArrayList<>(ranked.size());
@@ -106,6 +111,7 @@ public final class FactionRanking implements Runnable {
     }
 
     static List<Entry> entries(boolean potential) {
+        if (!AtlasConfig.getInstance().getFactionTop().isEnabled()) return Collections.emptyList();
         Map<String, FactionValue> values = ValueData.snapshot();
         values.entrySet().removeIf(entry -> {
             Faction faction = Factions.getInstance().getFactionById(entry.getKey());

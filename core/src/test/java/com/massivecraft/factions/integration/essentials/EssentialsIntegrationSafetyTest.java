@@ -6,6 +6,7 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.logging.Handler;
 import java.util.logging.LogRecord;
@@ -13,6 +14,7 @@ import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -40,12 +42,13 @@ class EssentialsIntegrationSafetyTest {
     }
 
     @Test
-    void backCommandMatchingDoesNotCaptureOtherCommands() {
-        assertTrue(BukkitEssentialsIntegration.isBackCommand("/back"));
-        assertTrue(BukkitEssentialsIntegration.isBackCommand(" /BACK home "));
-        assertFalse(BukkitEssentialsIntegration.isBackCommand("/backpack"));
-        assertFalse(BukkitEssentialsIntegration.isBackCommand("/eback"));
-        assertFalse(BukkitEssentialsIntegration.isBackCommand(null));
+    void commandLabelRetainsTheFullNameForBukkitLookup() {
+        assertEquals("back", BukkitEssentialsIntegration.commandLabel("/back"));
+        assertEquals("back", BukkitEssentialsIntegration.commandLabel("/BACK home"));
+        assertEquals("backpack", BukkitEssentialsIntegration.commandLabel("/backpack"));
+        assertEquals("eback", BukkitEssentialsIntegration.commandLabel("/eback"));
+        assertEquals("essentials:back", BukkitEssentialsIntegration.commandLabel("/Essentials:BACK\tBob"));
+        assertEquals("", BukkitEssentialsIntegration.commandLabel(null));
     }
 
     @Test
@@ -81,6 +84,13 @@ class EssentialsIntegrationSafetyTest {
         assertTrue(safe.getOnlineHomes().isEmpty());
         assertTrue(safe.getOnlineHomes().isEmpty());
         assertEquals(3, reports.get());
+
+        EssentialsHome home = new EssentialsHome(UUID.randomUUID(), "camp", location);
+        assertFalse(safe.deleteHomeIfUnchanged(home));
+        assertFalse(safe.deleteHomeIfUnchanged(home));
+        assertNull(safe.getBackLocation(player, false));
+        assertNull(safe.getBackLocation(player, false));
+        assertEquals(5, reports.get());
     }
 
     @SuppressWarnings("unchecked")
@@ -128,6 +138,11 @@ class EssentialsIntegrationSafetyTest {
         @Override
         public java.util.Collection<com.massivecraft.factions.integration.essentials.EssentialsHome> getOnlineHomes() {
             throw new IllegalStateException("synthetic home failure");
+        }
+
+        @Override
+        public Location getBackLocation(Player player, boolean hasArguments) {
+            throw new IllegalStateException("synthetic back failure");
         }
 
         @Override

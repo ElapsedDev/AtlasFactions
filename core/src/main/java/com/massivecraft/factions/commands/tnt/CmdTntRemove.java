@@ -18,11 +18,7 @@ import java.util.Locale;
 
 public class CmdTntRemove extends FCommand {
 
-    private NumberFormat numberFormat;
-
     public CmdTntRemove() {
-        this.numberFormat = NumberFormat.getNumberInstance(Locale.US);
-
         addAlias("remove");
         addAlias("r");
 
@@ -50,8 +46,18 @@ public class CmdTntRemove extends FCommand {
             return;
         }
 
-        faction.withdrawTNT(amount);
-        TL.COMMAND_VAULT_TNT_WITHDRAW.send(context.player, new Refactor("<amount>", numberFormat.format(context.argAsInt(1, 0))));
+        if (faction == null) return;
+        boolean available;
+        synchronized (faction) {
+            available = faction.getTNT() >= amount;
+            if (available) faction.withdrawTNT(amount);
+        }
+        if (!available) {
+            TL.COMMAND_VAULT_TNT_NOT_ENOUGH.send(context.sender);
+            return;
+        }
+        TL.COMMAND_VAULT_TNT_WITHDRAW.send(context.player,
+                new Refactor("<amount>", NumberFormat.getNumberInstance(Locale.US).format(amount)));
 
     }
 

@@ -62,7 +62,6 @@ def atlasBuildProjects = [
 def localAdapterProjects = [
         ':integrations:combat-tag-plus-v1',
         ':integrations:coreprotect-v5',
-        ':integrations:essentialsx-v2',
         ':integrations:printermode-v1',
         ':integrations:spawner-advancedspawners-v3',
         ':integrations:spawner-atlasstacker-v1',

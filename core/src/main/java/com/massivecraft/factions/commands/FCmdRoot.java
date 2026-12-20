@@ -241,18 +241,19 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
 
         this.helpLong.add(FactionsPlugin.getInstance().getTextUtil().parseTags("<i>This command contains all faction stuff."));
 
-        this.addSubCommand(this.cmdWild);
-        this.addSubCommand(this.cmdWand);
-        this.addSubCommand(this.cmdCorner);
-        this.addSubCommand(this.cmdRaidInfo);
-        this.addSubCommand(this.cmdRaidControl);
-        this.addSubCommand(this.cmdBaseRegion);
+        AtlasConfig config = AtlasConfig.getInstance();
+        addSubCommand(cmdWild, () -> config.getFaction().isWildCommand());
+        addSubCommand(cmdWand, () -> config.getFaction().isWandCommand());
+        addSubCommand(cmdCorner, () -> config.getFaction().isCornersCommand());
+        addSubCommand(cmdRaidInfo, () -> config.getRaid().isEnabled());
+        addSubCommand(cmdRaidControl, () -> config.getRaid().isEnabled());
+        addSubCommand(cmdBaseRegion, () -> config.getFaction().isBaseRegionCommand());
         this.addSubCommand(this.cmdTerritoryTitles);
         this.addSubCommand(this.cmdChatUnignore);
         this.addSubCommand(this.cmdChatIgnore);
-        this.addSubCommand(this.cmdFtop);
-        this.addSubCommand(this.cmdPTop);
-        this.addSubCommand(this.cmdMission);
+        addSubCommand(cmdFtop, () -> config.getFactionTop().isEnabled());
+        addSubCommand(cmdPTop, () -> config.getFactionTop().isEnabled());
+        addSubCommand(cmdMission, () -> config.getFaction().isMissionsCommand());
         this.addSubCommand(new CmdApi());
         this.addSubCommand(this.cmdMenu);
         this.addSubCommand(this.cmdActivity);
@@ -276,11 +277,11 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
         this.addSubCommand(cmdRally);
         this.addSubCommand(cmdPing);
         this.addSubCommand(cmdDefense);
-        this.addSubCommand(this.cmdInventorySee);
+        addSubCommand(cmdInventorySee, () -> config.getFaction().isInventorySeeCommand());
         this.addSubCommand(this.cmdSettings);
         this.addSubCommand(this.cmdLogs);
-        this.addSubCommand(this.cmdShield);
-        this.addSubCommand(this.cmdSpawner);
+        addSubCommand(cmdShield, () -> config.getMenu().isShieldsEnabled());
+        addSubCommand(cmdSpawner, () -> config.getFaction().isSpawnerMonitorCommand());
         this.addSubCommand(this.cmdSotw);
         this.addSubCommand(this.cmdDrain);
         this.addSubCommand(this.cmdAdmin);
@@ -332,7 +333,7 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
         this.addSubCommand(this.cmdVersion);
         this.addSubCommand(this.cmdWarunclaimall);
         this.addSubCommand(this.cmdShowInvites);
-        this.addSubCommand(this.cmdAnnounce);
+        addSubCommand(cmdAnnounce, () -> config.getFaction().isAnnouncementsCommand());
         this.addSubCommand(this.cmdSeeChunk);
         this.addSubCommand(this.cmdFWarp);
         this.addSubCommand(this.cmdSetFWarp);
@@ -352,32 +353,32 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
         this.addSubCommand(this.cmdbanlist);
         this.addSubCommand(this.cmdRules);
         this.addSubCommand(this.cmdNear);
-        this.addSubCommand(this.cmdUpgrades);
+        addSubCommand(cmdUpgrades, () -> config.getUpgrade().isEnabled());
         this.addSubCommand(this.cmdVault);
         this.addSubCommand(this.cmdColeader);
         this.addSubCommand(this.cmdCoords);
         this.addSubCommand(this.cmdShowClaims);
-        this.addSubCommand(this.cmdLowPower);
-        this.addSubCommand(this.cmdChest);
+        addSubCommand(cmdLowPower, () -> config.getFaction().isLowPowerCommand());
+        addSubCommand(cmdChest, () -> config.getFaction().isChestCommand());
         this.addSubCommand(this.cmdParticle);
         this.addSubCommand(this.cmdGrace);
-        this.addSubCommand(this.cmdStrikes);
+        addSubCommand(cmdStrikes, () -> config.getFaction().isStrikesCommand());
         this.addSubCommand(this.cmdLockSpawners);
-        this.addSubCommand(this.cmdLockShield);
-        this.addSubCommand(this.cmdResetShield);
+        addSubCommand(cmdLockShield, () -> config.getMenu().isShieldsEnabled());
+        addSubCommand(cmdResetShield, () -> config.getMenu().isShieldsEnabled());
 
-        this.addSubCommand(this.cmdReserve);
+        addSubCommand(cmdReserve, () -> config.getFaction().isReserveCommand());
         this.addSubCommand(this.cmdPoints);
         this.addSubCommand(this.cmdShop);
-        this.addSubCommand(this.cmdRaid);
+        addSubCommand(cmdRaid, () -> config.getRaid().isEnabled());
         this.addSubCommand(this.cmdRaidClaim);
         this.addSubCommand(this.cmdBank);
         this.addSubCommand(this.cmdExp);
-        this.addSubCommand(this.cmdTnt);
+        addSubCommand(cmdTnt, () -> config.getFaction().isTntVaultCommand());
         this.addSubCommand(cmdAlts);
 
         if (AtlasConfig.getInstance().getFaction().isRosterCommand()) {
-            this.addSubCommand(this.cmdRoster);
+            addSubCommand(cmdRoster, () -> config.getFaction().isRosterCommand());
         }
 
         if (BlockHistoryHook.getStatus().isActive()) {

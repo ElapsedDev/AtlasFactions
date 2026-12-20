@@ -127,6 +127,45 @@ public final class FactionSettings {
     @ConfigValue("findfactionsexploit.log")
     private boolean exploitLogging = false;
 
+    @ConfigValue(value = "commands.chest", file = "factions.yml")
+    private boolean chestCommand = true;
+
+    @ConfigValue(value = "commands.missions", file = "factions.yml")
+    private boolean missionsCommand = true;
+
+    @ConfigValue(value = "commands.strikes", file = "factions.yml")
+    private boolean strikesCommand = true;
+
+    @ConfigValue(value = "commands.base-region", file = "factions.yml")
+    private boolean baseRegionCommand = true;
+
+    @ConfigValue(value = "commands.corners", file = "factions.yml")
+    private boolean cornersCommand = true;
+
+    @ConfigValue(value = "commands.wild", file = "factions.yml")
+    private boolean wildCommand = true;
+
+    @ConfigValue(value = "commands.wand", file = "factions.yml")
+    private boolean wandCommand = true;
+
+    @ConfigValue(value = "commands.reserve", file = "factions.yml")
+    private boolean reserveCommand = true;
+
+    @ConfigValue(value = "commands.announcements", file = "factions.yml")
+    private boolean announcementsCommand = true;
+
+    @ConfigValue(value = "commands.inventory-see", file = "factions.yml")
+    private boolean inventorySeeCommand = true;
+
+    @ConfigValue(value = "commands.low-power", file = "factions.yml")
+    private boolean lowPowerCommand = true;
+
+    @ConfigValue(value = "commands.spawner-monitor", file = "factions.yml")
+    private boolean spawnerMonitorCommand = true;
+
+    @ConfigValue(value = "commands.tnt-vault", file = "factions.yml")
+    private boolean tntVaultCommand = true;
+
     @ConfigValue(value = "commands.alt", file = "factions.yml")
     private boolean altCommand = true;
 

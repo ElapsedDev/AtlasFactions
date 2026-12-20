@@ -160,13 +160,13 @@ public final class DashboardMenu extends Menu {
             if (getType() == MenuType.LEVELS) {
                 history(context, display.levels(), display::level, ItemIcons.STATS_EMPTY);
             } else if (getType() == MenuType.ACHIEVEMENTS) {
-                history(context, display.achievements(filter), display::achievement, ItemIcons.STATS_EMPTY);
+                history(context, display.achievements(filter), display::achievement, ItemIcons.ACHIEVEMENTS_EMPTY);
             } else if (getType() == MenuType.PERKS) {
                 boolean manage = CmdDashboard.canManagePerks(context);
                 CommandRestrictions restrictions = CommandRestrictions.forPlayer(viewer, context.fPlayer);
                 Predicate<PerkSelection.Choice> allowed = choice -> restrictions.allows(context.alias, activationCommand(choice));
                 history(context, display.perks(filter), choice -> display.perk(choice, manage, allowed.test(choice)),
-                        ItemIcons.STATS_EMPTY, choice -> manage && choice.canActivate() && allowed.test(choice)
+                        ItemIcons.PERKS_EMPTY, choice -> manage && choice.canActivate() && allowed.test(choice)
                                 ? event -> navigate(activationCommand(choice)) : null);
             } else {
                 history(context, display.quests(), display::quest, ItemIcons.STATS_EMPTY);
@@ -310,7 +310,8 @@ public final class DashboardMenu extends Menu {
 
     private boolean canOpen(String id, CommandContext context, CommandRestrictions restrictions) {
         FCommand target = destination(id);
-        return target != null && (!(target instanceof CmdDashboard) || ((CmdDashboard) target).available(context))
+        return target != null && target.isFeatureEnabled()
+                && (!(target instanceof CmdDashboard) || ((CmdDashboard) target).available(context))
                 && (!(target instanceof CmdCoordination) || ((CmdCoordination) target).available(context))
                 && (!(target instanceof CmdConfirmCheck) || ((CmdConfirmCheck) target).available())
                 && restrictions.allows(context.alias, id)

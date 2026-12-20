@@ -120,7 +120,7 @@ public class FactionsExplosionListener implements Listener {
             return;
         }
         if (raidee.isSystemFaction() || raider.isSystemFaction() || raider.isCurrentlyRaiding()) return;
-        if (raidSettings.getDefaultPhase() <= 0) return;
+        if (!raidSettings.isEnabled() || raidSettings.getDefaultPhase() <= 0) return;
 
         if (GameTime.millis() - raidee.getPreviousRaid() <= raidSettings.getCooldown()) {
             event.setCancelled(true);
@@ -141,6 +141,7 @@ public class FactionsExplosionListener implements Listener {
                 || !raidee.isInsideBaseRegion(location)) return;
 
         RaidSettings raidSettings = AtlasConfig.getInstance().getRaid();
+        if (!raidSettings.isEnabled()) return;
         synchronized (Factions.getInstance()) {
             if (raidee.isRaidTimerActive()) {
                 if (RaidTimer.forPair(raidSettings, raider, raidee, GameTime.millis()).isPresent()) {

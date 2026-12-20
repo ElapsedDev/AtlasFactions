@@ -1,6 +1,8 @@
+<a id="faction-levels-and-quests"></a>
+
 # Faction progression
 
-Set `progression.enabled` to `true` in `factions.yml` and run `/f reload`. This enables levels and quests. Achievements and perks each have a separate switch, off by default. Members can open them from [the dashboard](faction-dashboard.md) or use the commands directly.
+Set `progression.enabled` to `true` in `factions.yml` and run `/f reload`. The bundled settings enable levels and quests. [Achievements and perks have separate switches](../feature-toggles.md#progression-and-rewards), both off by default. Members can use [the dashboard](faction-dashboard.md) or the commands below.
 
 | Command | Permission | Minimum role setting |
 | --- | --- | --- |
@@ -89,11 +91,11 @@ The last three are faction records with no personal count. A tie, incomplete sca
 
 - `hidden: true` hides an entry until completion. Optional `title` and `badge` text appears on `/f show` after completion. Set `achievements.showcase: false` to keep honors off that public view.
 - Optional `commands` is a list of up to ten trusted console commands without leading slashes. Use `<faction-id>` for the numeric ID and `<player>` for the completing member. Ranking awards have no player, including levels they unlock. Use faction-only commands for these rewards.
-- Command delivery is best effort. Inspect server warnings before compensating players. An error stops the batch and the plugin does not retry it. Treat external commands as independent of JSON saves. For durable rewards prefer native faction points.
+- A rejected dispatch or thrown exception stops the batch. A registered command can print usage or return `false` while Bukkit reports a successful dispatch. Later commands can still run. AtlasFactions does not retry the batch or reverse native rewards. Check the receiving plugin's records before compensating players. External commands run separately from JSON saves.
 
 ## Perks
 
-Set `progression.perks.enabled` to `true`. Browse the choices with `/f perks` or filter with `/f perks active`. Leaders can click an available choice or run `/f perks activate watchtower`. The menu disables activation during a raid lock or cooldown, when all slots are full, or when the effect is already active. It also checks territory and permanent-faction command restrictions for each activation. A blocked choice shows the reason. The server checks eligibility again when you click.
+Set `progression.perks.enabled` to `true`. Open `/f perks` to check slots and requirements. Use `/f perks active` to list selected effects. **View only** means you cannot manage perks. Eligible leaders can click an available choice or run `/f perks activate watchtower`. For unlocked choices, the menu flags raid locks, cooldowns, full slots, duplicate effects and command restrictions. The server rechecks access when you click.
 
 ![At level one, Watchtower offers a 20 percent check XP bonus and Ember has one free slot.](../assets/gameplay/perks.png)
 

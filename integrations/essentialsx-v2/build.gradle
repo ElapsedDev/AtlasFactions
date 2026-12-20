@@ -10,10 +10,16 @@ dependencies {
     implementation project(':core')
 
     compileOnly libs.spigot.legacy.api
-    compileOnly files(rootProject.file('local-apis/EssentialsX-2.18.0.0.jar'))
-
     testImplementation libs.spigot.legacy.api
-    testImplementation files(rootProject.file('local-apis/EssentialsX-2.18.0.0.jar'))
+
+    if (gradle.ext.atlasLocalAdapters) {
+        def minimumApi = files(rootProject.file('local-apis/EssentialsX-2.18.0.0.jar'))
+        compileOnly minimumApi
+        testImplementation minimumApi
+    } else {
+        compileOnly(libs.essentialsx.current) { transitive = false }
+        testImplementation(libs.essentialsx.current) { transitive = false }
+    }
 
     currentApiCompileClasspath project(':core')
     currentApiCompileClasspath libs.spigot.legacy.api
@@ -23,7 +29,8 @@ dependencies {
 }
 
 tasks.register('verifyCurrentApiSurface', JavaCompile) {
-    description = 'Compiles the EssentialsX adapter against the newest officially published 2.x API artifact.'
+    description = 'Checks the minimum-API build against the pinned public EssentialsX 2.x API.'
+    onlyIf { gradle.ext.atlasLocalAdapters }
     group = 'verification'
     source = sourceSets.main.java
     classpath = configurations.currentApiCompileClasspath

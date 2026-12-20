@@ -15,7 +15,8 @@ class SourcePackageTest(unittest.TestCase):
             for name in ("package.json", "package-lock.json", "docs/index.md", "docs/.vitepress/config.mjs",
                          "docs/.vitepress/theme/Handbook.vue", "docs/assets/frontier.svg", "docs/public/crest.svg",
                          "docs/assets/install.svg", "docs/assets/documentation.svg", "docs/assets/features.svg",
-                         "docs/showcase.md", "docs/.vitepress/theme/Showcase.vue", ".github/workflows/verify.yml",
+                         "docs/showcase.md", "docs/feature-toggles.md", "docs/.vitepress/theme/Showcase.vue",
+                         ".github/workflows/verify.yml",
                          "docs/commands.md", "docs/permissions.md", "docs/placeholders.md",
                          "scripts/docs/reference.mjs", "scripts/docs/guides.mjs", "scripts/docs/links.mjs"):
                 self.assertEqual(archive.read("AtlasFactions/" + name), (ROOT / name).read_bytes())
@@ -82,11 +83,36 @@ class SourcePackageTest(unittest.TestCase):
                        "/f defense", "/f alert <message>", "/f panic", "/f alerts settings",
                        "/f rally set", "/f rally clear", "/f ping", "check-tracking", "Folia uses the action bar",
                        "/f invite list", "factions.showinvites", "/f alt list", "ALT_LIST", "ALT_KICK",
+                       "factionMemberLimit", "factions.join.others", "factions.join.any", "/f rename <tag>",
                        "/f achievements progress", "/f perks activate watchtower", "factions.perks.manage",
-                       "ACHIEVEMENT_UNLOCKED", "PERK_ACTIVATED", "PERKS_RESET"):
+                       "ACHIEVEMENT_UNLOCKED", "PERK_ACTIVATED", "PERKS_RESET",
+                       "Later commands can still run", "View only", "Feature toggles",
+                       "EssentialsX 2.22.0", "adapter=essentialsx-v2", "homesTeleportCommandEssentialsIntegration",
+                       "rechecks the name and location before removal", "/back cannot block a later teleport",
+                       "rechecks shield access", "rechecks the tier and your permissions",
+                       "suspend alt invitations", "/f alt join Ember", "without a regular roster spot",
+                       "Logging out keeps the original deadline", "destinations again after warmup",
+                       "The view closes if you lose access", "rechecks TNT_FILL before each transfer",
+                       "checks MISSION_CONTROL when you select or cancel a mission and when the picker stops",
+                       "destinations again after warmup and at landing", "lose access during a base scan",
+                       "Open TNT balance views close on refresh", "vault pays only for TNT that fits",
+                       "one stack per dispenser", "clears and closes on refresh if bypass ends",
+                       "EssentialsX aliases /eback, /return and /ereturn", "Cancelling a nearby warp",
+                       "checks both arrivals if a safe block and facing match both requests",
+                       "at landing, even when you name yourself", "leaves later returns to that block protected",
+                       "Lowering max-radius applies to open menus on /f reload for both loading and returning TNT",
+                       "Both routes require factions.alts", "the chest is disabled or its size changes",
+                       "balance views recheck VAULT before each action and on refresh",
+                       "Simultaneous transfers share one balance", "across chunk boundaries",
+                       "A dispenser holding 15 needs just one TNT",
+                       "stay paired for those 12 minutes", "95 of 100 TNT"):
             self.assertTrue(phrase in text, f"Missing from the printable guide: {phrase}")
-        for phrase in ("has no list output", "handler has no output"):
-            self.assertFalse(phrase in text, f"Outdated list instructions: {phrase}")
+        for phrase in ("has no list output", "handler has no output", "An error stops the batch"):
+            self.assertNotIn(phrase, text)
+        toggles = (ROOT / "docs/feature-toggles.md").read_text(encoding="utf-8")
+        compact = "".join(text.split())
+        for key, default in re.findall(r"^\| `([\w.-]+)` \| (true|false) \|", toggles, re.MULTILINE):
+            self.assertTrue(key + default in compact, f"Missing or stale toggle in the handbook: {key}")
 
 
 if __name__ == "__main__":

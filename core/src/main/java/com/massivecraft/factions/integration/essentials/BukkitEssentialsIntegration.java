@@ -1,41 +1,54 @@
 package com.massivecraft.factions.integration.essentials;
 
-import com.massivecraft.factions.*;
+import com.massivecraft.factions.Board;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.FLocation;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.databases.MiscData;
 import com.massivecraft.factions.spi.TaskScheduler;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 
 import java.util.Collection;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
 
 final class BukkitEssentialsIntegration implements EssentialsIntegration, Listener, Runnable {
 
-    private static final long BACK_WINDOW_MILLIS = 30_000L;
-
     private final EssentialsIntegration delegate;
-    private final ConcurrentMap<UUID, Long> backTeleports = new ConcurrentHashMap<>();
     private final TaskScheduler.TaskHandle homeProtectionTask;
+    private final Listener backListener;
+    private final Map<UUID, BackRequest> backRequests = new ConcurrentHashMap<>();
+    private final Map<UUID, Map<String, Location>> verifiedHomes = new ConcurrentHashMap<>();
+    private volatile long scanNumber;
 
     BukkitEssentialsIntegration(FactionsPlugin plugin, EssentialsIntegration delegate) {
         if (plugin == null) throw new NullPointerException("plugin");
         if (delegate == null) throw new NullPointerException("delegate");
 
         this.delegate = delegate;
-        Bukkit.getPluginManager().registerEvents(this, plugin);
-
+        this.backListener = delegate.createBackListener((player, target) -> takeBackRequest(player, target, true),
+                this::backBlocked);
         try {
+            Bukkit.getPluginManager().registerEvents(this, plugin);
+            if (backListener != null) Bukkit.getPluginManager().registerEvents(backListener, plugin);
             this.homeProtectionTask = plugin.getTaskScheduler().runGlobalRepeating(
                     "essentials-home-protection",
                     20L,
@@ -43,56 +56,91 @@ final class BukkitEssentialsIntegration implements EssentialsIntegration, Listen
                     this
             );
         } catch (RuntimeException | Error failure) {
-            HandlerList.unregisterAll(this);
+            unregisterListeners();
             throw failure;
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onBackCommandUse(PlayerCommandPreprocessEvent event) {
-        if (!isBackCommand(event.getMessage())) return;
-
-        backTeleports.put(event.getPlayer().getUniqueId(), System.currentTimeMillis());
-    }
-
-    @EventHandler
-    public void onBackTeleport(PlayerTeleportEvent event) {
-        if (event.getCause() != PlayerTeleportEvent.TeleportCause.COMMAND) return;
-
         Player player = event.getPlayer();
-        Long requestedAt = backTeleports.remove(player.getUniqueId());
-        if (requestedAt == null) return;
-        if (System.currentTimeMillis() - requestedAt > BACK_WINDOW_MILLIS) return;
+        backRequests.remove(player.getUniqueId());
+        String message = event.getMessage().trim();
+        String label = commandLabel(message);
+        if (label.isEmpty()) return;
+        PluginCommand command = Bukkit.getPluginCommand(label);
+        if (command == null || !"back".equalsIgnoreCase(command.getName())
+                || !EssentialsHook.DEPENDENCY_NAME.equals(command.getPlugin().getName())) return;
 
-        Location destination = event.getTo();
+        String arguments = message.substring(label.length() + 1).trim();
+        Location destination = getBackLocation(player, !arguments.isEmpty());
+        boolean personal = destination != null;
+        if (!personal && !arguments.isEmpty()) {
+            // EssentialsX allows /back <own name> with back.others. For partial names
+            // let its warmup identify the actual player before applying claim policy.
+            String target = arguments.split("\\s+", 2)[0];
+            personal = player.getName().equalsIgnoreCase(target);
+            destination = getBackLocation(player, false);
+        }
         if (destination == null || destination.getWorld() == null) return;
 
+        if (personal && backBlocked(player, destination)) {
+            event.setCancelled(true);
+            return;
+        }
+
+        // The provider takes the request during command dispatch. Failed commands expire next tick.
+        UUID id = player.getUniqueId();
+        BackRequest expected = new BackRequest(destination.clone(), personal);
+        backRequests.put(id, expected);
+        FactionsPlugin.getInstance().getTaskScheduler().runGlobalDelayed("essentials-back-request", 1L,
+                () -> backRequests.remove(id, expected));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
+    public void onImmediateBack(PlayerTeleportEvent event) {
+        if (event.getCause() == PlayerTeleportEvent.TeleportCause.COMMAND
+                && takeBackRequest(event.getPlayer(), event.getTo(), false)
+                && backBlocked(event.getPlayer(), event.getTo())) {
+            event.setCancelled(true);
+        }
+    }
+
+    private boolean takeBackRequest(Player player, Location target, boolean providerWarmup) {
+        UUID id = player.getUniqueId();
+        BackRequest request = backRequests.get(id);
+        return request != null && (request.personal || providerWarmup)
+                && request.destination.equals(target) && backRequests.remove(id, request);
+    }
+
+    private static final class BackRequest {
+        final Location destination;
+        final boolean personal;
+
+        BackRequest(Location destination, boolean personal) {
+            this.destination = destination;
+            this.personal = personal;
+        }
+    }
+
+    private boolean backBlocked(Player player, Location destination) {
         FPlayer fPlayer = FPlayers.getInstance().getByPlayer(player);
         Faction faction = Board.getInstance().getFactionAt(new FLocation(destination));
-        if (fPlayer == null || faction == null) return;
-        if (faction.getId().equals(fPlayer.getFactionId())) return;
-
-        event.setCancelled(true);
+        return fPlayer != null && faction != null && !faction.getId().equals(fPlayer.getFactionId());
     }
 
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        backTeleports.remove(event.getPlayer().getUniqueId());
+    private void unregisterListeners() {
+        HandlerList.unregisterAll(this);
+        if (backListener != null) HandlerList.unregisterAll(backListener);
+        backRequests.clear();
     }
 
-    static boolean isBackCommand(String message) {
-        if (message == null) return false;
+    static String commandLabel(String message) {
+        if (message == null || !message.startsWith("/")) return "";
 
-        String normalized = message.trim().toLowerCase(Locale.ROOT);
-        int separator = -1;
-        for (int index = 0; index < normalized.length(); index++) {
-            if (!Character.isWhitespace(normalized.charAt(index))) continue;
-
-            separator = index;
-            break;
-        }
-        String command = separator < 0 ? normalized : normalized.substring(0, separator);
-        return command.equals("/back");
+        int end = 1;
+        while (end < message.length() && !Character.isWhitespace(message.charAt(end))) end++;
+        return message.substring(1, end).toLowerCase(Locale.ROOT);
     }
 
     @Override
@@ -118,6 +166,11 @@ final class BukkitEssentialsIntegration implements EssentialsIntegration, Listen
     }
 
     @Override
+    public Location getBackLocation(Player player, boolean hasArguments) {
+        return delegate.getBackLocation(player, hasArguments);
+    }
+
+    @Override
     public Collection<EssentialsHome> getOnlineHomes() {
         return delegate.getOnlineHomes();
     }
@@ -128,34 +181,57 @@ final class BukkitEssentialsIntegration implements EssentialsIntegration, Listen
     }
 
     @Override
+    public boolean deleteHomeIfUnchanged(EssentialsHome expected) {
+        return delegate.deleteHomeIfUnchanged(expected);
+    }
+
+    @Override
     public String getIntegrationName() {
         return delegate.getIntegrationName();
     }
 
     @Override
     public void run() {
-        if (!AtlasConfig.getInstance().getFaction().isAntiEnemySetHome()) return;
+        long scan = ++scanNumber;
+        if (!AtlasConfig.getInstance().getFaction().isAntiEnemySetHome()) {
+            verifiedHomes.clear();
+            return;
+        }
 
-        long now = System.currentTimeMillis();
+        // Only online owners can have a confirmed missing home. Keep offline deadlines until they return.
+        Map<UUID, Map<String, Location>> previous = new HashMap<>();
+        for (Player owner : Bukkit.getOnlinePlayers()) {
+            if (!owner.isOnline()) continue;
+            UUID id = owner.getUniqueId();
+            Map<String, Location> homes = verifiedHomes.remove(id);
+            if (homes != null) previous.put(id, homes);
+        }
 
-        for (EssentialsHome externalHome : delegate.getOnlineHomes()) {
-            Location location = externalHome.getLocation();
-            if (location == null || location.getWorld() == null) continue;
-
+        for (EssentialsHome home : delegate.getOnlineHomes()) {
+            Location location = home.getLocation();
+            if (location.getWorld() == null) continue;
+            Location prior = previous.getOrDefault(home.getOwnerId(), Collections.emptyMap()).get(home.getName());
             FactionsPlugin.getInstance().getTaskScheduler().runAtLocation(
-                    "essentials-home-protection-" + externalHome.getOwnerId(),
+                    "essentials-home-protection-" + home.getOwnerId(),
                     location,
-                    () -> inspectHome(externalHome, now)
+                    () -> inspectHome(home, prior, scan)
             );
         }
     }
 
-    private void inspectHome(EssentialsHome externalHome, long now) {
+    private void inspectHome(EssentialsHome externalHome, Location prior, long scan) {
+        if (scan != scanNumber || !AtlasConfig.getInstance().getFaction().isAntiEnemySetHome()) return;
+
         UUID ownerId = externalHome.getOwnerId();
         String homeName = externalHome.getName();
         Location location = externalHome.getLocation();
 
-        FPlayer fPlayer = FPlayers.getInstance().getByOfflinePlayer(Bukkit.getOfflinePlayer(ownerId));
+        Player owner = Bukkit.getPlayer(ownerId);
+        if (owner == null || !owner.isOnline()) {
+            if (location.equals(prior)) rememberHome(ownerId, homeName, prior);
+            return;
+        }
+        FPlayer fPlayer = FPlayers.getInstance().getByPlayer(owner);
         Faction faction = Board.getInstance().getFactionAt(new FLocation(location));
         if (fPlayer == null || faction == null) return;
 
@@ -164,14 +240,20 @@ final class BukkitEssentialsIntegration implements EssentialsIntegration, Listen
             return;
         }
 
+        long now = GameTime.millis();
         Long detectedAt = MiscData.getHomeDetectedAt(ownerId, homeName);
-        if (detectedAt == null) {
+        if (detectedAt == null || !location.equals(prior)) {
             MiscData.markHome(ownerId, homeName, now);
+        } else if (now - detectedAt >= AtlasConfig.getInstance().getFaction().getTemporaryHomeExpiration()
+                && delegate.deleteHomeIfUnchanged(externalHome)) {
+            MiscData.removeHome(ownerId, homeName);
             return;
         }
+        rememberHome(ownerId, homeName, location);
+    }
 
-        if (now - detectedAt < AtlasConfig.getInstance().getFaction().getTemporaryHomeExpiration()) return;
-        if (delegate.deleteHome(ownerId, homeName)) MiscData.removeHome(ownerId, homeName);
+    private void rememberHome(UUID ownerId, String name, Location location) {
+        verifiedHomes.computeIfAbsent(ownerId, ignored -> new ConcurrentHashMap<>()).put(name, location);
     }
 
     @Override
@@ -180,8 +262,9 @@ final class BukkitEssentialsIntegration implements EssentialsIntegration, Listen
             homeProtectionTask.cancel();
         } finally {
             try {
-                HandlerList.unregisterAll(this);
-                backTeleports.clear();
+                unregisterListeners();
+                scanNumber++;
+                verifiedHomes.clear();
             } finally {
                 delegate.close();
             }

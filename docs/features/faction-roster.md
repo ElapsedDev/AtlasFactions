@@ -11,9 +11,11 @@ The roster holds places on the team. A leader can reserve a spot before the play
 
 ![Two occupied roster slots with Rowan’s entry highlighted.](../assets/gameplay/faction-roster.png)
 
-**Recruit a teammate.** Run `/f roster add River`, then `/f invite River`. River runs `/f join Ember` if the faction tag is Ember. Outside grace, the join handler checks roster membership even for an open faction.
+**Recruit a teammate.** Run `/f roster add River`, then `/f invite River`. River runs `/f join Ember` if the faction tag is Ember. With the roster enabled, regular recruits need a spot outside grace even in an open faction. [Invited alts](alternate-accounts.md) use separate slots.
 
-**Owner settings.** Enable `commands.roster` in `factions.yml`. In `menus.yml`, the rotation cooldown is in milliseconds. The bundled value is 24 hours. The `roster-menu` section controls the player entry and its description.
+**Full factions.** The separate `factionMemberLimit` in `conf.json` defaults to `0` (unlimited). At the limit, a rostered player can replace an offline member when the roster is enabled. The leader is protected. If the roster is off, an ordinary join cannot replace anyone.
+
+**Owner settings.** Set `commands.roster` to false in `factions.yml` and restart to remove the roster requirement for both invitations and joining. Closed factions still require an invitation. In `menus.yml`, the rotation cooldown is in milliseconds. The bundled value is 24 hours. The `roster-menu` section controls the player entry and its description.
 
 ```yaml
 # menus.yml

@@ -143,7 +143,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
     protected boolean open;
     @Getter @Setter
     protected boolean altOpen;
-    @Getter @Setter
+    @Setter
     protected boolean shieldActive;
     @Getter
     protected boolean raidTimerActive;
@@ -259,6 +259,11 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
                 >= AtlasConfig.getInstance().getMenu().getRosterRotationCooldown();
     }
 
+    @Override
+    public boolean isShieldActive() {
+        return shieldActive && AtlasConfig.getInstance().getMenu().isShieldsEnabled();
+    }
+
     public boolean isShieldPending() {
         return !((GameTime.millis() - shieldCreation)
                 >= AtlasConfig.getInstance().getMenu().getShieldPendingTime());
@@ -335,13 +340,15 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
         // Calculate outside the shared lock. Two regions can be starting raids against
         // different defenders with the same attacker, so commit both links together.
-        FactionValue value = ValueData.get(id);
+        if (!AtlasConfig.getInstance().getRaid().isEnabled()) return false;
+        FactionValue value = AtlasConfig.getInstance().getFactionTop().isEnabled() ? ValueData.get(id) : null;
         double openingValue = value == null || !value.isVerified()
                 ? FactionRaidAction.UNAVAILABLE : value.calculate();
         Factions factions = Factions.getInstance();
         synchronized (factions) {
-            int initialPhase = AtlasConfig.getInstance().getRaid().getDefaultPhase();
-            if (initialPhase <= 0 || raidTimerActive || raider.isCurrentlyRaiding()
+            RaidSettings settings = AtlasConfig.getInstance().getRaid();
+            int initialPhase = settings.getDefaultPhase();
+            if (!settings.isEnabled() || initialPhase <= 0 || raidTimerActive || raider.isCurrentlyRaiding()
                     || factions.getFactionById(id) != this || factions.getFactionById(raider.getId()) != raider) return false;
 
             raidValue = value != null && value.isVerified() && ValueData.get(id) == value
@@ -361,7 +368,7 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
             if (!raidTimerActive) return;
             long now = GameTime.millis();
             RaidSettings settings = AtlasConfig.getInstance().getRaid();
-            if (!RaidTimer.at(settings, raidTimerStart, now).isPresent()) return;
+            if (!settings.isEnabled() || !RaidTimer.at(settings, raidTimerStart, now).isPresent()) return;
             raidTimerStart = now;
             phase = settings.getDefaultPhase();
         }
@@ -636,15 +643,15 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
         rules = newRule;
     }
 
-    public void depositTNT(long amt) {
+    public synchronized void depositTNT(long amt) {
         tnt += amt;
     }
 
-    public void withdrawTNT(long amt) {
+    public synchronized void withdrawTNT(long amt) {
         tnt -= amt;
     }
 
-    public long getTNT() {
+    public synchronized long getTNT() {
         return tnt;
     }
 

@@ -215,6 +215,29 @@ class CompetitiveScansMockTest {
     }
 
     @Test
+    void disablingTopDuringALoadReleasesTheLeaseWithoutScanningOrRetrying() {
+        World world = server.addSimpleWorld("unavailable");
+        CompletableFuture<PlatformRuntime.ChunkLease> pending = new CompletableFuture<>();
+        AtomicInteger requests = new AtomicInteger();
+        AtomicInteger released = new AtomicInteger();
+        new FactionValueCheck(faction, (requested, x, z, generate) -> {
+            requests.incrementAndGet();
+            return pending;
+        });
+        server.getScheduler().performTicks(6);
+        assertEquals(1, requests.get());
+
+        ConfigurationTestFiles.set(FactionsPlugin.getInstance(), "factions.yml", "factiontop-settings.enabled", false);
+        AtlasConfig.getInstance().reload();
+        pending.complete(new PlatformRuntime.ChunkLease(world.getChunkAt(1, 2), released::incrementAndGet));
+        assertEquals(1, released.get());
+        server.getScheduler().performTicks(30);
+        assertEquals(1, requests.get());
+        assertSame(previous, ValueData.get(faction.getId()));
+        assertEquals(500, previous.getLastCheckValue());
+    }
+
+    @Test
     void slowChunkLoadsRespectTheOutstandingLimitAcrossTicks() {
         ConfigurationTestFiles.set(FactionsPlugin.getInstance(), "factions.yml", "factiontop-settings.chunks-per-tick", 1);
         AtlasConfig.getInstance().reload();

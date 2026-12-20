@@ -8,6 +8,8 @@ Use the chest for shared items and the vault menu for balances. Leaders can gran
 | `/f vault` | Choose the money, experience, or TNT balance. Each has its own transfer controls and corresponding commands. |
 | `/f invsee <player>` | Inspect an online teammate's inventory when authorized. |
 
+The inventory view checks `INVENTORY_SEE` on each refresh. It clears and closes if you lose access, either player leaves the faction or the teammate disconnects. Set `commands.inventory-see` to false in `factions.yml` to disable inspection.
+
 ![Ember’s shared chest has nine empty slots above the player’s personal inventory.](../assets/gameplay/faction-chest-and-vaults.png)
 
 The chest title uses `chest-settings.title` in `factions.yml`. After a faction rename or a title
@@ -16,9 +18,19 @@ on the next open after all viewers close it. Chest records continue under the sa
 
 ## Access and records
 
-The chest checks access again on clicks and drags into shared slots. If a member loses
+Set `commands.chest` to false in `factions.yml` to turn off access without losing items. The chest checks access again on clicks and drags into shared slots. If a member loses
 access while the chest is open, the next such action is cancelled and the chest closes.
-The admin bypass preview opened with `/f chest <faction>` is read-only.
+The admin bypass preview opened with `/f chest <faction>` is read-only. It clears and closes
+on the next refresh if bypass ends, the chest is disabled or its size changes.
+After a storage upgrade, reopen the preview to see the new slots.
+
+The vault selector and the money, experience and TNT screens check your faction,
+the `VAULT` action and `commands.vault` on refresh and before acting on a click.
+If you lose access, the menu closes without moving funds or items. Direct transfer
+commands keep their own permission checks.
+
+Disabling `commands.tnt-vault` closes open TNT balance views on refresh and removes TNT
+from the selector. Money and experience remain available under their own settings.
 
 Taking half of nine diamonds records five. Swapping stacks records the withdrawal and
 deposit separately. Dragging across both inventories records only the items added to

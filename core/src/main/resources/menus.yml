@@ -268,6 +268,7 @@ dashboard:
       perk-cooldown: "&cPerk changes are on cooldown"
       perk-raid: "&cCannot change perks during a raid"
       perk-restricted: "&cPerk activation is restricted here"
+      perk-view-only: "&7View only &8· &7Check your role and permissions"
       requires-achievement: "Achievement required"
       max-level: "Maximum level"
       fish: "Fish caught"
@@ -409,6 +410,14 @@ dashboard:
     no-checks:
       material: PAPER
       title: "&7No recorded checks"
+    no-achievements:
+      material: PAPER
+      title: "&7No matching achievements"
+      lore: ["&7Use &f/f achievements &7to see all visible goals"]
+    no-active-perks:
+      material: PAPER
+      title: "&7No active perks"
+      lore: ["&7Use &f/f perks &7to check available slots"]
     empty:
       material: PAPER
       title: "&7No members to display"
@@ -1114,8 +1123,9 @@ log-settings:
 # Faction Upgrade Settings
 #
 upgrade-settings:
+  # Set false to stop purchases and passive bonuses without reducing existing storage limits.
   enabled: true
-  vault: true # default is points
+  vault: true # true charges the buyer through Vault, false spends faction points
   upgrade-menu:
     title: "&6Upgrade Menu"
     rows: 4
@@ -1879,6 +1889,8 @@ vault-settings:
 # Faction Raid Timer Settings
 #
 raidtimer-settings:
+  # Existing timers finish without renewal when this is turned off.
+  enabled: true
   raid-controler-item:
     title: "&r"
     lore:
@@ -2007,6 +2019,8 @@ strike-settings:
 # Faction Shield Settings
 #
 shield-settings:
+  # Set false to stop selection and protection while keeping saved schedules.
+  enabled: true
   pending-time: 60000
   shield-confirm:
     title: "&e&lCONFIRM SHIELD CHANGE"

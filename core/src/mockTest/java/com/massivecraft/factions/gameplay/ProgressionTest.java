@@ -269,6 +269,23 @@ class ProgressionTest extends GameplayTest {
     }
 
     @Test
+    void pausedMissionsKeepProgressAndLeaveIndependentQuestCreditEnabled() {
+        ConfigurationTestFiles.set(plugin, "factions.yml", "commands.missions", false);
+        enable();
+        startMission(MissionType.FISH, List.of());
+        Mission mission = faction.getMissionStatus();
+        new MissionBukkitListener().onFishEvent(new PlayerFishEvent(alice, alice,
+                new FishHookMock(server, UUID.randomUUID()), PlayerFishEvent.State.CAUGHT_FISH));
+        assertSame(mission, faction.getMissionStatus());
+        assertEquals(0, mission.getCurrentStatus());
+        assertEquals(2, view(alice).getXp());
+        ConfigurationTestFiles.set(plugin, "factions.yml", "commands.missions", true);
+        AtlasConfig.getInstance().reload();
+        assertTrue(MissionProgress.contribute(alice, MissionType.FISH, 1));
+        assertNull(faction.getMissionStatus());
+    }
+
+    @Test
     void catchAndMissionShareEligibilityEvenWhenTheCatchAloneUnlocksTheQuest() {
         set("levels", List.of(Map.of("name", "Fishers", "xp", 2, "points", 0)));
         enable();

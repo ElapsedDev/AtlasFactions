@@ -13,18 +13,15 @@ import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import org.bukkit.Material;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
 
 import java.text.NumberFormat;
 import java.util.Locale;
 
 public class CmdTntWithdraw extends FCommand {
 
-    private NumberFormat numberFormat;
-
     public CmdTntWithdraw() {
         super();
-
-        this.numberFormat = NumberFormat.getNumberInstance(Locale.US);
 
         addAlias("withdraw");
         addAlias("w");
@@ -55,27 +52,35 @@ public class CmdTntWithdraw extends FCommand {
             return;
         }
 
-        if (context.faction.getTNT() < amount) {
+        int delivered;
+        synchronized (context.faction) {
+            delivered = context.faction.getTNT() < amount ? -1 : deliver(context.player.getInventory(), amount);
+            if (delivered > 0) context.faction.withdrawTNT(delivered);
+        }
+        if (delivered < 0) {
             TL.COMMAND_VAULT_TNT_NOT_ENOUGH.send(context.player);
             return;
-        }
-
-        // addItem can return leftovers. Debit only what fit in storage slots.
-        int delivered = 0;
-        while (delivered < amount) {
-            int batch = Math.min(amount - delivered, Material.TNT.getMaxStackSize());
-            int leftover = context.player.getInventory().addItem(new ItemStack(Material.TNT, batch))
-                    .values().stream().mapToInt(ItemStack::getAmount).sum();
-            delivered += batch - leftover;
-            if (leftover > 0) break;
         }
         if (delivered == 0) {
             TL.COMMAND_VAULT_TNT_INVENTORY_FULL.send(context.player);
             return;
         }
-        context.faction.withdrawTNT(delivered);
-        TL.COMMAND_VAULT_TNT_WITHDRAW.send(context.player, new Refactor("<amount>", numberFormat.format(delivered)));
+        TL.COMMAND_VAULT_TNT_WITHDRAW.send(context.player,
+                new Refactor("<amount>", NumberFormat.getNumberInstance(Locale.US).format(delivered)));
         Records.getInstance().addRecord(context.faction, FactionAction.BANK, new FactionBankAction(context.player, delivered, false, FactionBankAction.Type.TNT));
+    }
+
+    private int deliver(PlayerInventory inventory, int amount) {
+        // Bukkit can return leftovers. Only debit items that reached storage slots.
+        int delivered = 0;
+        while (delivered < amount) {
+            int batch = Math.min(amount - delivered, Material.TNT.getMaxStackSize());
+            int leftover = inventory.addItem(new ItemStack(Material.TNT, batch))
+                    .values().stream().mapToInt(ItemStack::getAmount).sum();
+            delivered += batch - leftover;
+            if (leftover > 0) break;
+        }
+        return delivered;
     }
 
     @Override

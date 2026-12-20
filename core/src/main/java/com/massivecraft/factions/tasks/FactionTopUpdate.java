@@ -38,7 +38,7 @@ public class FactionTopUpdate {
     }
 
     private synchronized void begin() {
-        if (updating) return;
+        if (updating || !AtlasConfig.getInstance().getFactionTop().isEnabled()) return;
 
         factionQueue.clear();
         factionQueue.addAll(Factions.getInstance().getAllFactions());
@@ -67,6 +67,10 @@ public class FactionTopUpdate {
 
     private synchronized void advance() {
         if (!updating) return;
+        if (!AtlasConfig.getInstance().getFactionTop().isEnabled()) {
+            clear();
+            return;
+        }
 
         Faction faction;
 

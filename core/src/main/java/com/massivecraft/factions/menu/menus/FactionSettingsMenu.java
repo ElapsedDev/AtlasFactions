@@ -38,10 +38,18 @@ public class FactionSettingsMenu extends Menu {
     }
 
 
+    private boolean available(FactionSettings setting) {
+        return setting != FactionSettings.SPAWNER_MONITOR || AtlasConfig.getInstance().getFaction().isSpawnerMonitorCommand();
+    }
+
     public void init() {
 
         for (MenuEntry.Item entry : AtlasConfig.getInstance().getMenu().getPlayerSettings()) {
             FactionSettings setting = FactionSettings.valueOf(entry.getId());
+            if (!available(setting)) {
+                removeItem(entry.getSlot());
+                continue;
+            }
             boolean status = fPlayer.getSetting(setting);
 
             ItemStack itemStack = ItemLibrary.getInstance().create(
@@ -50,6 +58,7 @@ public class FactionSettingsMenu extends Menu {
             );
 
             setItem(entry.getSlot(), itemStack, event -> {
+                if (!available(setting)) return;
                 fPlayer.toggleSetting(setting);
                 TL.COMMAND_SETTINGS_CHANGED.send(player, new Refactor("<setting>", setting.name()), new Refactor("<status>", fPlayer.getSetting(setting) ? "&aEnabled" : "&cDisabled"));
                 init();

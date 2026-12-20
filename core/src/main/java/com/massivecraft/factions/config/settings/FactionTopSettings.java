@@ -14,6 +14,9 @@ import java.util.Map;
 @Getter
 public final class FactionTopSettings {
 
+    @ConfigValue(value = "factiontop-settings.enabled", file = "factions.yml")
+    private boolean enabled = true;
+
     @ConfigValue(value = "factiontop-settings.entries", file = "factions.yml")
     private int entries = 10;
 

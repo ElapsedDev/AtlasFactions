@@ -384,6 +384,9 @@ def verifyIntegrationProviders = { ZipFile archive ->
     integrationProviders.each { contract, implementations ->
         String descriptor = 'META-INF/services/com.massivecraft.factions.integration.' + contract
         Set expected = implementations.findAll { provider, module -> enabledAdapters.contains(module) }.keySet()
+        if (contract == 'EssentialsIntegrationProvider' && expected.isEmpty()) {
+            throw new GradleException('Both distribution profiles must include the EssentialsX 2 adapter')
+        }
         def entry = archive.getEntry(descriptor)
         Set actual = entry == null ? [] as Set : archive.getInputStream(entry).withCloseable { input ->
             input.getText('UTF-8').readLines().collect { it.trim() }.findAll { !it.isEmpty() } as Set

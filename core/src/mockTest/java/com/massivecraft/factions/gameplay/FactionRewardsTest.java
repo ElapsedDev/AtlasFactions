@@ -142,6 +142,41 @@ class FactionRewardsTest extends GameplayTest {
     }
 
     @Test
+    void emptyRewardFiltersPointToTheUnfilteredMenus() {
+        enable();
+        dispatch(leader, "perks active");
+        Menu menu = Menu.getMenu(leader);
+        int center = (menu.getInventory().getSize() - 9) / 2;
+        assertTrue(title(center).contains("No active perks"), title(center));
+        assertTrue(perkLore(menu, center).contains("/f perks"));
+        assertFalse(menu.execute(center, null));
+
+        dispatch(leader, "achievements completed");
+        assertTrue(title(center).contains("No matching achievements"), title(center));
+        dispatch(leader, "achievements");
+        assertTrue(title(0).contains("Bronze"));
+    }
+
+    @Test
+    void unlockedPerksExplainViewOnlyAccessAndRespectPermissionChanges() {
+        set("perks.slots", List.of(1));
+        set("perks.entries", List.of(Map.of("id", "watch", "name", "Watch", "category", "Defense",
+                "minimum-level", 0, "effect", "check-xp", "bonus", 20)));
+        enable();
+        dispatch(recruit, "perks");
+        assertBlocked(Menu.getMenu(recruit), 0, "View only");
+
+        leader.addAttachment(plugin, Permission.PERKS_MANAGE.node, false);
+        dispatch(leader, "perks");
+        Menu menu = Menu.getMenu(leader);
+        assertBlocked(menu, 0, "View only");
+        leader.addAttachment(plugin, Permission.PERKS_MANAGE.node, true);
+        menu.menuUpdate().run();
+        assertTrue(perkLore(menu, 0).contains("Click to activate"));
+        assertFalse(perkLore(menu, 0).contains("View only"));
+    }
+
+    @Test
     void cooldownRaidAndSeasonApplyToCommandsAndOnlyAcceptedActionsGetBoosted() {
         enable();
         dispatch(leader, "perks activate watchtower");

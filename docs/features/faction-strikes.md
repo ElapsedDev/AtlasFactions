@@ -1,5 +1,7 @@
 # Faction strikes
 
+Set `commands.strikes` to false in `factions.yml` to close strike commands and prevent menu removals. The faction keeps its existing records.
+
 Staff can record a reason for a faction strike. Authorized users can review the faction's strike history.
 
 | Command | What it does |

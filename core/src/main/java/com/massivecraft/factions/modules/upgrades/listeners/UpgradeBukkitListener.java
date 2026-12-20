@@ -3,6 +3,7 @@ package com.massivecraft.factions.modules.upgrades.listeners;
 import com.massivecraft.factions.Board;
 import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.util.MathUtility;
 import com.massivecraft.factions.modules.upgrades.FactionUpgrade;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
@@ -36,6 +37,7 @@ public class UpgradeBukkitListener implements Listener {
 
     @EventHandler
     public void onBlockGrowth(BlockGrowEvent event) {
+        if (!AtlasConfig.getInstance().getUpgrade().isEnabled()) return;
 
         Block block = event.getBlock();
 
@@ -52,6 +54,7 @@ public class UpgradeBukkitListener implements Listener {
 
     @EventHandler
     public void onExpDrop(EntityDeathEvent event) {
+        if (!AtlasConfig.getInstance().getUpgrade().isEnabled()) return;
 
         Entity entity =  event.getEntity();
 
@@ -71,6 +74,7 @@ public class UpgradeBukkitListener implements Listener {
 
     @EventHandler
     public void onWaterRedstone(BlockFromToEvent event) {
+        if (!AtlasConfig.getInstance().getUpgrade().isEnabled()) return;
 
         Block block = event.getToBlock();
 
@@ -85,6 +89,7 @@ public class UpgradeBukkitListener implements Listener {
 
     @EventHandler
     public void onCreatureSpawnEvent(SpawnerSpawnEvent event) {
+        if (!AtlasConfig.getInstance().getUpgrade().isEnabled()) return;
 
         if (event.isCancelled()) return;
 

@@ -46,6 +46,12 @@ public class CornerMenu extends Menu {
     }
 
     public void init() {
+        if (!AtlasConfig.getInstance().getFaction().isCornersCommand()) {
+            getInventory().clear();
+            clearExecutors();
+            return;
+        }
+
 
         MenuSettings settings = AtlasConfig.getInstance().getMenu();
         int backButtonSlot = settings.getCornerBackSlot();

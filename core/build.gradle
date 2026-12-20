@@ -283,7 +283,7 @@ tasks.register('mockTest', Test) {
                           'commands.CommandRoutingTest.registrationMatchesTheReviewedCommandList'],
         testGameplay   : ['gameplay.*', 'CompetitiveClaimsMockTest', 'RaidGameplayMockTest',
                           'commands.misc.CompetitiveRankingMockTest', 'listeners.*', 'menu.*',
-                          'tasks.*', 'integration.spawners.*', 'MockBukkitPlayerStateTest']
+                          'tasks.*', 'integration.spawners.*', 'integration.essentials.*', 'MockBukkitPlayerStateTest']
 ].each { taskName, patterns ->
     tasks.register(taskName, Test) {
         group = 'verification'

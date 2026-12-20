@@ -47,6 +47,7 @@ public class FactionValueCheck implements Runnable {
 
     private static final int MAX_ATTEMPTS = 2;
 
+    private final AtlasConfig config = AtlasConfig.getInstance();
     private final Faction faction;
     private final CompatibilityAdapter compatibility;
     private final PlatformRuntime.ChunkLoader chunkLoader;
@@ -89,7 +90,16 @@ public class FactionValueCheck implements Runnable {
     @Override
     public synchronized void run() {
 
-        if (!isActive()) return;
+        if (task == null || task.isCancelled()) return;
+        if (!config.getFactionTop().isEnabled()) {
+            // Let existing callbacks release their leases before retiring this scan.
+            if (pendingChunks == 0) {
+                task.cancel();
+                task = null;
+                FactionTopUpdate.next(false);
+            }
+            return;
+        }
         if (queueChunks.isEmpty()) {
             if (pendingChunks == 0) finishUpdate();
             return;
@@ -279,7 +289,7 @@ public class FactionValueCheck implements Runnable {
     }
 
     private synchronized boolean isActive() {
-        return task != null && !task.isCancelled();
+        return task != null && !task.isCancelled() && config.getFactionTop().isEnabled();
     }
 
     private void processTileEntities(Chunk chunk) {
@@ -330,7 +340,7 @@ public class FactionValueCheck implements Runnable {
 
     private void beginAttempt() {
         attempt++;
-        settings = AtlasConfig.getInstance().getFactionTop();
+        settings = config.getFactionTop();
         missingChunks = 0;
         failedChunks = 0;
         successfulChunks = 0;
@@ -346,7 +356,7 @@ public class FactionValueCheck implements Runnable {
         if (stillExists) {
             boolean complete = successfulChunks == plannedChunks.size() && failedChunks == 0 && missingChunks == 0;
             if (complete) factionValue.setLastCheckValue(factionValue.calculate());
-            boolean unchanged = settings == AtlasConfig.getInstance().getFactionTop()
+            boolean unchanged = settings == config.getFactionTop()
                     && plannedChunks.equals(ownedChunks());
             if (unchanged && complete) {
                 factionValue.setLastCheckTimeStamp(GameTime.millis());
@@ -355,7 +365,7 @@ public class FactionValueCheck implements Runnable {
                     if (factions.getFactionById(faction.getId()) == faction) {
                         ValueData.put(faction.getId(), factionValue);
                         // A concurrent reload can finish invalidating the old scores just before this put.
-                        if (settings != AtlasConfig.getInstance().getFactionTop()) factionValue.setScanIncomplete(true);
+                        if (settings != config.getFactionTop()) factionValue.setScanIncomplete(true);
                     }
                 }
             } else {

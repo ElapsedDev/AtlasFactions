@@ -57,6 +57,23 @@ class FactionChestTest extends GameplayTest {
     }
 
     @Test
+    void disablingTheChestBlocksOpenViewsAndKeepsItemsForReactivation() {
+        dispatch(leader, "chest");
+        Inventory chest = leader.getOpenInventory().getTopInventory();
+        chest.setItem(0, new ItemStack(Material.DIAMOND, 3));
+        ConfigurationTestFiles.set(plugin, "factions.yml", "commands.chest", false);
+        AtlasConfig.getInstance().reload();
+        assertTrue(click(0, ClickType.LEFT, InventoryAction.PICKUP_ALL).isCancelled());
+        leader.closeInventory();
+        dispatch(leader, "chest");
+        assertNotSame(chest, leader.getOpenInventory().getTopInventory());
+        ConfigurationTestFiles.set(plugin, "factions.yml", "commands.chest", true);
+        AtlasConfig.getInstance().reload();
+        dispatch(leader, "chest");
+        assertEquals(new ItemStack(Material.DIAMOND, 3), leader.getOpenInventory().getTopInventory().getItem(0));
+    }
+
+    @Test
     void renameKeepsTheContentsAndLogsWithdrawalsUnderTheNewTag() {
         dispatch(leader, "chest");
         Inventory chest = leader.getOpenInventory().getTopInventory();

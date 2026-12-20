@@ -1,9 +1,10 @@
 package com.massivecraft.factions.menu.menus;
 
-import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.commands.CommandContext;
+import com.massivecraft.factions.commands.misc.CmdMission;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.settings.MenuEntry;
 import com.massivecraft.factions.config.settings.MenuSettings;
@@ -31,9 +32,8 @@ import java.util.concurrent.ThreadLocalRandom;
 
 public class MissionMenu extends Menu {
 
-    private Player player;
-    private FPlayer fPlayer;
-    private Faction faction;
+    private final Player player;
+    private final Faction faction;
 
     private ItemStack[] contents = new ItemStack[0];
     private List<MenuEntry.Mission> missions = Collections.emptyList();
@@ -51,8 +51,7 @@ public class MissionMenu extends Menu {
         );
 
         this.player = player;
-        this.fPlayer = FPlayers.getInstance().getByPlayer(player);
-        this.faction = this.fPlayer.getFaction();
+        this.faction = FPlayers.getInstance().getByPlayer(player).getFaction();
         rows = AtlasConfig.getInstance().getMenu().getMissionRows();
         reloadMissions(AtlasConfig.getInstance().getMenu());
 
@@ -69,6 +68,14 @@ public class MissionMenu extends Menu {
             }
             itemIndex++;
         }
+    }
+
+    private boolean canChangeMission(MenuSettings settings) {
+        if (!player.isOnline() || AtlasConfig.getInstance().getMenu() != settings) return false;
+        CommandContext context = new CommandContext(player, Collections.emptyList(), "mission");
+        CmdMission command = FactionsPlugin.getInstance().getBaseCommand().cmdMission;
+        return context.faction == faction && command.isEnabled(context)
+                && command.requirements.computeRequirements(context, false);
     }
 
     public void init() {
@@ -90,6 +97,7 @@ public class MissionMenu extends Menu {
                         : createMissionItem(entry, mission, true);
 
                 setItem(settings.getMissionDisableSlot(), ItemLibrary.getInstance().create(ItemIcons.MISSION_DISABLE), event -> {
+                    if (!canChangeMission(settings)) return;
                     faction.setMissionStatus(null);
                     faction.setMissionType(null);
                     TL.COMMAND_MISSION_DISABLED.send(player);
@@ -104,7 +112,7 @@ public class MissionMenu extends Menu {
 
             setItem(settings.getMissionRandomSlot(), itemStack, event -> {
 
-                if (faction.getMissionType() != null) return;
+                if (!canChangeMission(settings) || faction.getMissionType() != null) return;
 
                 if (spinning) return;
                 if (contents.length == 0) return;
@@ -138,6 +146,7 @@ public class MissionMenu extends Menu {
                         counter + 20L,
                         () -> {
 
+                            if (!canChangeMission(settings) || faction.getMissionType() != null) return;
                             fillEmptyBypass(XMaterial.GRAY_STAINED_GLASS_PANE.parseItem());
 
                             int key = MathUtility.randomInteger(0, contents.length - 1);
@@ -201,7 +210,7 @@ public class MissionMenu extends Menu {
 
                 setItem(entry.getSlot(), itemStack, event -> {
 
-                    if (faction.getMissionType() != null) return;
+                    if (!canChangeMission(settings) || faction.getMissionType() != null) return;
 
                     Mission mission = getMission(missionType, entry.getId(), requiredAmount, commands, entry.getTarget().split(":"));
 
@@ -211,6 +220,7 @@ public class MissionMenu extends Menu {
             }
 
             setItem(settings.getMissionDisableSlot(), ItemLibrary.getInstance().create(ItemIcons.MISSION_DISABLE), event -> {
+                if (!canChangeMission(settings)) return;
                 faction.setMissionStatus(null);
                 faction.setMissionType(null);
                 TL.COMMAND_MISSION_DISABLED.send(player);

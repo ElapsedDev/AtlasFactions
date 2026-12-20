@@ -2,6 +2,7 @@ package com.massivecraft.factions.listeners;
 
 import com.cryptomorin.xseries.XMaterial;
 import com.massivecraft.factions.compatibility.Compatibility;
+import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.elapsed.objects.RegionSelection;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
@@ -47,6 +48,7 @@ public class FactionRegionListener implements Listener {
 
     @EventHandler
     public void onRegionSelection(PlayerInteractEvent event) {
+        if (!AtlasConfig.getInstance().getFaction().isWandCommand()) return;
 
         Player player = event.getPlayer();
         Action action = event.getAction();

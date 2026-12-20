@@ -27,7 +27,8 @@ public class CmdAutoHelp extends FCommand {
         ArrayList<String> lines = new ArrayList<>(pcmd.helpLong);
 
         for (FCommand scmd : pcmd.subCommands) {
-            if (scmd.visibility == CommandVisibility.VISIBLE && scmd.requirements.computeRequirements(context, false)) {
+            if (scmd.isFeatureEnabled() && scmd.visibility == CommandVisibility.VISIBLE
+                    && scmd.requirements.computeRequirements(context, false)) {
                 lines.add(scmd.getUseageTemplate(context, true));
             }
             // TODO deal with other visibilities

@@ -1,15 +1,21 @@
 package com.massivecraft.factions.commands.defaults;
 
-import com.massivecraft.factions.*;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionData;
+import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
 import com.massivecraft.factions.event.FactionRenameEvent;
-import com.massivecraft.factions.modules.permissions.PermissableAction;
-import com.massivecraft.factions.structure.Permission;
-import com.massivecraft.factions.util.MiscUtil;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.modules.permissions.PermissableAction;
+import com.massivecraft.factions.structure.FactionTagReserve;
+import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.util.MiscUtil;
 import org.bukkit.Bukkit;
 
 import java.util.ArrayList;
@@ -39,6 +45,12 @@ public class CmdTag extends FCommand {
             return;
         }
 
+        FactionTagReserve reservation = FactionData.getInstance().getTagReservation(tag);
+        if (reservation != null && !context.player.getName().equalsIgnoreCase(reservation.getPlayer())) {
+            TL.COMMAND_RESERVE_RESERVED.send(context.player);
+            return;
+        }
+
         ArrayList<String> errors = MiscUtil.validateTag(tag);
 
         if (errors.size() > 0) {
@@ -55,6 +67,7 @@ public class CmdTag extends FCommand {
 
         String oldtag = context.faction.getTag();
         context.faction.setTag(tag);
+        if (reservation != null) FactionData.getInstance().removeReversedTag(reservation);
 
         // Inform
         for (FPlayer fplayer : FPlayers.getInstance().getOnlinePlayers()) {

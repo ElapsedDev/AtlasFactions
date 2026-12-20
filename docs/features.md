@@ -1,6 +1,6 @@
 # Atlas Factions handbook
 
-[New player walkthrough](players.md) · [Visual showcase](showcase.md) · [Server setup](install.md) · [Commands](commands.md) · [Permissions](permissions.md)
+[New player walkthrough](players.md) · [Visual showcase](showcase.md) · [Server setup](install.md) · [Feature toggles](feature-toggles.md) · [Commands](commands.md) · [Permissions](permissions.md)
 
 Choose a guide to see its in-game controls, commands, permissions and settings. The [screenshots](showcase.md) use sample factions on Paper 1.21.4, with optional features enabled where needed. The walkthrough below uses the bundled rules. [Download the printable handbook](AtlasFactions-Feature-Guide.pdf)
 
@@ -47,6 +47,6 @@ Stop the server, back up `plugins/Factions/`, and put one distribution JAR from 
 
 ### Optional plugins
 
-The default build includes adapters for Vault economy and permissions, LuckPerms 5, PlaceholderAPI 2, and WorldGuard 7. Install Vault and a compatible economy plugin for cash transfers. Install PlaceholderAPI for faction placeholders, or WorldGuard for region checks.
+The default build includes adapters for Vault economy and permissions, LuckPerms 5, PlaceholderAPI 2, WorldGuard 7 and [EssentialsX 2](integrations.md#essentialsx). Install each plugin separately. Cash transfers also require a compatible economy provider.
 
-The extended build adds adapters for WorldGuard 6, EssentialsX 2, CombatTagPlus, CoreProtect, PrinterMode, and three spawner plugins. Builders supply the matching APIs separately. In the source tree, see `docs/integrations.md` for the full list and `docs/dependencies.md` for build instructions.
+The extended build adds adapters for WorldGuard 6, CombatTagPlus, CoreProtect, PrinterMode and three spawner plugins. Builders supply the matching APIs separately. See the [adapter list](integrations.md) and [build instructions](dependencies.md).

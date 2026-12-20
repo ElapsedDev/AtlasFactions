@@ -3,12 +3,24 @@
 Open `plugins/Factions/` after the first successful start. Back up the directory and
 edit the file that owns the setting. Use spaces for indentation.
 
+See [Feature toggles](feature-toggles.md) for defaults, dependencies and how to turn off commands, tracking, rewards and integrations.
+
 | File | Ownership |
 | --- | --- |
 | `config.yml` | Plugin name, storage backend, and startup operations |
 | `factions.yml` | General faction gameplay, commands, faction-top values, help, and text layouts |
 | `menus.yml` | Complete menu-backed features and configured item definitions |
 | `messages.yml` | Player-facing `TL` message overrides |
+
+**Upgrading an existing server.** Review `commands.roster` and `commands.tnt-vault` in
+`factions.yml` and `upgrade-settings.enabled` in `menus.yml` before updating. A saved
+`false` now removes the roster requirement for joining, turns off the TNT vault or
+stops upgrade purchases and passive effects respectively. New switches default to
+`true`. Restart after changing startup command registration.
+
+With [EssentialsX](integrations.md#essentialsx) installed, both profiles now load the adapter. Check
+`anti-sethome.enabled` in `factions.yml` before starting the updated server. It defaults to
+`true` and allows expired EssentialsX homes on another faction's land to be removed.
 
 ## Enable levels and quests
 

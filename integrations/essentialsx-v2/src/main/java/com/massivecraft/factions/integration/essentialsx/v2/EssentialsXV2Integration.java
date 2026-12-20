@@ -10,6 +10,7 @@ import net.ess3.api.IUser;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
+import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.metadata.MetadataValue;
 
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiPredicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -87,14 +89,29 @@ public final class EssentialsXV2Integration implements EssentialsIntegration {
         if (player == null) return false;
 
         IUser user = essentials.getUser(player);
-        if (user != null && user.isVanished()) return true;
-        if (player.hasMetadata("vanished")) return true;
+        return (user != null && user.isVanished()) || hasVanishMetadata(player);
+    }
 
+    static boolean hasVanishMetadata(Player player) {
+        // EssentialsX leaves a false metadata value behind when a player becomes visible.
         for (MetadataValue metadata : player.getMetadata("vanished")) {
             if (metadata != null && metadata.asBoolean()) return true;
         }
 
         return false;
+    }
+
+    @Override
+    public Location getBackLocation(Player player, boolean hasArguments) {
+        IUser user = essentials.getUser(player);
+        if (user == null || (hasArguments && user.isAuthorized("essentials.back.others"))) return null;
+        Location last = user.getLastLocation();
+        return last == null ? null : last.clone();
+    }
+
+    @Override
+    public Listener createBackListener(BiPredicate<Player, Location> takeRequest, BiPredicate<Player, Location> blocked) {
+        return new BackTeleportListener(takeRequest, blocked);
     }
 
     @Override
@@ -130,12 +147,27 @@ public final class EssentialsXV2Integration implements EssentialsIntegration {
     }
 
     @Override
+    public boolean deleteHomeIfUnchanged(EssentialsHome expected) {
+        UUID ownerId = expected.getOwnerId();
+        IUser user = essentials.getUser(ownerId);
+        if (user == null || !user.getHomes().contains(expected.getName())) return false;
+        try {
+            if (!expected.getLocation().equals(user.getHome(expected.getName()))) return false;
+        } catch (Exception failure) {
+            throw new IntegrationException("Could not recheck EssentialsX home for player " + ownerId, failure);
+        }
+        return deleteHome(user, ownerId, expected.getName());
+    }
+
+    @Override
     public boolean deleteHome(UUID ownerId, String homeName) {
         if (ownerId == null || homeName == null || homeName.trim().isEmpty()) return false;
 
         IUser user = essentials.getUser(ownerId);
-        if (user == null) return false;
+        return user != null && deleteHome(user, ownerId, homeName);
+    }
 
+    private boolean deleteHome(IUser user, UUID ownerId, String homeName) {
         try {
             user.delHome(homeName);
             return true;

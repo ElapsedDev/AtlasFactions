@@ -1,20 +1,27 @@
 package com.massivecraft.factions.commands.roster;
 
-import com.massivecraft.factions.*;
+import com.massivecraft.factions.Conf;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.Faction;
+import com.massivecraft.factions.FactionsPlugin;
+import com.massivecraft.factions.Records;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRequirements;
 import com.massivecraft.factions.commands.FCommand;
 import com.massivecraft.factions.config.AtlasConfig;
-import com.massivecraft.factions.modules.records.FactionAction;
-import com.massivecraft.factions.modules.records.FactionRotationAction;
 import com.massivecraft.factions.event.FPlayerJoinEvent;
-import com.massivecraft.factions.persist.MemoryFPlayer;
-import com.massivecraft.factions.structure.Permission;
-import com.massivecraft.factions.modules.upgrades.UpgradeType;
+import com.massivecraft.factions.event.FPlayerLeaveEvent;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
+import com.massivecraft.factions.modules.records.FactionAction;
+import com.massivecraft.factions.modules.records.FactionRotationAction;
+import com.massivecraft.factions.modules.upgrades.UpgradeType;
+import com.massivecraft.factions.persist.MemoryFPlayer;
+import com.massivecraft.factions.structure.Permission;
+import com.massivecraft.factions.structure.Role;
 import org.bukkit.Bukkit;
 
+import java.util.UUID;
 import java.util.logging.Level;
 
 public class CmdJoin extends FCommand {
@@ -30,8 +37,6 @@ public class CmdJoin extends FCommand {
                 .build();
     }
 
-    boolean automated = true;
-
     @Override
     public void perform(CommandContext context) {
         Faction faction = context.argAsFaction(0);
@@ -40,10 +45,10 @@ public class CmdJoin extends FCommand {
             return;
         }
 
-        FPlayer fplayer = context.argAsBestFPlayerMatch(1, context.fPlayer, false);
+        FPlayer fplayer = context.args.size() > 1 ? context.argAsBestFPlayerMatch(1) : context.fPlayer;
+        if (fplayer == null) return;
         boolean samePlayer = fplayer == context.fPlayer;
         boolean bypassing = context.fPlayer.isAdminBypassing() || Permission.JOIN_ANY.has(context.sender, false);
-        boolean triggered = false;
 
         if (!samePlayer && !Permission.JOIN_OTHERS.has(context.sender, false) && !bypassing) {
             TL.COMMAND_JOIN_CANNOTFORCE.send(context.player);
@@ -60,15 +65,6 @@ public class CmdJoin extends FCommand {
             return;
         }
 
-        if (Conf.factionMemberLimit > 0 && faction.getFPlayers().size() >= getFactionMemberLimit(faction) && !bypassing) {
-            if (automated) {
-                triggered = true;
-            } else {
-                TL.COMMAND_JOIN_ATLIMIT.send(context.player, new Refactor("<faction>", faction.getTag(context.fPlayer)), new Refactor("<limit>", getFactionMemberLimit(faction)), new Refactor("<player>", fplayer.describeTo(context.fPlayer, false)));
-                return;
-            }
-        }
-
         if (fplayer.hasFaction() && !bypassing) {
             TL.COMMAND_JOIN_INOTHERFACTION.send(context.player, new Refactor("<player>", fplayer.describeTo(context.fPlayer, true)), new Refactor("<status>", (samePlayer ? "your" : "their")));
             return;
@@ -79,7 +75,7 @@ public class CmdJoin extends FCommand {
             return;
         }
 
-        if (!(faction.getOpen() || faction.isInvited(fplayer) || context.fPlayer.isAdminBypassing() || Permission.JOIN_ANY.has(context.sender, false))) {
+        if (!faction.getOpen() && !faction.isInvited(fplayer) && !bypassing) {
             TL.COMMAND_JOIN_REQUIRESINVITATION.send(context.player);
             if (samePlayer) {
                 TL.COMMAND_JOIN_ATTEMPTEDJOIN.send(faction, new Refactor("<player>", fplayer.describeTo(faction, true)));
@@ -87,56 +83,42 @@ public class CmdJoin extends FCommand {
             return;
         }
 
-        int altLimit = faction.getUpgrade(UpgradeType.ALTS).getExpansion();
-
-        if (altLimit > 0 && faction.getAltPlayers().size() >= altLimit && !faction.altInvited(context.fPlayer) && !bypassing) {
-            TL.COMMAND_JOIN_ATLIMIT.send(context.player, new Refactor("<faction>", faction.getTag(context.fPlayer)), new Refactor("<limit>", altLimit), new Refactor("<player>", fplayer.describeTo(context.fPlayer, false)));
+        boolean alt = faction.altInvited(fplayer);
+        boolean personalAlt = alt && samePlayer && !bypassing;
+        if (alt && !canAcceptAlt(context, personalAlt, true)) return;
+        if (!bypassing && atCapacity(faction, alt) && (alt || !canRotate(faction, fplayer))) {
+            TL.COMMAND_JOIN_ATLIMIT.send(context.player, new Refactor("<faction>", faction.getTag(context.fPlayer)),
+                    new Refactor("<limit>", memberLimit(faction, alt)), new Refactor("<player>", fplayer.describeTo(context.fPlayer, false)));
             return;
         }
 
         // Check for ban
-        if (!bypassing && faction.isBanned(context.fPlayer)) {
+        if (!bypassing && faction.isBanned(fplayer)) {
             TL.COMMAND_JOIN_BANNED.send(context.player, new Refactor("<faction>", faction.getTag(context.fPlayer)));
             return;
         }
 
-        if (!AtlasConfig.getInstance().getFaction().isGrace() && !faction.getRoster().containsKey(context.player.getUniqueId().toString()) && !bypassing) {
+        if (!bypassing && !meetsRosterRequirement(faction, fplayer, samePlayer && alt)) {
             TL.COMMAND_JOIN_NOTINROSTER.send(context.player);
             return;
         }
 
         // trigger the join event (cancellable)
-        FPlayerJoinEvent joinEvent = new FPlayerJoinEvent(FPlayers.getInstance().getByPlayer(context.player), faction, FPlayerJoinEvent.PlayerJoinReason.COMMAND);
+        FPlayerJoinEvent joinEvent = new FPlayerJoinEvent(fplayer, faction, FPlayerJoinEvent.PlayerJoinReason.COMMAND);
         Bukkit.getServer().getPluginManager().callEvent(joinEvent);
 
         if (joinEvent.isCancelled()) {
             return;
         }
 
-        if (automated && triggered) {
-
-            FPlayer player = null;
-
-            int onlineMembers = faction.getFPlayersWhereOnline(true).size();
-            int memberList = getFactionMemberLimit(faction);
-
-            if (onlineMembers >= memberList) {
+        // Join listeners may change membership or reload the admission rules.
+        if (alt && !canAcceptAlt(context, personalAlt, false)) return;
+        if (!bypassing) {
+            if (!stillEligible(faction, fplayer, alt, samePlayer)) return;
+            if (atCapacity(faction, alt) && (alt || !rotateOfflineMember(faction, fplayer))) {
                 TL.COMMAND_JOIN_NO_OPEN_SLOTS.send(context.player);
                 return;
             }
-
-            for (FPlayer fPlayer : faction.getFPlayers()) {
-
-                if (fPlayer.isOnline()) continue;
-
-                player = fPlayer;
-                break;
-            }
-
-            if (player == null) return;
-
-            faction.deinvite(player);
-            player.resetFactionData();
         }
 
         TL.COMMAND_JOIN_SUCCESS.send(context.player, new Refactor("<player>", fplayer.describeTo(context.fPlayer, true)), new Refactor("<faction>", faction.getTag(context.fPlayer)));
@@ -149,13 +131,13 @@ public class CmdJoin extends FCommand {
 
         fplayer.resetFactionData();
 
-        if (faction.altInvited(fplayer)) {
-            if (!faction.isSystemFaction()) Records.getInstance().addRecord(faction, FactionAction.ROTATION, new FactionRotationAction(null, context.player, FactionRotationAction.RotationReason.INVITATION, FactionRotationAction.RotationGroup.ALT));
-            fplayer.setFaction(faction, true);
-        } else {
-            if (!faction.isSystemFaction()) Records.getInstance().addRecord(faction, FactionAction.ROTATION, new FactionRotationAction(null, context.player, FactionRotationAction.RotationReason.INVITATION, FactionRotationAction.RotationGroup.FACTION));
-            fplayer.setFaction(faction, false);
+        if (!faction.isSystemFaction()) {
+            Records.getInstance().addRecord(faction, FactionAction.ROTATION, new FactionRotationAction(
+                    null, samePlayer ? context.player : Bukkit.getOfflinePlayer(UUID.fromString(fplayer.getId())),
+                    FactionRotationAction.RotationReason.INVITATION,
+                    alt ? FactionRotationAction.RotationGroup.ALT : FactionRotationAction.RotationGroup.FACTION));
         }
+        fplayer.setFaction(faction, alt);
 
         faction.deinvite(fplayer);
         MemoryFPlayer.assignInitialRole(fplayer, faction.getDefaultRole());
@@ -169,8 +151,57 @@ public class CmdJoin extends FCommand {
         }
     }
 
-    private int getFactionMemberLimit(Faction faction) {
-        return Conf.factionMemberLimit;
+    private int memberLimit(Faction faction, boolean alt) {
+        return alt ? faction.getUpgrade(UpgradeType.ALTS).getExpansion() : Conf.factionMemberLimit;
+    }
+
+    private boolean atCapacity(Faction faction, boolean alt) {
+        int limit = memberLimit(faction, alt);
+        return limit > 0 && (alt ? faction.getAltPlayers().size() : faction.getSize()) >= limit;
+    }
+
+    private boolean stillEligible(Faction faction, FPlayer joining, boolean alt, boolean samePlayer) {
+        return !joining.hasFaction() && !faction.isBanned(joining) && faction.altInvited(joining) == alt
+                && (faction.getOpen() || faction.isInvited(joining))
+                && meetsRosterRequirement(faction, joining, samePlayer && alt);
+    }
+
+    private boolean canAcceptAlt(CommandContext context, boolean personal, boolean inform) {
+        if (!AtlasConfig.getInstance().getFaction().isAltCommand()) {
+            if (inform) TL.GENERIC_COMMANDDISABLED.send(context.player);
+            return false;
+        }
+        // Delegated moves use join.others. Personal invites follow the same rules as /f alt join.
+        return !personal || FactionsPlugin.getInstance().getBaseCommand().cmdAlts.cmdAltJoin.requirements
+                .computeRequirements(context, inform);
+    }
+
+    private boolean meetsRosterRequirement(Faction faction, FPlayer joining, boolean personalAlt) {
+        return personalAlt || !AtlasConfig.getInstance().getFaction().isRosterCommand()
+                || AtlasConfig.getInstance().getFaction().isGrace()
+                || faction.getRoster().containsKey(joining.getId());
+    }
+
+    private boolean canRotate(Faction faction, FPlayer joining) {
+        return AtlasConfig.getInstance().getFaction().isRosterCommand()
+                && faction.getRoster().containsKey(joining.getId());
+    }
+
+    private boolean rotateOfflineMember(Faction faction, FPlayer joining) {
+        if (!canRotate(faction, joining)) return false;
+        for (FPlayer member : faction.getFPlayers()) {
+            if (member.isOnline() || member.getRole() == Role.LEADER) continue;
+            FPlayerLeaveEvent leave = new FPlayerLeaveEvent(member, faction, FPlayerLeaveEvent.PlayerLeaveReason.KICKED);
+            Bukkit.getPluginManager().callEvent(leave);
+            if (leave.isCancelled() || !stillEligible(faction, joining, false, false)) return false;
+            if (!atCapacity(faction, false)) return true;
+            if (member.isOnline() || member.getRole() == Role.LEADER || member.getFaction() != faction
+                    || !canRotate(faction, joining)) return false;
+            faction.deinvite(member);
+            member.resetFactionData();
+            return true;
+        }
+        return false;
     }
 
     @Override

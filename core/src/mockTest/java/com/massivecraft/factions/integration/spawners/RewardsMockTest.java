@@ -1,5 +1,7 @@
 package com.massivecraft.factions.integration.spawners;
 
+import com.massivecraft.factions.Board;
+import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
@@ -13,10 +15,15 @@ import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.missions.Mission;
 import com.massivecraft.factions.modules.missions.MissionType;
 import com.massivecraft.factions.modules.missions.listeners.MissionBukkitListener;
+import com.massivecraft.factions.modules.progression.ProgressSource;
+import com.massivecraft.factions.modules.progression.Progression;
+import com.massivecraft.factions.modules.upgrades.UpgradeType;
 import com.massivecraft.factions.persist.MemoryFaction;
 import org.bukkit.Material;
 import org.bukkit.block.Block;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Creeper;
+import org.bukkit.entity.Item;
 import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
@@ -34,6 +41,7 @@ import org.mockbukkit.mockbukkit.ServerMock;
 import org.mockbukkit.mockbukkit.entity.FishHookMock;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -79,6 +87,70 @@ class RewardsMockTest {
     @AfterEach
     void tearDown() {
         MockBukkit.unmock();
+    }
+
+    @Test
+    void stackedCreeperRewardsOnlyFillFreeVaultSpaceAndDropTheRest() {
+        Board.getInstance().setFactionAt(faction, new FLocation(player));
+        int capacity = faction.getUpgrade(UpgradeType.TNT_STORAGE).getExpansion();
+        assertTrue(capacity > 5);
+        faction.depositTNT(capacity - 5);
+        Creeper creeper = player.getWorld().spawn(player.getLocation(), Creeper.class);
+        BukkitSpawnerEventHandler handler = new BukkitSpawnerEventHandler();
+        handler.onStackedEntityDeath(creeper, null, 10, 0);
+        assertEquals(capacity, faction.getTNT());
+        assertEquals(5, droppedTnt());
+        handler.onStackedEntityDeath(creeper, null, 7, 0);
+        assertEquals(capacity, faction.getTNT());
+        assertEquals(12, droppedTnt());
+    }
+
+    @Test
+    void aReducedVaultLimitPreservesExistingTntAndDropsAllNewRewards() {
+        Board.getInstance().setFactionAt(faction, new FLocation(player));
+        long balance = faction.getUpgrade(UpgradeType.TNT_STORAGE).getExpansion() + 10L;
+        faction.depositTNT(balance);
+        Creeper creeper = player.getWorld().spawn(player.getLocation(), Creeper.class);
+        new BukkitSpawnerEventHandler().onStackedEntityDeath(creeper, null, 10, 0);
+        assertEquals(balance, faction.getTNT());
+        assertEquals(10, droppedTnt());
+    }
+
+    @Test
+    void disabledTntVaultDropsEveryCreeperRewardInLegalStacks() {
+        Board.getInstance().setFactionAt(faction, new FLocation(player));
+        ConfigurationTestFiles.set(plugin, "factions.yml", "commands.tnt-vault", false);
+        AtlasConfig.getInstance().reload();
+        Creeper creeper = player.getWorld().spawn(player.getLocation(), Creeper.class);
+        int limit = Material.TNT.getMaxStackSize();
+        int amount = 2 * limit + 1;
+        new BukkitSpawnerEventHandler().onStackedEntityDeath(creeper, null, amount, 0);
+        assertEquals(0, faction.getTNT());
+        List<Integer> drops = player.getWorld().getEntities().stream()
+                .filter(Item.class::isInstance)
+                .map(entity -> ((Item) entity).getItemStack())
+                .filter(stack -> stack.getType() == Material.TNT)
+                .map(ItemStack::getAmount).sorted().toList();
+        assertEquals(List.of(1, limit, limit), drops);
+    }
+
+    @Test
+    void largeCreeperDropsSpreadWorkAcrossTicksWithoutLosingTheRemainder() {
+        Creeper creeper = player.getWorld().spawn(player.getLocation(), Creeper.class);
+        int amount = 65 * Material.TNT.getMaxStackSize() + 1;
+        new BukkitSpawnerEventHandler().onStackedEntityDeath(creeper, null, amount, 0);
+        int firstTick = droppedTnt();
+        assertTrue(firstTick > 0 && firstTick < amount);
+        server.getScheduler().performTicks(4);
+        assertEquals(amount, droppedTnt());
+    }
+
+    private int droppedTnt() {
+        return player.getWorld().getEntities().stream()
+                .filter(Item.class::isInstance)
+                .map(entity -> ((Item) entity).getItemStack())
+                .filter(stack -> stack.getType() == Material.TNT)
+                .mapToInt(ItemStack::getAmount).sum();
     }
 
     @Test
@@ -321,6 +393,27 @@ class RewardsMockTest {
         assertFalse(rejectNextDispatch);
         assertEquals(1, attempts.get());
         assertEquals(18, faction.getPoints());
+    }
+
+    @Test
+    void achievementCommandsContinueAfterUsageButStopAtAnUnknownCommand() {
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.enabled", true);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.enabled", true);
+        ConfigurationTestFiles.set(plugin, "factions.yml", "progression.achievements.entries", List.of(
+                Map.of("id", "catch", "name", "Catch", "tier", "Gold", "source", "fish", "target", 1,
+                        "xp", 0, "points", 3, "commands", List.of("factions usage", "factions second",
+                                "missingreward", "factions unexpected"))));
+        AtlasConfig.getInstance().reload();
+        List<String> attempts = new ArrayList<>();
+        plugin.getCommand("factions").setExecutor((sender, command, label, args) -> {
+            attempts.add(args[0]);
+            return !"usage".equals(args[0]);
+        });
+
+        Progression.record(faction, FPlayers.getInstance().getByPlayer(player), ProgressSource.FISH, 1);
+        server.getScheduler().performTicks(2);
+        assertEquals(List.of("usage", "second"), attempts);
+        assertEquals(23, faction.getPoints());
     }
 
     @Test

@@ -71,6 +71,12 @@ public class RosterMenu extends Menu {
     }
 
     public void init() {
+        if (!AtlasConfig.getInstance().getFaction().isRosterCommand()) {
+            getInventory().clear();
+            clearExecutors();
+            return;
+        }
+
 
         Map<String, Long> roster = faction.getRoster();
         MenuPage pages = MathUtility.getPageNumber(roster.size(), page, 45);

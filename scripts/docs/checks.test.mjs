@@ -3,13 +3,14 @@ import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'n
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+import { parse } from 'yaml'
 import wiki from '../../docs/.vitepress/config.mjs'
 import {
     checkExample, checkGatewayDefaults, commandPaths, commandTable, compare, gatewayRoutes,
     permissionTable, placeholders, routes
 } from './inventory.mjs'
 import { checkYaml, commandExamples, inventoryPage } from './guides.mjs'
-import { checkSite } from './links.mjs'
+import { checkProgressionBookmarks, checkSite } from './links.mjs'
 
 test('preserves child aliases, permission suffixes and restrictions', () => {
     const commands = routes('money,bank | bank | member | - | - | 0..0 | locked\n' +
@@ -174,6 +175,50 @@ test('the README previews use the full wiki captures and link to the published s
     const previews = screenshots(readme)
     assert.equal(previews.size, 6)
     for (const file of previews) assert.ok(captures.has(file), file)
+})
+
+test('the toggle reference covers every bundled boolean setting with its file and default', () => {
+    const expected = new Map()
+    function collect(prefix, settings) {
+        for (const [key, value] of Object.entries(settings)) {
+            const path = prefix + '.' + key
+            if (typeof value === 'boolean') expected.set(path, String(value))
+            else if (value && typeof value === 'object' && !Array.isArray(value)) collect(path, value)
+        }
+    }
+    for (const file of ['config.yml', 'factions.yml', 'menus.yml']) {
+        collect(file, parse(readFileSync('core/src/main/resources/' + file, 'utf8')))
+    }
+
+    const documented = new Map()
+    let file
+    for (const line of readFileSync('docs/feature-toggles.md', 'utf8').split('\n')) {
+        const row = line.match(/^\| `([\w.-]+)` \| (Default|true|false) \|/)
+        if (!row) continue
+        if (row[2] === 'Default') {
+            file = row[1]
+            continue
+        }
+        const key = file + '.' + row[1]
+        assert.ok(!documented.has(key), 'Duplicate toggle ' + key)
+        documented.set(key, row[2])
+    }
+    assert.deepEqual(documented, expected)
+})
+
+test('a removed progression bookmark fails even when nothing on the site links to it', () => {
+    const pages = new Map([
+        ['features/faction-progression.html', { ids: new Set(['faction-progression', 'faction-levels-and-quests']) }],
+        ['placeholders.html', { ids: new Set(['faction-progression', 'levels-and-quests']) }]
+    ])
+    checkProgressionBookmarks(pages)
+    for (const { ids } of pages.values()) {
+        for (const id of [...ids]) {
+            ids.delete(id)
+            assert.throws(() => checkProgressionBookmarks(pages), /Missing bookmark/)
+            ids.add(id)
+        }
+    }
 })
 
 test('checks relative, project-prefixed, published and fragment links on rendered HTML', t => {
