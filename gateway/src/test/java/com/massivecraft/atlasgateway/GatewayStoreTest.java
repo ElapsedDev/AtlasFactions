@@ -89,6 +89,7 @@ class GatewayStoreTest {
                     "open", true, "publicProfile", false, "publicFaction", false)).getAsJsonObject();
             JsonObject view = Json.GSON.toJsonTree(Map.of("playerId", player, "name", "Ash", "tag", "Ember",
                     "members", 3, "points", 10)).getAsJsonObject();
+            portal.add("controls", Json.GSON.toJsonTree(Map.of("description", true, "open", false, "permissions", false)));
             view.add("portal", portal);
             batch.getAsJsonObject("snapshots").add(ref, view);
             String link = GatewayConfig.randomKey();
@@ -97,6 +98,11 @@ class GatewayStoreTest {
             store.sync(batch, now, now);
             String token = store.exchangePlayerCode(link, now).get("token").getAsString();
             var client = store.authenticate(GatewayAuth.fingerprint(token), now);
+            assertFalse(store.portal(client, true, now).has("portal"));
+            JsonObject bindings = store.sync(batch, now + 1, now + 1).getAsJsonObject("portalBindings");
+            view.add("portalBinding", bindings.get(ref));
+            store.sync(batch, now + 2, now + 2);
+            assertFalse(store.portal(client, true, now).has("portalBinding"));
             assertFalse(store.faction(client, now).getAsJsonObject().has("portal"));
             assertFalse(store.portal(client, false, now).toString().contains("private"));
             assertTrue(store.portal(client, true, now).toString().contains("private"));
@@ -105,24 +111,77 @@ class GatewayStoreTest {
             JsonObject send = Json.GSON.toJsonTree(Map.of("type", "chat", "value", "Hello", "session", session))
                     .getAsJsonObject();
             assertThrows(ApiError.class, () -> store.submit(client, send, false, now));
+            JsonObject serverSend = send.deepCopy();
+            serverSend.addProperty("type", "serverchat");
+            assertEquals(403, assertThrows(ApiError.class, () -> store.submit(client, serverSend, true, now)).status);
+            portal.addProperty("serverChatAvailable", true);
+            portal.addProperty("serverChat", true);
+            portal.addProperty("serverChatAllowed", false);
+            portal.add("serverMessages", Json.GSON.toJsonTree(List.of("public line")));
+            store.sync(batch, now + 3, now + 3);
+            assertFalse(store.portal(client, true, now).toString().contains("public line"));
+            portal.addProperty("serverChatAllowed", true);
+            store.sync(batch, now + 4, now + 4);
+            assertFalse(store.portal(client, false, now).toString().contains("public line"));
+            assertTrue(store.portal(client, true, now).toString().contains("public line"));
+            assertEquals(403, assertThrows(ApiError.class, () -> store.submit(client, serverSend, false, now)).status);
+            assertFalse(store.directory(now).toString().contains("public line"));
             String id = store.submit(client, send, true, now).get("id");
             assertThrows(ApiError.class, () -> store.submit(client, send, true, now));
             portal.addProperty("publicProfile", true);
             portal.addProperty("publicFaction", true);
-            var actions = store.sync(batch, now + 1, now + 1).getAsJsonArray("actions");
+            var actions = store.sync(batch, now + 5, now + 5).getAsJsonArray("actions");
             assertEquals(id, actions.get(0).getAsJsonObject().get("id").getAsString());
-            assertEquals(0, store.sync(batch, now + 2, now + 2).getAsJsonArray("actions").size());
+            assertEquals(0, store.sync(batch, now + 6, now + 6).getAsJsonArray("actions").size());
             JsonObject directory = store.directory(now);
             assertEquals(1, directory.getAsJsonArray("players").size());
             assertEquals(1, directory.getAsJsonArray("factions").size());
             assertFalse(directory.toString().contains(player));
             assertFalse(directory.toString().contains("private"));
+            assertFalse(directory.toString().contains("public line"));
             assertEquals(0, store.directory(now + enabled.staleMillis + 10).getAsJsonArray("players").size());
+            JsonObject denied = Json.GSON.toJsonTree(Map.of("type", "open", "value", "yes", "session", session))
+                    .getAsJsonObject();
+            assertThrows(ApiError.class, () -> store.submit(client, denied, false, now + 3000));
             send.addProperty("type", "description");
             store.submit(client, send, false, now + 3000);
             store.revoke(client);
             assertEquals(0, store.sync(batch, now + 3001, now + 3001).getAsJsonArray("actions").size());
             assertEquals(0, store.directory(now + 3001).getAsJsonArray("players").size());
+        }
+    }
+
+    @Test
+    void recoveryRotatesPortalBindingAndHidesOldApprovalsBeforeResync() throws Exception {
+        var enabled = new GatewayConfig(new Properties(), null, GatewayConfig.randomKey());
+        try (GatewayStore store = new GatewayStore(directory.resolve("recover.db"), enabled)) {
+            String player = java.util.UUID.randomUUID().toString();
+            String ref = "1:20:player-" + player;
+            JsonObject batch = batch();
+            JsonObject view = Json.GSON.toJsonTree(Map.of("playerId", player, "name", "Ash", "tag", "Ember",
+                    "portal", Map.of("chat", true, "publicProfile", true, "publicFaction", false, "role", "LEADER")))
+                    .getAsJsonObject();
+            batch.getAsJsonObject("snapshots").add(ref, view);
+            String link = GatewayConfig.randomKey();
+            batch.getAsJsonArray("grants").add(Json.GSON.toJsonTree(Map.of("id", "redeem", "ref", ref, "scope", "player",
+                    "hash", GatewayAuth.linkFingerprint(link), "expires", Long.toString(now + 300000))));
+            store.sync(batch, now, now);
+            String key = store.exchangePlayerCode(link, now).get("token").getAsString();
+            String binding = store.sync(batch, now + 1, now + 1).getAsJsonObject("portalBindings").get(ref).getAsString();
+            view.addProperty("portalBinding", binding);
+            String reset = GatewayConfig.randomKey();
+            batch.getAsJsonArray("grants").add(Json.GSON.toJsonTree(Map.of("id", "reset", "ref", ref, "scope", "reset",
+                    "hash", GatewayAuth.resetFingerprint(reset), "expires", Long.toString(now + 300000))));
+            store.sync(batch, now + 2, now + 2);
+            assertEquals(1, store.directory(now + 2).getAsJsonArray("players").size());
+            String replacement = store.resetPlayer(reset, GatewayAuth.fingerprint(key), player, now + 3)
+                    .get("token").getAsString();
+            var client = store.authenticate(GatewayAuth.fingerprint(replacement), now + 3);
+            assertFalse(store.portal(client, true, now + 3).has("portal"));
+            assertEquals(0, store.directory(now + 3).getAsJsonArray("players").size());
+            var next = store.sync(batch, now + 4, now + 4).getAsJsonObject("portalBindings");
+            assertFalse(binding.equals(next.get(ref).getAsString()));
+            assertFalse(store.portal(client, true, now + 4).has("portal"));
         }
     }
 

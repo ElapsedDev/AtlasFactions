@@ -7,6 +7,7 @@ import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.commands.CmdConfirmCheck;
 import com.massivecraft.factions.commands.CmdCoordination;
 import com.massivecraft.factions.commands.CmdDashboard;
+import com.massivecraft.factions.commands.CmdDuties;
 import com.massivecraft.factions.commands.CommandContext;
 import com.massivecraft.factions.commands.CommandRestrictions;
 import com.massivecraft.factions.commands.FCmdRoot;
@@ -283,6 +284,8 @@ public final class DashboardMenu extends Menu {
         switch (id) {
             case "achievements": return root.cmdAchievements;
             case "perks": return root.cmdPerks;
+            case "tasks": return root.cmdTasks;
+            case "attendance": return root.cmdAttendance;
             case "profile": return root.cmdProfile;
             case "lff": return root.cmdLff;
             case "recruit": return root.cmdRecruit;
@@ -329,6 +332,7 @@ public final class DashboardMenu extends Menu {
         if ("applications".equals(id) && !Recruitment.manager(context)) return false;
         FCommand target = destination(id);
         return target != null && target.isFeatureEnabled()
+                && (!(target instanceof CmdDuties) || ((CmdDuties) target).available(context))
                 && (!(target instanceof CmdDashboard) || ((CmdDashboard) target).available(context))
                 && (!(target instanceof CmdCoordination) || ((CmdCoordination) target).available(context))
                 && (!(target instanceof CmdConfirmCheck) || ((CmdConfirmCheck) target).available())

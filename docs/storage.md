@@ -1,5 +1,15 @@
 # Storage and Synchronization
 
+## Duties and attendance
+
+The optional `atlasfactions:duties` entry in `factions.json` under `featureData` holds the last assignment ID, named groups and individual records. Existing factions need no migration. Times are epoch milliseconds. Weekly totals and missed status are calculated from those records. The saved sequence prevents ID reuse after cancellations or pruning.
+
+The faction save captures a wall check, buffer check or mission contribution together with its duty progress and rewards. All use the action's acceptance time. A manual approval dated before submission is rejected before it can invalidate the saved record.
+
+After the first inactivity notice, `nextInactivity` stores the earliest time for another notice in the same duty record. This optional field can be present even when the faction has no assignments. Older saves without it are eligible for a notice on the next scan. Unsent notices and per-player delivery callbacks are never persisted.
+
+Leaving or becoming an alt removes the member from groups and clears unfinished work. Completed and missed records remain until pruned. Startup reconciles group membership and unfinished work with the loaded roster. A damaged duty record fails validation so normal storage recovery can run. See [retention and limits](features/duties.md#server-settings).
+
 ## Recruitment data
 
 The optional `atlasfactions:recruitment` entry in `featureData` stores a player's draft and bounded application history in `players.json` and a faction's listing in `factions.json`. Applications use the faction ID and founding time. Imported IDs may contain colons, so only the final colon separates the timestamp. On load, AtlasFactions rebuilds the inbox index and withdraws open applications for missing or replaced factions. The player keeps their history. Protect saves and backups as private data because they can include answers and recruiter notes.

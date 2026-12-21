@@ -93,6 +93,16 @@ dashboard:
       material: BRICK
       title: "&eDefense checks"
       lore: ["&7Check walls and buffers, review recent checks"]
+    tasks:
+      slot: 29
+      material: BOOK_AND_QUILL
+      title: "&eDuties"
+      lore: ["&7Assignments, shifts and reviews"]
+    attendance:
+      slot: 33
+      material: WATCH
+      title: "&eAttendance"
+      lore: ["&7Event check-ins and weekly results"]
     profile:
       slot: 27
       material: BOOK
@@ -124,6 +134,68 @@ dashboard:
       material: COMPASS
       title: "&eDefense dashboard"
       lore: ["&7Checks, raids, alerts and rally points"]
+  duties:
+    title: "&8<board> | <view>"
+    rows: 4
+    labels:
+      tasks: "Duties"
+      attendance: "Attendance"
+      mine: "Mine"
+      team: "Team"
+      history: "History"
+      groups: "Groups"
+      manual: "Manual"
+      walls: "Wall checks"
+      buffers: "Buffer checks"
+      missions: "Mission progress"
+      event: "Event"
+      high: "&cHigh"
+      normal: "&eNormal"
+      low: "&7Low"
+      scheduled: "&7Scheduled"
+      open: "&eOpen"
+      review: "&6Awaiting review"
+      done: "&aComplete"
+      missed: "&cMissed"
+      submit: "&aClick to submit for review"
+      approve: "&aClick to approve"
+      checkin: "&aClick to check in"
+      inactive: "&cInactive"
+      none: "-"
+    # Slots are relative to the bottom row.
+    buttons:
+      previous: {slot: 0, material: ARROW, title: "&ePrevious page"}
+      mine: {slot: 1, material: BOOK, title: "&eMy board"}
+      history: {slot: 2, material: PAPER, title: "&eMy history"}
+      team: {slot: 3, material: GOLD_INGOT, title: "&eTeam"}
+      groups: {slot: 4, material: BEACON, title: "&eGroup standings"}
+      switch: {slot: 5, material: WATCH, title: "&e<board>"}
+      help: {slot: 6, material: BOOK_AND_QUILL, title: "&eCommands"}
+      back: {slot: 7, material: COMPASS, title: "&eFaction menu"}
+      next: {slot: 8, material: ARROW, title: "&eNext page"}
+    cards:
+      entry:
+        material: PAPER
+        title: "&e#<id> &f<title>"
+        lore:
+          - "&7<member> &8| &7Group &f<group>"
+          - "&7<kind> &8| <priority> &8| <state>"
+          - "&7Progress &f<progress>/<goal>"
+          - "&7Starts &f<start>"
+          - "&7Due &f<due>"
+          - "<action>"
+      summary:
+        material: BOOK
+        title: "&e<name> &7<status>"
+        lore:
+          - "&7Week of &f<week>"
+          - "&7Completed &a<done> &7Missed &c<missed> &8| &f<rate>%"
+          - "&7Attended &a<attended> &7Absent &c<absent>"
+          - "&7Contributions &f<contributions>"
+          - "&7Open &f<open> &7Scheduled &f<scheduled> &7In review &f<review>"
+      empty:
+        material: BARRIER
+        title: "&7No entries here"
   recruitment:
     title: "&8Recruitment | <view>"
     rows: 4
@@ -494,6 +566,7 @@ dashboard:
       spawners: "Spawners placed"
       missions: "Mission progress"
       raid-hits: "Raid hits"
+      tasks: "Duties completed"
       wall-checks: "Wall checks"
       buffer-checks: "Buffer checks"
       checks-total: "Total checks"
@@ -592,6 +665,7 @@ dashboard:
         - "&7Spawners placed &f<spawners>"
         - "&7Mission progress &f<missions>"
         - "&7Raid hits &f<raid-hits>"
+        - "&7Duties completed &f<tasks>"
         - "&7Walls &f<wall-checks> &8/ &7Buffers &f<buffer-checks>"
     alert:
       material: PAPER

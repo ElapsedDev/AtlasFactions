@@ -9,6 +9,7 @@ import com.massivecraft.factions.FLocation;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.config.settings.ActivitySettings;
+import com.massivecraft.factions.config.settings.DutySettings;
 import com.massivecraft.factions.config.settings.ProgressionSettings;
 import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.config.settings.RecruitmentSettings;
@@ -20,7 +21,11 @@ import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
 import com.massivecraft.factions.modules.competition.RaidReports;
 import com.massivecraft.factions.modules.coordination.Alert;
+import com.massivecraft.factions.modules.duties.Duty;
+import com.massivecraft.factions.modules.duties.DutyBoard;
 import com.massivecraft.factions.modules.coordination.Coordination;
+import com.massivecraft.factions.modules.missions.Mission;
+import com.massivecraft.factions.modules.missions.MissionType;
 import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.progression.PerkSelection;
 import com.massivecraft.factions.modules.progression.ProgressSource;
@@ -113,6 +118,128 @@ class JSONFactionsStoreTest {
         team.invite(later, inviter);
         assertFalse(captured.isInvited(later));
         assertFalse(captured.getInviteLogs().containsKey("Later"));
+    }
+
+    @Test
+    void missionProgressIsDetachedAtTheSameTimeAsDutyProgress() {
+        JSONFaction team = new JSONFaction("7");
+        Mission mission = new Mission(MissionType.EXP_GAINED, 3, Collections.singletonList("reward"), "gather");
+        team.setMissionType(mission.getType());
+        team.setMissionStatus(mission);
+        String member = UUID.randomUUID().toString();
+        DutyBoard board = team.getDuties();
+        board.assign(new DutyBoard.Plan("", Collections.singletonList(member), Duty.Kind.MISSIONS,
+                Duty.Priority.HIGH, "Gather", 0, 5, 3, 0), new DutySettings(), 1000);
+        JSONFaction snapshot = team.captureForSave();
+        mission.increment(1);
+        board.credit(member, Duty.Kind.MISSIONS, 1, 2000);
+        team.prepareSnapshot(snapshot, gson, 2000);
+        mission.increment(1);
+        board.credit(member, Duty.Kind.MISSIONS, 1, 3000);
+        assertEquals(1, snapshot.getDuties().find(1).getProgress());
+        assertEquals(1, snapshot.getMissionStatus().getCurrentStatus());
+        JSONFactionsStore store = new JSONFactionsStore(temporaryDirectory.resolve("missions.json").toFile(), gson);
+        store.save(Collections.singletonMap("7", snapshot), true);
+        JSONFaction restored = (JSONFaction) store.load().get("7");
+        assertEquals(1, restored.getMissionStatus().getCurrentStatus());
+        assertEquals(1, restored.getDuties().find(1).getProgress());
+        assertEquals(MissionType.EXP_GAINED, restored.getMissionType());
+        assertEquals(Collections.singletonList("reward"), restored.getMissionStatus().getCommands());
+
+        JSONFaction finished = team.captureForSave();
+        team.setMissionType(null);
+        team.setMissionStatus(null);
+        board.credit(member, Duty.Kind.MISSIONS, 1, 4000);
+        team.prepareSnapshot(finished, gson, 4000);
+        assertNull(finished.getMissionStatus());
+        assertNull(finished.getMissionType());
+        assertEquals(Duty.State.DONE, finished.getDuties().find(1).state(4000));
+    }
+
+    @Test
+    void deliveredInactivityNoticeSurvivesRestartEvenWithoutAssignments() {
+        File file = temporaryDirectory.resolve("inactivity.json").toFile();
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        JSONFaction team = new JSONFaction("7");
+        DutyBoard board = team.getDuties();
+        long now = GameTime.millis();
+        long next = now + TimeUnit.DAYS.toMillis(1);
+        long batch = board.pollInactivity(now);
+        assertTrue(board.acknowledgeInactivity(batch, now));
+        store.save(Collections.singletonMap("7", team), true);
+        JSONFaction restored = (JSONFaction) store.load().get("7");
+        DutyBoard after = restored.getDuties();
+        assertEquals(0, after.pollInactivity(next - 1));
+        assertFalse(after.acknowledgeInactivity(batch, now));
+        assertTrue(after.pollInactivity(next) > 0);
+        store.save(Collections.singletonMap("7", restored), true);
+        DutyBoard retry = ((JSONFaction) store.load().get("7")).getDuties();
+        assertTrue(retry.pollInactivity(next + 1) > 0);
+    }
+
+    @Test
+    void aClockCorrectionCannotMakeAnApprovedDutyPreventTheNextFactionSave() {
+        File file = temporaryDirectory.resolve("clock-correction.json").toFile();
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        JSONFaction team = new JSONFaction("7");
+        String member = UUID.randomUUID().toString();
+        String officer = UUID.randomUUID().toString();
+        DutyBoard board = team.getDuties();
+        assertEquals(1, board.assign(new DutyBoard.Plan("", Collections.singletonList(member),
+                Duty.Kind.MANUAL, Duty.Priority.HIGH, "Repair", 0, 5, 1, 0), new DutySettings(), 1000));
+        assertTrue(board.act(board.find(1), DutyBoard.Action.SUBMIT, member, false, 5000));
+        boolean early = board.act(board.find(1), DutyBoard.Action.APPROVE, officer, true, 4999);
+        store.save(Collections.singletonMap("7", team), true);
+        assertFalse(early);
+        JSONFaction restored = (JSONFaction) store.load().get("7");
+        DutyBoard pending = restored.getDuties();
+        assertEquals(Duty.State.REVIEW, pending.find(1).state(5000));
+        assertTrue(pending.act(pending.find(1), DutyBoard.Action.APPROVE, officer, true, 5000));
+        store.save(Collections.singletonMap("7", restored), true);
+        DutyBoard approved = ((JSONFaction) store.load().get("7")).getDuties();
+        assertEquals(5000, approved.find(1).getCompleted());
+        assertFalse(approved.act(approved.find(1), DutyBoard.Action.APPROVE, officer, true, 5001));
+    }
+
+    @Test
+    void dutiesRetainGroupOrderSubmissionsAndCompletionMarkersAcrossRestarts() throws Exception {
+        File file = temporaryDirectory.resolve("duties.json").toFile();
+        JSONFactionsStore store = new JSONFactionsStore(file, gson);
+        JSONFaction team = new JSONFaction("7");
+        String member = UUID.randomUUID().toString();
+        String reviewer = UUID.randomUUID().toString();
+        DutyBoard board = team.getDuties();
+        assertTrue(board.setGroup("watch", Collections.singletonList(member)));
+        assertEquals(1, board.assign(new DutyBoard.Plan("watch", board.group("watch"),
+                Duty.Kind.MANUAL, Duty.Priority.NORMAL, "Repair", 0, 2, 1, 0), new DutySettings(), 1000));
+        assertTrue(board.act(board.find(1), DutyBoard.Action.SUBMIT, member, false, 2000));
+        JSONFaction snapshot = team.snapshotForSave(gson, 3000);
+        assertTrue(board.act(board.find(1), DutyBoard.Action.APPROVE, reviewer, true, 4000));
+        assertEquals(Duty.State.REVIEW, snapshot.getDuties().find(1).state(5000));
+        store.save(Collections.singletonMap("7", team), true);
+        DutyBoard restored = ((JSONFaction) store.load().get("7")).getDuties();
+        assertEquals(Collections.singletonList(member), restored.group("watch"));
+        assertEquals(Duty.State.DONE, restored.find(1).state(5000));
+        assertFalse(restored.act(restored.find(1), DutyBoard.Action.APPROVE, reviewer, true, 6000));
+
+        JsonObject json = StorageTestSupport.readVersionedData(file);
+        JsonObject saved = json.getAsJsonObject("7").getAsJsonObject("featureData").getAsJsonObject("atlasfactions:duties");
+        assertEquals(3, saved.entrySet().size());
+        assertFalse(saved.has("nextInactivity"));
+        assertTrue(restored.pollInactivity(5000) > 0);
+        JsonObject row = saved.getAsJsonArray("entries").get(0).getAsJsonObject();
+        for (Map.Entry<String, JsonElement> field : new ArrayList<>(row.entrySet())) {
+            row.remove(field.getKey());
+            Files.write(file.toPath(), json.toString().getBytes(StandardCharsets.UTF_8));
+            assertThrows(JsonStorageException.class, store::load, field.getKey());
+            row.add(field.getKey(), field.getValue());
+        }
+        saved.addProperty("nextInactivity", -1);
+        Files.write(file.toPath(), json.toString().getBytes(StandardCharsets.UTF_8));
+        assertThrows(JsonStorageException.class, store::load);
+        saved.addProperty("nextInactivity", "5000");
+        Files.write(file.toPath(), json.toString().getBytes(StandardCharsets.UTF_8));
+        assertThrows(JsonStorageException.class, store::load);
     }
 
     @Test

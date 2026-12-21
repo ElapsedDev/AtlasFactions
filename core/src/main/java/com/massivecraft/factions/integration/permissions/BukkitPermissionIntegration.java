@@ -9,6 +9,8 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -62,6 +64,11 @@ final class BukkitPermissionIntegration implements PermissionIntegration {
         return description == null || description.trim().isEmpty()
                 ? TL.GENERIC_DOTHAT.toString()
                 : description;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> checkOffline(UUID playerId, String... nodes) {
+        return metadata.checkOffline(playerId, nodes);
     }
 
     @Override

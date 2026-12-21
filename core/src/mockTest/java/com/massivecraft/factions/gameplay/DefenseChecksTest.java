@@ -31,6 +31,7 @@ import org.mockbukkit.mockbukkit.entity.PlayerMock;
 import java.io.File;
 import java.math.BigDecimal;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -414,6 +415,34 @@ class DefenseChecksTest extends GameplayTest {
         assertEquals(1, checks.history().size());
         dispatch(alice, "checks");
         assertEquals(MenuType.CHECK_HISTORY, menu().getType());
+    }
+
+    @Test
+    void stockContributionCardsUpgradeFromBothLayoutsAndKeepCustomLore() {
+        String path = "dashboard.stats.contributions.lore";
+        File file = new File(plugin.getDataFolder(), "menus.yml");
+        List<String> beforeChecks = Arrays.asList("&6<period> &8· &aIn &7/ &cOut",
+                "&7Money &a<money-in> &7/ &c<money-out>", "&7TNT &a<tnt-in> &7/ &c<tnt-out>",
+                "&7XP &a<exp-in> &7/ &c<exp-out>", "", "&7Spawners placed &f<spawners>",
+                "&7Mission progress &f<missions>", "&7Raid hits &f<raid-hits>");
+        List<String> beforeDuties = new ArrayList<>(beforeChecks);
+        beforeDuties.add("&7Walls &f<wall-checks> &8/ &7Buffers &f<buffer-checks>");
+        List<String> current = YamlConfiguration.loadConfiguration(file).getStringList(path);
+        assertTrue(current.stream().anyMatch(line -> line.contains("<tasks>")));
+        for (List<String> stock : Arrays.asList(beforeDuties, beforeChecks)) {
+            if (stock == beforeChecks) ConfigurationTestFiles.set(plugin, "menus.yml", "dashboard.checks", null);
+            ConfigurationTestFiles.set(plugin, "menus.yml", path, stock);
+            reload();
+            assertEquals(current, YamlConfiguration.loadConfiguration(file).getStringList(path));
+            reload();
+            assertEquals(current, YamlConfiguration.loadConfiguration(file).getStringList(path));
+        }
+
+        List<String> custom = new ArrayList<>(beforeDuties);
+        custom.set(0, "Custom <player>");
+        ConfigurationTestFiles.set(plugin, "menus.yml", path, custom);
+        reload();
+        assertEquals(custom, YamlConfiguration.loadConfiguration(file).getStringList(path));
     }
 
     @Test

@@ -2,6 +2,21 @@
 
 ## Community source release candidate
 
+- Add `/f tasks` for assignments, group rotations, automatic check and mission progress, and officer review.
+- Add `/f attendance` for timed check-ins, personal history, weekly results and group standings.
+  Integrate both boards with the dashboard, role checks, reminders and existing faction JSON saves.
+- Keep duty rewards and private AtlasGateway totals and webhook events opt-in. Revalidate delayed
+  clicks and retain submitted work for review across deadlines and restarts.
+- Save accepted wall and buffer checks with their duty credit at the same instant. Keep submissions
+  pending after a clock rollback until approval can be recorded safely.
+- Retry inactivity notices until a reviewer can receive them. Update older stock contribution cards
+  while preserving custom lore.
+- Stop ambiguous `all` assignments when a member has that name. Use `player:All` for one player
+  or `*` for the faction.
+- Save mission progress and duty credit together at the time of acceptance. A check or mission
+  that also completes a duty can advance only quests that were unlocked before the action.
+- Preserve the 24-hour inactivity notice cooldown across saves and restarts, including for factions
+  with no assignments.
 - Add opt-in player profiles, searchable recruitment listings, applications and recruiter review.
   Approval sends a normal invitation. Existing roster, ban and join rules still apply.
 - Add configurable dashboard links, moderation, expiry, private notes and listing placeholders.

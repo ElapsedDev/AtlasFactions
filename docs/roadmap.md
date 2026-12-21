@@ -31,6 +31,27 @@ tracking, snapshot frameworks, and background infrastructure are not standing re
 
 [Player profiles and recruitment](features/recruitment.md) provide opt-in listings, a faction inbox and private application review. Approvals use existing invitations. AtlasGateway sharing is optional and restricted to faction listings and aggregate counts.
 
+## Faction coordination
+
+[Duties and attendance](features/duties.md) cover personal assignments, named groups, recurring defense shifts, event check-ins and weekly results. The group roster is specific to duties. These tools work without a separate calendar or squad system.
+
+## Planned features
+
+### Staff raid controls
+
+Give authorized staff a way to pause an in-game raid, including cannon activity, and resume it after a review. Specify the affected area, how active timers and in-flight game entities are treated, and what happens on restart. Record who paused or resumed play, the reason and the time.
+
+### Faction-run shops
+
+Let factions sell items from their own inventories to other players. In the proposed marketplace mode, members open **/f shop** to manage their faction's stock and buyers visit **/f shop &lt;faction&gt;** to browse that team's listings.
+
+- Give authorized members separate permissions to list, reprice and withdraw stock. Show buyers the exact item, quantity and total price before confirmation.
+- Reserve listed stacks so members cannot sell the same item twice. Preserve names, enchantments and other item data. Pay the selling faction and record the sale.
+- Handle two buyers selecting the last stack, full inventories, failed payments, restarts, expired listings and faction disbandment without losing items or duplicating payouts.
+- Let server owners choose currency, fees, limits and item restrictions. Keep the [existing points shop](features/faction-shop.md) available to servers that prefer it.
+
+Both features are proposals. The current shop still sells server-configured rewards for faction points.
+
 ## Live-server certification
 
 Certification is release work, not a blocker for local feature development. Each advertised server

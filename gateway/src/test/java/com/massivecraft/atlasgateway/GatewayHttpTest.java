@@ -140,6 +140,27 @@ class GatewayHttpTest {
     }
 
     @Test
+    void dutyTotalsArePrivateToTheLinkedFactionAndRespectFeatureRemoval() throws Exception {
+        String token = "af_" + GatewayConfig.randomKey();
+        byte[] body = Json.bytes(Map.of("snapshots", Map.of(
+                "alpha", Map.of("tasks", Map.of("open", 3), "attendance", Map.of("attended", 2)),
+                "beta", Map.of("tasks", Map.of("open", 9), "attendance", Map.of("attended", 8))),
+                "events", new Object[0], "grants", new Object[] {Map.of("id", "approval", "ref", "alpha",
+                        "scope", "read", "hash", GatewayAuth.fingerprint(token))}));
+        long stamp = System.currentTimeMillis();
+        assertEquals(200, send(sync(body, stamp, secret)).statusCode());
+        assertEquals(401, send(request("/v1/tasks")).statusCode());
+        assertEquals(401, send(request("/v1/attendance")).statusCode());
+        assertEquals(3, Json.parse(send(authorized("/v1/tasks", token)).body()).get("open").getAsInt());
+        assertEquals(2, Json.parse(send(authorized("/v1/attendance", token)).body()).get("attended").getAsInt());
+        byte[] disabled = Json.bytes(Map.of("snapshots", Map.of("alpha", Map.of("tag", "Alpha")),
+                "events", new Object[0], "grants", new Object[0]));
+        assertEquals(200, send(sync(disabled, stamp + 1, secret)).statusCode());
+        assertEquals(404, send(authorized("/v1/tasks", token)).statusCode());
+        assertEquals(404, send(authorized("/v1/attendance", token)).statusCode());
+    }
+
+    @Test
     void recruitmentViewsAreScopedToTheLinkedFactionAndDisappearWhenDisabled() throws Exception {
         String token = "af_" + GatewayConfig.randomKey();
         byte[] body = Json.bytes(Map.of("snapshots", Map.of(

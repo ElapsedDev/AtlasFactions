@@ -124,6 +124,10 @@ permissions:
       factions.permissions: true
       factions.bank: true
       factions.raidtimer: true
+      factions.tasks: true
+      factions.tasks.manage: true
+      factions.attendance: true
+      factions.attendance.team: true
       factions.profile: true
       factions.lff: true
       factions.recruit: true
@@ -169,6 +173,9 @@ permissions:
       factions.stealth: true
   factions.link:
     description: Link your own Minecraft account to a read-only player dashboard
+    default: false
+  factions.webchat.server:
+    description: Approve and use public server chat through a linked AtlasWeb account
     default: false
   factions.api:
     description: Allow a faction leader to approve and revoke API keys
@@ -464,6 +471,14 @@ permissions:
     description: Allows use of factions tnt fill
   factions.bank:
     description: Access to the faction bank
+  factions.tasks:
+    description: View assigned duties and submit work
+  factions.tasks.manage:
+    description: Assign and review duties with the configured faction rank
+  factions.attendance:
+    description: View personal performance and check in to assigned events
+  factions.attendance.team:
+    description: View team and group performance with the configured faction rank
   factions.profile:
     description: View a published player profile
   factions.lff:

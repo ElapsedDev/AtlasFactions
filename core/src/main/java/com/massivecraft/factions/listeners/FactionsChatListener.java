@@ -25,11 +25,28 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.server.ServiceRegisterEvent;
 import org.bukkit.event.server.ServiceUnregisterEvent;
 
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import java.util.UnknownFormatConversionException;
+import java.util.WeakHashMap;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 public class FactionsChatListener implements Listener {
+
+    // Only events classified as public before formatting may be mirrored. Atlas can deliver
+    // relation-colored chat itself, leaving an empty recipient set for later listeners.
+    private final Map<AsyncPlayerChatEvent, Set<Player>> publicChats = Collections.synchronizedMap(new WeakHashMap<>());
+
+    public static void sendServerChat(FPlayer sender, String text) {
+        String message = "[Web] " + sender.getName() + ": " + text;
+        for (Player player : Bukkit.getOnlinePlayers()) {
+            FPlayer recipient = FPlayers.getInstance().getByPlayer(player);
+            if (!recipient.isIgnored(sender.getId())) player.sendMessage(message);
+        }
+    }
 
     public static void sendFactionChat(FPlayer sender, String text, boolean web) {
         Faction faction = sender.getFaction();
@@ -170,9 +187,26 @@ public class FactionsChatListener implements Listener {
 
             //Bukkit.getLogger().log(Level.INFO, ChatColor.stripColor("TruceChat: " + message));
             event.setCancelled(true);
+        } else if (chat == FactionChatMode.PUBLIC && AtlasConfig.getInstance().getPlugin().isGatewayServerChat()) {
+            publicChats.put(event, Collections.emptySet());
         }
     }
 
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onPublicChat(AsyncPlayerChatEvent event) {
+        Set<Player> delivered = publicChats.remove(event);
+        if (delivered == null || event.isCancelled()) return;
+        if (!delivered.isEmpty() && !event.getRecipients().isEmpty()) return;
+        Set<Player> audience = delivered.isEmpty() ? new HashSet<>(event.getRecipients()) : delivered;
+        if (audience.isEmpty()) return;
+        Player sender = event.getPlayer();
+        String text = event.getMessage();
+        FactionsPlugin plugin = FactionsPlugin.getInstance();
+        plugin.getTaskScheduler().runGlobal("gateway-server-chat", () -> {
+            if (!sender.isOnline() || !audience.equals(new HashSet<>(Bukkit.getOnlinePlayers()))) return;
+            plugin.getGateway().serverChat(FPlayers.getInstance().getByPlayer(sender), text);
+        });
+    }
 
     // this is for handling insertion of the player's faction tag, set at highest priority to give other plugins a chance to modify chat first
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
@@ -231,6 +265,7 @@ public class FactionsChatListener implements Listener {
                 }
                 if (event.isCancelled()) return;
                 if (deferred) {
+                    publicChats.remove(event);
                     event.setFormat(nonColoredMsgFormat);
                     return;
                 }
@@ -252,6 +287,7 @@ public class FactionsChatListener implements Listener {
 
             // Messages are sent to players individually
             // This still leaves a chance for other plugins to pick it up
+            if (publicChats.containsKey(event)) publicChats.put(event, new HashSet<>(event.getRecipients()));
             event.getRecipients().clear();
         }
         // Message with no relation color.

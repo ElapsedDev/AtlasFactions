@@ -95,6 +95,7 @@ final class GatewayTransport {
             progress.staffFeed = reply.staffFeed;
             progress.activePlayers = reply.activePlayers;
             progress.portalEnabled = reply.portalEnabled;
+            progress.portalBindings = reply.portalBindings;
             if (reply.actions != null) {
                 if (reply.actions.size() > 16) throw new IOException("Invalid action count");
                 progress.actions.addAll(reply.actions);
@@ -169,7 +170,7 @@ final class GatewayTransport {
                 int count;
                 while ((count = input.read(buffer)) != -1) {
                     checkDeadline(deadline);
-                    if (output.size() + count > 393216) throw new IOException("Invalid response");
+                    if (output.size() + count > 786432) throw new IOException("Invalid response");
                     output.write(buffer, 0, count);
                 }
                 response = output.toByteArray();
@@ -181,6 +182,13 @@ final class GatewayTransport {
             if (reply == null || reply.refs == null || reply.refs.size() > 2048) throw new IOException("Invalid refs");
             if (reply.activePlayers != null && reply.activePlayers.size() > reply.refs.size()) {
                 throw new IOException("Invalid player count");
+            }
+            if (reply.portalBindings != null) {
+                if (reply.portalBindings.size() > reply.refs.size()) throw new IOException("Invalid portal count");
+                for (Map.Entry<String, String> binding : reply.portalBindings.entrySet()) {
+                    if (binding.getKey() == null || binding.getKey().length() > 128 || binding.getValue() == null
+                            || !binding.getValue().matches("[A-Za-z0-9_-]{43}")) throw new IOException("Invalid portal binding");
+                }
             }
             for (String ref : reply.refs) {
                 if (ref == null || ref.length() > 128 || ref.indexOf(':') < 1) throw new IOException("Invalid ref");
@@ -206,6 +214,7 @@ final class GatewayTransport {
         boolean playerLinks;
         boolean staffFeed;
         boolean portalEnabled;
+        Map<String, String> portalBindings;
         List<Map<String, String>> actions = new ArrayList<>();
         long serverTime;
         transient long receivedAt;

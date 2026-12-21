@@ -17,6 +17,7 @@ import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
 import com.massivecraft.factions.modules.competition.RaidReports;
 import com.massivecraft.factions.modules.competition.TopHistory;
+import com.massivecraft.factions.modules.duties.DutyReport;
 import com.massivecraft.factions.modules.progression.AchievementHistory;
 import com.massivecraft.factions.modules.progression.FactionProgress;
 import com.massivecraft.factions.modules.progression.PerkSelection;
@@ -80,6 +81,26 @@ final class GatewaySnapshot {
         MemoryFaction owner = (MemoryFaction) faction;
         RecruitmentSettings recruitment = config.getRecruitment();
         if (recruitment.factionsEnabled() && recruitment.isGateway()) recruitment(data, owner, recruitment, now);
+        if (config.getDuties().isEnabled() && config.getDuties().isGateway()) {
+            DutyReport report = new DutyReport(owner.getDuties().entries(), now, config.getActivity().getZone(),
+                    config.getDuties().eventsEnabled());
+            DutyReport.Totals totals = report.getTotal();
+            Map<String, Object> tasks = new HashMap<>();
+            tasks.put("open", totals.getOpen());
+            tasks.put("scheduled", totals.getScheduled());
+            tasks.put("review", totals.getReview());
+            data.put("tasks", tasks);
+            if (config.getDuties().reportsEnabled()) {
+                Map<String, Object> attendance = new HashMap<>();
+                attendance.put("weekStart", report.getWeekStart());
+                attendance.put("done", totals.getDone());
+                attendance.put("missed", totals.getMissed());
+                attendance.put("completionRate", totals.rate());
+                attendance.put("attended", totals.getAttended());
+                attendance.put("absent", totals.getAbsent());
+                data.put("attendance", attendance);
+            }
+        }
         RaidSettings raids = config.getRaid();
         if (raids.isReportsEnabled() && raids.isReportsGateway()) {
             RaidReports.Snapshot snapshot = owner.raidSnapshot(Math.min(raids.getReportLimit(), 20));

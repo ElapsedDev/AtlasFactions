@@ -1,5 +1,17 @@
 # Testing Strategy
 
+## Duties and attendance smoke test
+
+With two regular accounts, follow the [shift example](features/duties.md). Try a check from the wrong location and repeat a valid check during cooldown. Verify that only the successful check advances a single shift. Use a short event window to test an early, on-time and late check-in.
+
+Submit a manual duty, open the team review screen and remove the reviewer's permission before clicking. Restore access, approve it once and restart. Confirm the completion, group order and any configured credit survive. On Folia, have two officers review the same submission from different regions. Verify one decision. Check the linked Gateway totals with sharing enabled, then disable sharing and let the next sync remove the views.
+
+- With a member named `All`, confirm `/f tasks assign all 30 high Repair` creates no records. Repeat with `player:All` for one assignment and `*` for one per regular member.
+- Enable inactivity notices with an inactive member and no eligible reviewer online. Sign in as a reviewer. Check for a single notice on the next minute tick and no repeat on the following tick. Save and restart with no assignments. Confirm the cooldown lasts until 24 hours after delivery.
+- Test upgrades with stock contribution cards from before checks and before duties. Confirm both gain the missing lines and a customized card stays unchanged.
+- Enable duty rewards and set a quest to unlock at the next level. Complete a mission and a duty with one action that reaches that level. The quest should unlock at zero progress. Repeat with a wall check.
+- The automated tests pause checks and mission contributions across deadlines and concurrent saves. They also move the test clock back before approval, save the pending submission and retry after the clock catches up.
+
 ## Recruitment smoke test
 
 List a faction and a factionless player using the [recruitment walkthrough](features/recruitment.md). Filter the directories, apply, add a private note and restart. Verify the player sees their answers but cannot see the note. Withdraw while a recruiter has the old review open, then reapply. The stale click must leave the new application pending. Reserve a roster spot, accept and check the invitation before joining. Confirm the profile stays hidden after leaving. With sharing enabled check both faction API views for counts and the absence of private fields.

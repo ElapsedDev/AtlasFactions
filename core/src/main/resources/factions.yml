@@ -287,6 +287,27 @@ chest-settings:
     - STONE:0
 
 #
+# Duties use faction-local records. Set either reminder interval or inactive threshold to 0 to disable it.
+# Rewards require the optional tasks progression source or member-stats metric.
+duties:
+  enabled: true
+  attendance: true
+  groups: true
+  rotations: true
+  tracking: true
+  events: true
+  gateway: false
+  rewards: false
+  manage-role: "moderator"
+  report-role: "moderator"
+  max-entries: 1024
+  history-days: 28
+  max-shifts: 48
+  max-minutes: 10080
+  reminder-minutes: 10
+  inactive-days: 0
+
+#
 # Recruitment. Players choose whether to publish. Gateway sharing is faction-only.
 #
 recruitment:

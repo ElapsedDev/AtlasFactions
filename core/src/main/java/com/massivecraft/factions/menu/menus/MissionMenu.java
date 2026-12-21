@@ -83,23 +83,24 @@ public class MissionMenu extends Menu {
         MenuSettings settings = AtlasConfig.getInstance().getMenu();
         if (!spinning) reloadMissions(settings);
 
+        Mission active;
+        synchronized (faction) {
+            active = faction.getMissionType() == null ? null : faction.getMissionStatus();
+        }
         if (settings.getMissionStyle().equalsIgnoreCase("RANDOM")) {
 
             ItemStack itemStack;
 
-            if (faction.getMissionType() != null && faction.getMissionStatus() != null) {
-
-                Mission mission = faction.getMissionStatus();
-                MenuEntry.Mission entry = getMissionEntry(mission.getId());
+            if (active != null) {
+                MenuEntry.Mission entry = getMissionEntry(active.getId());
 
                 itemStack = entry == null
                         ? ItemLibrary.getInstance().create(ItemIcons.MISSION_RANDOM)
-                        : createMissionItem(entry, mission, true);
+                        : createMissionItem(entry, active, true);
 
                 setItem(settings.getMissionDisableSlot(), ItemLibrary.getInstance().create(ItemIcons.MISSION_DISABLE), event -> {
                     if (!canChangeMission(settings)) return;
-                    faction.setMissionStatus(null);
-                    faction.setMissionType(null);
+                    setMission(null);
                     TL.COMMAND_MISSION_DISABLED.send(player);
                     new MissionMenu(player).displayMenu();
                 });
@@ -169,8 +170,7 @@ public class MissionMenu extends Menu {
                                 mission = getMission(missionType, selected.getId(), requiredAmount, commands);
                             }
 
-                            faction.setMissionType(missionType);
-                            faction.setMissionStatus(mission);
+                            setMission(mission);
                         });
 
                 FactionsPlugin.getInstance().getTaskScheduler().runForEntityDelayed(
@@ -199,9 +199,8 @@ public class MissionMenu extends Menu {
 
                 ItemStack itemStack;
 
-                if (faction.getMissionType() != null && faction.getMissionType() == missionType && faction.getMissionStatus() != null && faction.getMissionStatus().getId().equalsIgnoreCase(entry.getId())) {
-                    Mission mission = faction.getMissionStatus();
-                    itemStack = createMissionItem(entry, mission, true);
+                if (active != null && active.getType() == missionType && active.getId().equalsIgnoreCase(entry.getId())) {
+                    itemStack = createMissionItem(entry, active, true);
                 } else {
                     itemStack = new ItemBuilder(ItemLibrary.getInstance().create(entry.getShowcaseItem()))
                             .setGlowing(false)
@@ -214,18 +213,24 @@ public class MissionMenu extends Menu {
 
                     Mission mission = getMission(missionType, entry.getId(), requiredAmount, commands, entry.getTarget().split(":"));
 
-                    faction.setMissionType(missionType);
-                    faction.setMissionStatus(mission);
+                    setMission(mission);
                 });
             }
 
             setItem(settings.getMissionDisableSlot(), ItemLibrary.getInstance().create(ItemIcons.MISSION_DISABLE), event -> {
                 if (!canChangeMission(settings)) return;
-                faction.setMissionStatus(null);
-                faction.setMissionType(null);
+                setMission(null);
                 TL.COMMAND_MISSION_DISABLED.send(player);
                 new MissionMenu(player).displayMenu();
             });
+        }
+    }
+
+    // Save snapshots and mission contributions must see both fields change together.
+    private void setMission(Mission mission) {
+        synchronized (faction) {
+            faction.setMissionType(mission == null ? null : mission.getType());
+            faction.setMissionStatus(mission);
         }
     }
 

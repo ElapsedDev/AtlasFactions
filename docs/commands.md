@@ -37,6 +37,7 @@ Select a command to see its syntax and examples in the feature guide. Use `/f` o
 | [`/f api`](gateway.md) | — | `0..2` | member | Bukkit `factions.api` · leader |
 | [`/f applications`](features/recruitment.md) | — | `0..*` | player | Bukkit `factions.applications` |
 | [`/f apply`](features/recruitment.md) | — | `1..*` | player | Bukkit `factions.apply` |
+| [`/f attendance`](features/duties.md) | — | `0..*` | member | Bukkit `factions.attendance` |
 | [`/f autoclaim`](features/land-claims-and-power.md) | — | `0..1` | player | Faction `CLAIM` · tab `factions.autoclaim` |
 | [`/f ban`](features/invitations-and-bans.md) | — | `1..1` | member | Faction `BAN` · tab `factions.ban` |
 | [`/f banlist`](features/invitations-and-bans.md) | `bans`, `banl` | `0..1` | member | Bukkit `factions.ban` |
@@ -194,6 +195,7 @@ Select a command to see its syntax and examples in the feature guide. Use `/f` o
 | [`/f stuck`](features/homes-and-warps.md) | — | `0..0` | member | Bukkit `factions.stuck` |
 | [`/f tac`](features/faction-chat-and-rules.md) | `togglealliancechat`, `ac` | `0..0` | member | Bukkit `factions.togglealliancechat` |
 | [`/f tag`](features/faction-profiles.md) | `rename` | `1..1` | member | Faction `TAG` · tab `factions.tag` |
+| [`/f tasks`](features/duties.md) | — | `0..*` | member | Bukkit `factions.tasks` |
 | [`/f title`](features/faction-profiles.md) | — | `1..2` | member | Bukkit `factions.title` |
 | [`/f tnt add`](features/tnt-vault.md) | `a` | `2..2` | any | Bukkit `factions.tnt.admin` |
 | [`/f tnt balance`](features/tnt-vault.md) | `bal`, `b` | `0..0` | member | Bukkit `factions.tntfill` |

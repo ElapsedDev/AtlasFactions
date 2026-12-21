@@ -21,6 +21,9 @@ public final class PluginSettings {
     @ConfigValue("gateway.web-chat")
     private boolean gatewayWebChat;
 
+    @ConfigValue("gateway.server-chat")
+    private boolean gatewayServerChat;
+
     @ConfigValue("gateway.url")
     private String gatewayUrl = "http://127.0.0.1:8787";
 

@@ -66,7 +66,7 @@ class SourcePackageTest(unittest.TestCase):
 
     def test_dashboard_documentation_is_included(self):
         with ZipFile(SOURCE_ZIP) as archive:
-            for page in ("faction-dashboard", "defense-checks", "coordination", "faction-progression"):
+            for page in ("faction-dashboard", "duties", "defense-checks", "coordination", "faction-progression"):
                 path = "docs/features/" + page + ".md"
                 self.assertEqual(archive.read("AtlasFactions/" + path), (ROOT / path).read_bytes())
 
@@ -105,6 +105,12 @@ class SourcePackageTest(unittest.TestCase):
                        "balance views recheck VAULT before each action and on refresh",
                        "Simultaneous transfers share one balance", "across chunk boundaries",
                        "A dispenser holding 15 needs just one TNT",
+                       "/f tasks assign Alex", "/f tasks rotate @east", "/f attendance checkin",
+                       "/f tasks assign player:All", "clock moves backwards", "share one timestamp and save",
+                       "retries the next minute", "Add <tasks> to custom contribution lore",
+                       "mission and duty progress together", "newly unlocked quest starts counting on the next",
+                       "saved deadline survives restarts",
+                       "factions.tasks.manage", "duties.gateway", "GET /v1/attendance", "EVENT_CHECKED_IN",
                        "/f lff publish", "/f recruit open", "/f applications mine", "/f applications accept Alex",
                        "factions.recruit.manage", "/v1/applications", "APPLICATION_RECEIVED",
                        "When a faction disbands", "Only a successful invitation closes the application",

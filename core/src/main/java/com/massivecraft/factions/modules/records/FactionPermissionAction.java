@@ -19,7 +19,12 @@ public class FactionPermissionAction implements FactionActionRecord {
     private final long date;
 
     public FactionPermissionAction(Player player, PermissionMenu.SpecialType role, PermissableAction permission, Access access) {
-        this.UUID = player.getUniqueId().toString();
+        this(player.getUniqueId(), role, permission, access);
+    }
+
+    public FactionPermissionAction(java.util.UUID playerId, PermissionMenu.SpecialType role,
+                                   PermissableAction permission, Access access) {
+        this.UUID = playerId.toString();
         this.role = role.name();
         this.permission = permission.getName().toUpperCase();
         this.access = access.getName();

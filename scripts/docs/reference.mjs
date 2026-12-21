@@ -52,6 +52,7 @@ const examplesIn = commandExamples(commands)
 const guides = new Map()
 // Prefer the owning feature when several walkthroughs use the same command.
 const preferred = {
+    tasks: 'duties', attendance: 'duties',
     profile: 'recruitment', lff: 'recruitment', recruit: 'recruitment',
     applications: 'recruitment', apply: 'recruitment', recruitadmin: 'recruitment',
     raids: 'raid-timers-and-grace', top: 'faction-top',

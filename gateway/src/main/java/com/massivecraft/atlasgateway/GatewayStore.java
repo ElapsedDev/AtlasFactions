@@ -144,6 +144,11 @@ final class GatewayStore implements AutoCloseable {
             result.add("activePlayers", Json.GSON.toJsonTree(active.keySet().stream()
                     .map(ref -> ref.substring(ref.length() - 36)).toList()));
             result.addProperty("portalEnabled", config.portalKey != null);
+            if (config.portalKey != null) {
+                JsonObject bindings = new JsonObject();
+                active.forEach((ref, hash) -> bindings.addProperty(ref, portalBinding(ref, hash)));
+                result.add("portalBindings", bindings);
+            }
             db.commit();
             if (overflow) LOG.warning("Delivery queue full. Dropped new webhook deliveries.");
             lastSync = stamp;
@@ -293,20 +298,42 @@ final class GatewayStore implements AutoCloseable {
         return view;
     }
 
+    // A distinct, non-credential identifier for one redeemed link. Recovery rotates it.
+    private static String portalBinding(String ref, String hash) {
+        return GatewayAuth.fingerprint("atlas-portal:" + ref + ":" + hash);
+    }
+
+    private static JsonObject currentPortal(Snapshot snapshot, String ref, String hash) {
+        JsonObject player = snapshot.body.getAsJsonObject();
+        JsonElement binding = player.get("portalBinding");
+        if (binding == null || !binding.isJsonPrimitive() || !binding.getAsJsonPrimitive().isString()
+                || !portalBinding(ref, hash).equals(binding.getAsString())) return null;
+        return player.getAsJsonObject("portal");
+    }
+
     synchronized JsonObject portal(Client client, boolean verified, long now) throws SQLException {
         if (!"player".equals(client.scope) || !client.equals(authenticate(client.hash, now))) {
             throw new ApiError(403, "Active player link required");
         }
         JsonObject view = playerSnapshot(client.ref, now);
-        JsonObject source = snapshots.get(client.ref).body.getAsJsonObject().getAsJsonObject("portal");
+        JsonObject source = currentPortal(snapshots.get(client.ref), client.ref, client.hash);
         if (source != null) {
             JsonObject details = source.deepCopy();
-            boolean chat = verified && details.get("chat").getAsBoolean();
+            boolean chat = verified && enabled(details, "chat");
             if (!chat) details.remove("messages");
             details.addProperty("canChat", chat);
+            boolean serverChat = verified && enabled(details, "serverChatAvailable")
+                    && enabled(details, "serverChat") && enabled(details, "serverChatAllowed");
+            if (!serverChat) details.remove("serverMessages");
+            details.addProperty("canServerChat", serverChat);
             view.add("portal", details);
         }
         return view;
+    }
+
+    private static boolean enabled(JsonObject details, String key) {
+        JsonElement flag = details.get(key);
+        return flag != null && flag.isJsonPrimitive() && flag.getAsJsonPrimitive().isBoolean() && flag.getAsBoolean();
     }
 
     synchronized Map<String, String> submit(Client client, JsonObject input, boolean verified, long now)
@@ -319,9 +346,15 @@ final class GatewayStore implements AutoCloseable {
         String role = permission ? Json.string(input, "role", 16) : "";
         String action = permission ? Json.string(input, "permission", 32) : "";
         ApiError.require(input.size() == (permission ? 5 : 3) && PortalAction.valid(type, value, role, action));
-        if (details == null || !session.equals(details.get("session").getAsString())
-                || !(type.equals("chat") ? details.get("canChat").getAsBoolean()
-                : details.get("control").getAsBoolean() && "LEADER".equals(details.get("role").getAsString()))) {
+        JsonObject controls = details == null ? null : details.getAsJsonObject("controls");
+        String scope = permission ? "permissions" : type;
+        boolean authorized = details != null && switch (type) {
+            case "chat" -> enabled(details, "canChat");
+            case "serverchat" -> enabled(details, "canServerChat");
+            default -> enabled(details, "control") && "LEADER".equals(details.get("role").getAsString())
+                    && controls != null && enabled(controls, scope);
+        };
+        if (!authorized || !session.equals(details.get("session").getAsString())) {
             throw new ApiError(403, "Approval required");
         }
         if (lastAction.getOrDefault(client.ref, 0L) > now - 2500 || pending.containsKey(client.ref)) {
@@ -345,7 +378,7 @@ final class GatewayStore implements AutoCloseable {
             Pending item = entry.getValue();
             if (item.expires <= now || !item.owner.equals(active.get(ref))) return true;
             if (!incoming.containsKey(ref) || actions.size() >= 16) return false;
-            JsonObject view = incoming.get(ref).body.getAsJsonObject().getAsJsonObject("portal");
+            JsonObject view = currentPortal(incoming.get(ref), ref, item.owner);
             if (view != null && view.has("session") && item.command.get("session").equals(view.get("session").getAsString())) {
                 actions.add(item.command);
             }
@@ -357,12 +390,13 @@ final class GatewayStore implements AutoCloseable {
     synchronized JsonObject directory(long now) throws SQLException {
         List<JsonObject> players = new ArrayList<>();
         List<JsonObject> factions = new ArrayList<>();
-        for (String ref : query("SELECT ref FROM keys WHERE scope='player' AND expires>?",
-                row -> row.getString(1), now)) {
+        for (var link : query("SELECT ref,hash FROM keys WHERE scope='player' AND expires>?",
+                row -> Map.entry(row.getString(1), row.getString(2)), now)) {
+            String ref = link.getKey();
             Snapshot snapshot = snapshots.get(ref);
             if (snapshot == null || snapshot.captured < now - config.staleMillis) continue;
             JsonObject view = snapshot.body.getAsJsonObject();
-            JsonObject portal = view.getAsJsonObject("portal");
+            JsonObject portal = currentPortal(snapshot, ref, link.getValue());
             if (portal == null) continue;
             if (portal.get("publicProfile").getAsBoolean() && players.size() < 512) {
                 JsonObject profile = new JsonObject();

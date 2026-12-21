@@ -202,7 +202,7 @@ participant identities, coordinates and values. Breach confirmation stays in Min
 The staff instance uses the server-only `X-Atlas-Staff` service header to read fresh signed data.
 AtlasWeb records access decisions and report views with the staff username, UTC time and report ID.
 
-## Optional AtlasWeb controls and faction chat
+## Optional AtlasWeb controls and chat
 
 Enable `gateway.portal` in the plugin and provide an independent 32-byte random secret encoded
 as unpadded base64url through `ATLAS_PORTAL_KEY` on the gateway and `ATLASWEB_PORTAL_KEY` on the
@@ -213,17 +213,35 @@ Ordinary player and faction keys retain their existing scopes.
   (roster and faction permissions) and actions. The plugin must have an active link.
 - `/f link profile` toggles the public Minecraft name, tag and role. Leaders use
   `/f link faction` independently to list faction details. Both start private.
-- `/f link control` requires a linked leader with `factions.api`. Changes require online
-  leadership and the corresponding description, open or permissions access. The plugin checks
-  restrictions, excludes locked role permissions and writes decisions to the server log.
-- Also enable `gateway.web-chat` for faction-only chat. Players use `/f link chat` in game
-  with `factions.chat`. AtlasWeb sends `X-Atlas-Chat: 1` only for authenticated 2FA accounts.
-  The plugin keeps up to 20 plain messages for five minutes per opted-in member, honors
-  ignore lists and identifies web senders to the faction and chat spies. Offline senders
-  rely on prior approval. Third-party mutes are not checked. Keep this off where those
-  moderation tools are required.
-- Repeat a command to opt out. These approvals live in memory until revocation, unlink,
-  plugin restart or bridge reconfiguration. Losing leadership clears leader approvals.
+- `/f link control` records which actions a linked leader can use with `factions.api`.
+  This covers description, open joining and role permissions. The game checks current leadership,
+  permanent faction restrictions and server locks for each edit, excludes locked role permissions
+  and records decisions. Online edits also require current Bukkit and territory access.
+  Offline edits use the approved actions, narrowed by territory restrictions at logout.
+  When LuckPerms is installed, each offline request loads the UUID through LuckPerms 5 and checks
+  static permissions for `factions.link`, `factions.api` and `factions.description`,
+  `factions.open` or `factions.permissions`. World-only grants, missing permissions,
+  unavailable integrations and failed lookups deny the edit. Without LuckPerms, saved actions
+  apply until online permission checks resume. Adding actions requires new in-game approval.
+  Offline edits use the normal website sign-in and have no additional authenticator requirement.
+- **Server** is the first tab. Enable `gateway.server-chat` (off by default) and grant
+  `factions.webchat.server` alongside `factions.link` and `factions.chat`. Each player opts in
+  with `/f link serverchat`. The `serverchat` action sends plain text with a `[Web]` label to
+  everyone online except players ignoring the sender. Only uncancelled public messages
+  addressed to everyone are mirrored. Offline access requires LuckPerms 5 server-wide
+  grants, checked periodically for reads and again for every send.
+- **Faction** uses `gateway.web-chat`, `factions.chat` and `/f link chat` independently.
+  The `chat` action stays within the faction and its chat spies. Offline senders rely on prior approval.
+- Both channels require authenticator 2FA. AtlasWeb sends `X-Atlas-Chat: 1` for verified accounts.
+  Each history holds at most 20 plain messages for five minutes per opted-in member.
+  Leave web chat disabled where third-party mutes, chat filters or channel plugins are required.
+  Web sends use direct game delivery and do not pass through those plugins.
+- Repeat a command to opt out. Upgrade the gateway and plugin together. The plugin saves
+  approvals under `featureData["atlasfactions:portal"]` in `players.json` through normal
+  saves. A signed sync must confirm the same link and faction before use after restart.
+  Existing links start with no saved approvals. Relinking, password recovery, revocation
+  and faction changes invalidate the approvals. Losing leadership removes leader approvals.
+  Restart clears message history, session identifiers and outstanding requests.
   Changes arrive only through signed sync replies, expire after 15 seconds and are delivered
   at most once. An HTTP 202 means queued. Check the receipt on the next player snapshot.
 
@@ -240,8 +258,10 @@ are rejected. The key determines the faction. There is no faction selector, cons
 | `POST /v1/player/reset` | Consume a password reset code for the matching active link and rotate its player key. |
 | `GET /v1/player` | Player key for own stats. The optional portal service adds member views. |
 | `GET /v1/directory` | Portal service only. Up to 512 profiles and 512 factions that opted in. |
-| `POST /v1/player/action` | Portal service and player key. Queue an approved description, open, permission or chat action. |
+| `POST /v1/player/action` | Portal service and player key. Queue an approved description, open, permission, chat or serverchat action. |
 | `GET /v1/faction` | Tag, description, open-join setting, member count, points, shield, raid timer, enabled checks, optional contributions, progression and recruitment data, and sample time. |
+| `GET /v1/tasks` | Current open, scheduled and submitted assignments. Requires duty sharing. |
+| `GET /v1/attendance` | Weekly results for the linked faction. Requires duty sharing and attendance. |
 | `GET /v1/recruitment` | Linked faction's listing status and published choices. Requires recruitment sharing. |
 | `GET /v1/applications` | Linked faction's pending and shortlisted counts. Requires recruitment sharing and applications. |
 | `GET /v1/raids` | Active raid summaries for the linked faction, including both attacking and defending. |
@@ -258,6 +278,14 @@ Times are Unix milliseconds. Each check has `remainingMs`, `paused` and, after a
 The service returns 400 for invalid input, 401 for an inactive or expired key, 403 for missing scope,
 409 for a subscription limit, 413 for oversized requests, 415 for a wrong content type, 429 for rate
 limits and 503 for missing or stale snapshots. A webhook request may contain up to 4 KiB.
+
+### Private duty totals
+
+Enable `duties.gateway` in `factions.yml` to include [duties](features/duties.md) in linked faction snapshots. Both routes use the existing faction read scope and return 404 after a fresh snapshot omits the feature.
+
+- `tasks` contains `open`, `scheduled` and `review`. Counts are per assignee, including enabled events.
+- `attendance` contains `weekStart` (epoch milliseconds), `done`, `missed`, `completionRate` (integer percent), `attended` and `absent`. The week starts Monday in the member statistics time zone.
+- Duty events leave `player` blank. The numeric string in `detail` counts assignments affected. A rotation emits one assignment event for its entire batch. Missed deadlines are reflected in snapshots. These fields omit player IDs, names, group membership, duty titles and locations. Separately enabled contribution sharing can include the optional per-member `tasks` metric.
 
 ### Private recruitment snapshots
 
@@ -302,6 +330,7 @@ string containing one Discord role ID. Automatic user and mass mentions are disa
 | Coordination | `ALERT`, `PANIC`, `RAID`, `RALLY_SET`, `RALLY_CLEARED`, `PING` |
 | Membership | `MEMBER_JOINED`, `MEMBER_LEFT`, `PROMOTED`, `DEMOTED` |
 | Progression | `LEVEL_UP` with the new level in `detail`, `QUEST_COMPLETED` with the quest ID in `detail` |
+| Duties | `TASK_ASSIGNED`, `TASK_SUBMITTED`, `TASK_COMPLETED`, `TASK_RETURNED`, `TASK_CANCELLED`, `EVENT_CHECKED_IN` |
 | Recruitment | `RECRUITMENT_OPENED`, `RECRUITMENT_CLOSED`, `APPLICATION_RECEIVED`, `APPLICATION_UPDATED` |
 | Competition | `BASE_BREACHED`, `RAID_ENDED`, `TOP_CHANGED` for a verified rank change, `BANK` for member bank records |
 | Achievements and perks | `ACHIEVEMENT_UNLOCKED` and `PERK_ACTIVATED` carry the entry ID in `detail`. `PERKS_RESET` has an empty detail. |

@@ -92,11 +92,19 @@ public final class GatewayBridge implements AutoCloseable {
         return queueGrant(ref, scope, hash);
     }
 
+    public static void recheckPortal(FPlayer player, boolean quitting) {
+        GatewayPortal.recheckOnline(player, quitting);
+    }
+
     public synchronized Boolean togglePortal(FPlayer player, String option) {
         String ref = GatewaySnapshot.playerReference(player.getFaction(), player.getId());
-        if (!portalEnabled || !connected() || !linked.contains(ref) || retired.contains(ref)
+        if (!portalEnabled || !connected() || !linked.contains(ref) || retired.contains(ref) || portal.binding(ref) == null
                 || !activePlayers.contains(player.getId()) || player.isAlt()) return null;
         return portal.toggle(ref, player, option);
+    }
+
+    public synchronized void serverChat(FPlayer sender, String text) {
+        if (portalEnabled && connected()) portal.recordServer(sender, text, false);
     }
 
     public synchronized void factionChat(FPlayer sender, Faction faction, String text) {
@@ -253,7 +261,8 @@ public final class GatewayBridge implements AutoCloseable {
         snapshots.replaceAll((ref, ignored) -> {
             if (retired.contains(ref)) return null;
             Map<String, Object> view = GatewaySnapshot.capture(ref, locked);
-            if (portalEnabled && view != null && activePlayers.contains(view.get("playerId"))) {
+            if (portalEnabled && view != null && portal.binding(ref) != null && activePlayers.contains(view.get("playerId"))) {
+                view.put("portalBinding", portal.binding(ref));
                 FPlayer player = GatewaySnapshot.member(ref);
                 if (player != null) view.put("portal", portal.view(ref, player));
             }
@@ -287,9 +296,11 @@ public final class GatewayBridge implements AutoCloseable {
         activePlayers = reply.activePlayers == null ? Collections.emptySet() : reply.activePlayers;
         playerLinks = reply.playerLinks;
         staffFeed = reply.staffFeed;
-        portalEnabled = reply.portalEnabled && AtlasConfig.getInstance().getPlugin().isGatewayPortal();
+        portalEnabled = reply.portalEnabled && reply.portalBindings != null
+                && AtlasConfig.getInstance().getPlugin().isGatewayPortal();
         if (portalEnabled) {
-            portal.retain(linked, activePlayers);
+            portal.retain(linked, activePlayers, reply.portalBindings);
+            portal.finishChecks(plugin, reply.serverTime + System.currentTimeMillis() - reply.receivedAt);
             for (Map<String, String> action : reply.actions) {
                 if (action == null || retired.contains(action.get("ref")) || !reply.completed.contains(action.get("ref"))) continue;
                 portal.apply(plugin, action, reply.serverTime + System.currentTimeMillis() - reply.receivedAt);

@@ -15,6 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.ServiceConfigurationError;
 import java.util.ServiceLoader;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -83,6 +85,14 @@ public class PermissionHook {
 
     public static PermissionIntegration getInstance() {
         return instance;
+    }
+
+    /** Additional check for an already approved offline edit. Only an absent LuckPerms permits fallback. */
+    public static CompletableFuture<Boolean> checkOfflineEdit(UUID playerId, String... nodes) {
+        Plugin provider = Bukkit.getPluginManager().getPlugin(LUCKPERMS);
+        if (provider == null) return CompletableFuture.completedFuture(true);
+        if (!provider.isEnabled()) return CompletableFuture.completedFuture(false);
+        return instance.checkOffline(playerId, nodes);
     }
 
     public static IntegrationStatus getStatus() {

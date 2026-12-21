@@ -24,6 +24,7 @@
 
 * [Faction dashboard](features/faction-dashboard.md)
 * [Faction profiles](features/faction-profiles.md)
+* [Duties and attendance](features/duties.md)
 * [Looking for a faction](features/recruitment.md)
 * [Faction roster](features/faction-roster.md)
 * [Invitations and bans](features/invitations-and-bans.md)

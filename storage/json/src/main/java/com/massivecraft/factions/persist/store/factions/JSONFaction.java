@@ -14,6 +14,7 @@ import com.massivecraft.factions.modules.competition.RaidReports;
 import com.massivecraft.factions.modules.competition.TopHistory;
 import com.massivecraft.factions.modules.coordination.Alert;
 import com.massivecraft.factions.modules.progression.FactionProgress;
+import com.massivecraft.factions.modules.duties.DutyBoard;
 import com.massivecraft.factions.modules.recruitment.Listing;
 import com.massivecraft.factions.modules.upgrades.UpgradeType;
 import com.massivecraft.factions.persist.MemoryFaction;
@@ -39,6 +40,7 @@ import static com.massivecraft.factions.persist.store.factions.JSONFactionsStore
 
 public class JSONFaction extends MemoryFaction implements Cloneable {
 
+    private static final transient String DUTIES = "atlasfactions:duties";
     private static final transient String RECRUITMENT = "atlasfactions:recruitment";
     private JsonObject featureData = new JsonObject();
 
@@ -51,6 +53,7 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
         progress = arg0.getProgress().copy();
         topHistory = arg0.getTopHistory().copy();
         raidReports = arg0.getRaidReports().copy();
+        duties = arg0.getDuties().copy();
         recruitment = arg0.getRecruitment().copy();
         coordination.restore(arg0.getCoordination().history(Alert.MAX_HISTORY));
         long now = GameTime.millis();
@@ -92,11 +95,19 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
     }
 
     void prepareSnapshot(JSONFaction snapshot, Gson gson, long now) {
-        // Pin points and earned rewards together, without nesting faction locks under the registry.
+        // Pin points, duty completions and earned rewards together outside the registry lock.
+        Map<String, MemberStats> members = new HashMap<>();
         synchronized (this) {
             snapshot.points = points;
             snapshot.tnt = tnt;
             snapshot.progress = progress.copy();
+            snapshot.duties = duties.copy();
+            snapshot.missionType = missionType;
+            snapshot.missionStatus = missionStatus == null ? null : missionStatus.copy();
+            synchronized (defenseChecks) {
+                snapshot.defenseChecks = defenseChecks.copy();
+                getMemberStats().forEach((id, stats) -> members.put(id, stats.copy(now)));
+            }
             snapshot.invites = new HashSet<>(invites);
             snapshot.altinvites = new HashSet<>(altinvites);
             snapshot.inviteLogs = new LinkedHashMap<>(inviteLogs);
@@ -113,6 +124,13 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
         for (Map.Entry<String, JsonElement> entry : featureData.entrySet()) {
             snapshot.featureData.add(entry.getKey(), entry.getValue());
         }
+        snapshot.featureData.remove(DUTIES);
+        if (!snapshot.duties.empty()) {
+            JsonObject saved = gson.toJsonTree(snapshot.duties).getAsJsonObject();
+            // Preserve the original board shape until an inactivity notice has been delivered.
+            if (saved.get("nextInactivity").getAsLong() == 0) saved.remove("nextInactivity");
+            snapshot.featureData.add(DUTIES, saved);
+        }
         snapshot.featureData.remove(RECRUITMENT);
         Listing listing = recruitment.copy();
         if (!listing.empty()) snapshot.featureData.add(RECRUITMENT, gson.toJsonTree(listing));
@@ -120,18 +138,11 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
         snapshot.featureData.remove(TOP_HISTORY);
         if (!snapshot.raidReports.isEmpty()) snapshot.featureData.add(RAID_REPORTS, gson.toJsonTree(snapshot.raidReports));
         if (!topHistory.isEmpty()) snapshot.featureData.add(TOP_HISTORY, gson.toJsonTree(topHistory.copy()));
-        snapshot.snapshotActivity(gson, now);
+        snapshot.snapshotActivity(gson, members);
     }
 
-    private void snapshotActivity(Gson gson, long now) {
-        // Capture the check and its member credit together. Serialize outside the lock.
-        Map<String, MemberStats> members = new HashMap<>();
-        DefenseChecks checks;
-        synchronized (defenseChecks) {
-            checks = defenseChecks.isEmpty() ? null : defenseChecks.copy();
-            getMemberStats().forEach((id, stats) -> members.put(id, stats.copy(now)));
-        }
-        if (checks != null) featureData.add(DEFENSE_CHECKS, gson.toJsonTree(checks));
+    private void snapshotActivity(Gson gson, Map<String, MemberStats> members) {
+        if (!defenseChecks.isEmpty()) featureData.add(DEFENSE_CHECKS, gson.toJsonTree(defenseChecks));
         if (!progress.isEmpty()) {
             JsonObject history = gson.toJsonTree(progress).getAsJsonObject();
             // Persistence uses serializeNulls. Preserve the original shape until each optional feature is used.
@@ -223,6 +234,24 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
         return true;
     }
 
+    private static boolean hasDutyHistory(JsonElement value) {
+        if (!value.isJsonObject()) return false;
+        JsonObject saved = value.getAsJsonObject();
+        if (saved.has("nextInactivity") && !number(saved, "nextInactivity")) return false;
+        if (!number(saved, "sequence") || !saved.has("groups") || !saved.get("groups").isJsonObject()
+                || !saved.has("entries") || !saved.get("entries").isJsonArray()) return false;
+        for (JsonElement entry : saved.getAsJsonArray("entries")) {
+            if (!entry.isJsonObject()) return false;
+            JsonObject row = entry.getAsJsonObject();
+            if (!number(row, "id") || !number(row, "start") || !number(row, "due") || !number(row, "goal")
+                    || !number(row, "progress") || !number(row, "submitted") || !number(row, "completed")) return false;
+            for (String key : Arrays.asList("member", "group", "kind", "priority", "title")) {
+                if (!row.has(key) || !row.get(key).isJsonPrimitive() || !row.getAsJsonPrimitive(key).isString()) return false;
+            }
+        }
+        return true;
+    }
+
     private static boolean flag(JsonObject object, String key) {
         JsonElement value = object.get(key);
         return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean();
@@ -272,6 +301,13 @@ public class JSONFaction extends MemoryFaction implements Cloneable {
     void normalizeAfterLoad(Gson gson) {
         validateBaseRegion();
         if (featureData == null) featureData = new JsonObject();
+        if (featureData.has(DUTIES)) {
+            JsonElement saved = featureData.get(DUTIES);
+            duties = hasDutyHistory(saved) ? gson.fromJson(saved, DutyBoard.class) : null;
+            if (duties == null || !duties.valid()) {
+                throw new JsonStorageException("Invalid duty board for faction " + getId());
+            }
+        }
         if (featureData.has(RECRUITMENT)) {
             JsonObject saved = featureData.getAsJsonObject(RECRUITMENT);
             recruitment = gson.fromJson(saved, Listing.class);

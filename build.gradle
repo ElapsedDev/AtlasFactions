@@ -100,7 +100,7 @@ subprojects {
             useJUnitPlatform()
             // Loopback tests and the packaged test gateway must never inherit deployment settings.
             environment.keySet().removeAll(['ATLAS_GATEWAY_KEY', 'ATLAS_BIND', 'ATLAS_PORT',
-                                            'ATLAS_PRIVATE_PROXY', 'ATLAS_TLS_PASSWORD', 'ATLAS_STAFF_KEY'])
+                                            'ATLAS_PRIVATE_PROXY', 'ATLAS_TLS_PASSWORD', 'ATLAS_STAFF_KEY', 'ATLAS_PORTAL_KEY'])
             failFast = true
             systemProperty 'atlas.project.version', rootProject.version.toString()
 

@@ -11,6 +11,7 @@ import com.massivecraft.factions.config.settings.FactionTopSettings;
 import com.massivecraft.factions.config.settings.FlySettings;
 import com.massivecraft.factions.config.settings.MenuSettings;
 import com.massivecraft.factions.config.settings.PluginSettings;
+import com.massivecraft.factions.config.settings.DutySettings;
 import com.massivecraft.factions.config.settings.RaidSettings;
 import com.massivecraft.factions.config.settings.RecruitmentSettings;
 import com.massivecraft.factions.config.settings.UpgradeSettings;
@@ -61,6 +62,7 @@ public final class AtlasConfig {
             "anti-sethome",
             "chest-settings",
             "raid-reports",
+            "duties",
             "recruitment",
             "factiontop-settings",
             "tooltips",
@@ -121,6 +123,9 @@ public final class AtlasConfig {
 
     @Getter
     private volatile FlySettings fly = new FlySettings();
+
+    @Getter
+    private volatile DutySettings duties = new DutySettings();
 
     @Getter
     private volatile RecruitmentSettings recruitment = new RecruitmentSettings();
@@ -206,6 +211,12 @@ public final class AtlasConfig {
                 throw new ConfigLoadException(FACTIONS_CONFIG, "coordination", invalid);
             }
             FlySettings loadedFly = load(new FlySettings());
+            DutySettings loadedDuties = load(new DutySettings());
+            try {
+                loadedDuties.validate();
+            } catch (IllegalArgumentException invalid) {
+                throw new ConfigLoadException(FACTIONS_CONFIG, "duties", invalid);
+            }
             RecruitmentSettings loadedRecruitment = load(new RecruitmentSettings());
             try {
                 loadedRecruitment.validate();
@@ -244,6 +255,7 @@ public final class AtlasConfig {
             this.plugin = loadedPlugin;
             this.faction = loadedFaction;
             this.fly = loadedFly;
+            this.duties = loadedDuties;
             this.recruitment = loadedRecruitment;
             this.raid = loadedRaid;
             this.factionTop = loadedFactionTop;
@@ -492,26 +504,40 @@ public final class AtlasConfig {
         if (fileName.equals(FACTIONS_CONFIG)) {
             validateSettingType(target, bundled, "progression");
             validateSettingType(target, bundled, "raid-reports");
+            validateSettingType(target, bundled, "duties");
             validateSettingType(target, bundled, "recruitment");
             validateSettingType(target, bundled, "factiontop-settings.history");
             validateDefenseSettings(target, bundled);
             changed |= separateCheckMetrics(target);
             changed |= upgradeDefenseHelp(target, bundled);
         }
-        if (fileName.equals(MENUS_CONFIG) && !target.isSet("dashboard.checks")) {
-            String key = "dashboard.stats.contributions.lore";
-            List<String> lore = bundled.getStringList(key);
-            if (!lore.isEmpty() && target.getStringList(key).equals(lore.subList(0, lore.size() - 1))) {
-                target.set(key, lore);
+        if (fileName.equals(MENUS_CONFIG)) {
+            changed |= upgradeContributionLore(target, bundled);
+            if (!target.isSet("dashboard.checks")) {
+                String back = "dashboard.stats.buttons.back.title";
+                if ("&eFaction menu".equals(target.getString(back))) target.set(back, bundled.getString(back));
             }
-            String back = "dashboard.stats.buttons.back.title";
-            if ("&eFaction menu".equals(target.getString(back))) target.set(back, bundled.getString(back));
         }
         for (String section : sections) {
             changed |= copyPath(bundled, target, section, false);
         }
 
         if (changed) changedConfigurations.add(fileName);
+    }
+
+    private boolean upgradeContributionLore(FileConfiguration target, FileConfiguration bundled) {
+        String key = "dashboard.stats.contributions.lore";
+        List<String> current = bundled.getStringList(key);
+        List<String> previous = new ArrayList<>(current);
+        previous.removeIf(line -> line.contains("<tasks>"));
+        List<String> actual = target.getStringList(key);
+        if (!actual.equals(previous)) {
+            if (target.isSet("dashboard.checks")) return false;
+            previous.removeIf(line -> line.contains("<wall-checks>"));
+            if (!actual.equals(previous)) return false;
+        }
+        target.set(key, current);
+        return true;
     }
 
     // Validate before merging defaults. A scalar in place of a section would otherwise be overwritten.

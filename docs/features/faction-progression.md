@@ -25,6 +25,7 @@ Each row in `sources` sets XP per unit, the maximum units per member per day and
 | --- | --- |
 | `wall-checks`, `buffer-checks` | A successful [defense check](defense-checks.md) |
 | `missions` | Units accepted by the active [mission](faction-missions.md), up to its remaining target |
+| `tasks` | An approved or automatically completed [duty](duties.md#optional-rewards-and-sharing). Enable `duties.rewards` and add this source explicitly. Event check-ins earn no XP. |
 | `mission-completions` | Completing the active mission |
 | `fish` | A successful fishing catch |
 | `enemy-kills` | Defeating a non-alt member of another faction with an enemy relation |
@@ -49,7 +50,7 @@ Every unlocked quest runs automatically alongside `/f mission`. A quest requires
   points: 5
 ```
 
-An action that unlocks a quest earns no credit toward that quest. The next qualifying action counts. Each quest pays once per faction per period. Daily quests reset at local midnight and weekly quests on Monday in `time-zone` (default `UTC`). Completing consecutive periods adds `streak-bonus-xp` per extra completion, up to `streak-bonus-limit` steps. Missing a period breaks the streak. Cooldowns continue across midnight.
+An action that unlocks a quest earns no credit toward that quest. The next qualifying action counts. For example, if a mission completion also finishes a duty and the combined XP reaches level 1, the **Mission crew** quest unlocks with zero progress. Each quest pays once per faction per period. Daily quests reset at local midnight and weekly quests on Monday in `time-zone` (default `UTC`). Completing consecutive periods adds `streak-bonus-xp` per extra completion, up to `streak-bonus-limit` steps. Missing a period breaks the streak. Cooldowns continue across midnight.
 
 - The first contribution fixes the target and rewards for that faction until reset. Editing them keeps active and completed quests consistent across reloads and restarts. Use a new ID for a different source or period. A new ID starts with no progress.
 - Set `quests-enabled` or `levels-enabled` to `false` to run either feature alone. With levels disabled, XP pauses and only level-zero quests and shop offers are available.

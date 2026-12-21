@@ -20,6 +20,7 @@ import com.massivecraft.factions.config.settings.FactionSettings;
 import com.massivecraft.factions.databases.Cache;
 import com.massivecraft.factions.event.FPlayerBlockCancelEvent;
 import com.massivecraft.factions.event.FactionDisbandEvent;
+import com.massivecraft.factions.gateway.GatewayBridge;
 import com.massivecraft.factions.integration.blockhistory.BlockHistoryEntry;
 import com.massivecraft.factions.integration.blockhistory.BlockHistoryHook;
 import com.massivecraft.factions.integration.economy.EconomyHook;
@@ -338,6 +339,7 @@ public class FactionsPlayerListener implements Listener {
         // Make sure that all online players do have a fplayer.
         FPlayer me = FPlayers.getInstance().getByPlayer(player);
         ((MemoryFPlayer) me).setName(player.getName());
+        GatewayBridge.recheckPortal(me, false);
 
         // Update the lastLoginTime for this fplayer
         me.setLastLoginTime(GameTime.millis());
@@ -388,6 +390,7 @@ public class FactionsPlayerListener implements Listener {
         Player player = event.getPlayer();
         FPlayer me = FPlayers.getInstance().getByPlayer(player);
 
+        GatewayBridge.recheckPortal(me, true);
         FactionsPlugin.getInstance().clearPlayerRuntimeState(me);
 
         // Make sure player's power is up to date when they log off.

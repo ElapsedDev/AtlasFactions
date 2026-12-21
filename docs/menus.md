@@ -48,6 +48,15 @@ Run `/f reload`, check the console, then reopen `/f menu`. Compare the result as
 
 The [Faction Shop](features/faction-shop.md) and [TNT Fill](features/tnt-fill.md) pages include slot diagrams and examples. Those features have their own sections in `menus.yml`.
 
+## Duties and attendance
+
+[Duties and attendance](features/duties.md) use shortcuts `tasks` and `attendance` in slots 29 and 33 by default.
+Use `dashboard.duties` for the title, rows (3–6), labels, buttons and cards. Button slots 0–8 refer to the last row.
+The team and group buttons follow the viewer's current access. Set a shortcut or button's `enabled` to false to hide it.
+Closing a menu, switching factions or losing access invalidates pending clicks.
+
+Stock contribution cards from before duties or defense checks gain the missing totals on upgrade. Custom lore stays intact. To show the totals on a custom card, add `<tasks>`, `<wall-checks>` and `<buffer-checks>` to `dashboard.stats.contributions.lore`. See [optional rewards](features/duties.md#optional-rewards-and-sharing) for the settings that record duty completions.
+
 ## Recruitment
 
 The [recruitment directory](features/recruitment.md) uses `dashboard.shortcuts` entries `profile`, `lff`, `recruit` and `applications` at slots 27, 28, 34 and 35. Members without inbox access see their own applications. Set a shortcut's `enabled` to false to hide it.

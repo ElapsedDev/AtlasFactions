@@ -36,6 +36,7 @@ import com.massivecraft.factions.modules.permissions.Access;
 import com.massivecraft.factions.modules.permissions.Permissable;
 import com.massivecraft.factions.modules.permissions.PermissableAction;
 import com.massivecraft.factions.modules.records.FactionAction;
+import com.massivecraft.factions.modules.duties.DutyBoard;
 import com.massivecraft.factions.modules.recruitment.Listing;
 import com.massivecraft.factions.modules.records.FactionRaidAction;
 import com.massivecraft.factions.modules.upgrades.FactionUpgrade;
@@ -94,6 +95,9 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
 
     @Getter
     protected transient Listing recruitment = new Listing();
+
+    @Getter
+    protected transient DutyBoard duties = new DutyBoard();
 
     @Getter
     protected transient RaidReports raidReports = new RaidReports();
@@ -1246,6 +1250,11 @@ public abstract class MemoryFaction implements Faction, EconomyParticipator {
                     fplayers.add(fplayer);
                 }
             }
+        }
+        if (!duties.empty()) {
+            Set<String> current = new HashSet<>();
+            for (FPlayer member : fplayers) current.add(member.getId());
+            duties.reconcile(current, GameTime.millis());
         }
     }
 

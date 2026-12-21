@@ -3,13 +3,18 @@ package com.massivecraft.factions.integration.permissions.luckperms.v5;
 import com.massivecraft.factions.integration.IntegrationException;
 import com.massivecraft.factions.integration.permissions.PermissionIntegration;
 import net.luckperms.api.LuckPerms;
+import net.luckperms.api.cacheddata.CachedPermissionData;
 import net.luckperms.api.model.user.User;
+import net.luckperms.api.query.QueryOptions;
+import net.luckperms.api.util.Tristate;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.plugin.RegisteredServiceProvider;
 
 import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 public final class LuckPerms5PermissionIntegration implements PermissionIntegration {
 
@@ -24,6 +29,23 @@ public final class LuckPerms5PermissionIntegration implements PermissionIntegrat
         }
 
         this.luckPerms = registration.getProvider();
+    }
+
+    LuckPerms5PermissionIntegration(LuckPerms luckPerms) {
+        this.luckPerms = Objects.requireNonNull(luckPerms);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> checkOffline(UUID playerId, String... nodes) {
+        QueryOptions options = luckPerms.getContextManager().getStaticQueryOptions();
+        return luckPerms.getUserManager().loadUser(playerId).thenApply(user -> {
+            if (user == null || !playerId.equals(user.getUniqueId()) || nodes.length == 0) return false;
+            CachedPermissionData permissions = user.getCachedData().getPermissionData(options);
+            for (String node : nodes) {
+                if (permissions.checkPermission(node) != Tristate.TRUE) return false;
+            }
+            return true;
+        });
     }
 
     @Override

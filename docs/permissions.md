@@ -7,6 +7,7 @@ Look up the [command](commands.md) first. A **Bukkit** route checks the player's
 - **Regular player.** The bundled `factions.kit.fullplayer` defaults to true and includes `factions.kit.halfplayer`. Check inherited permissions before adding individual grants.
 - **Staff.** Start with the exact nodes for the [commands](commands.md) they need. For example, `factions.health` grants access to diagnostics. Review kit inheritance before granting `factions.kit.mod` or `factions.kit.admin`. The descriptor maps `factions.*` to the admin kit.
 - **API access.** Both `factions.api` and `factions.api.hooks` default to false. Give a trusted non-alt leader the first for read access and both for webhook management. [Revoke existing keys](gateway.md#approve-a-key) separately when access ends.
+- **Public web chat.** `factions.webchat.server` defaults to false. See [AtlasWeb controls and chat](gateway.md#optional-atlasweb-controls-and-chat) for the other requirements.
 
 ## Reading the index
 
@@ -37,6 +38,8 @@ The descriptor spells `factoions.shields.admin` differently from the command nod
 | `factions.api.hooks` | false | — | descriptor, enum |
 | `factions.applications` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.apply` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
+| `factions.attendance` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
+| `factions.attendance.team` | implicit | `factions.kit.halfplayer` | descriptor, child, enum |
 | `factions.audit` | — | — | enum, route |
 | `factions.autoclaim` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.autoleavebypass` | implicit | — | descriptor, enum |
@@ -225,6 +228,8 @@ The descriptor spells `factoions.shields.admin` differently from the command nod
 | `factions.strikesadd` | implicit | — | descriptor, enum, route |
 | `factions.stuck` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.tag` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
+| `factions.tasks` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
+| `factions.tasks.manage` | implicit | `factions.kit.halfplayer` | descriptor, child, enum |
 | `factions.territorytitles` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.title` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.title.color` | implicit | `factions.kit.fullplayer` | descriptor, child, enum |
@@ -241,6 +246,7 @@ The descriptor spells `factoions.shields.admin` differently from the command nod
 | `factions.vault` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.version` | implicit | `factions.kit.halfplayer` | descriptor, child, enum, route |
 | `factions.warp` | implicit | `factions.kit.fullplayer` | descriptor, child, enum, route |
+| `factions.webchat.server` | false | — | descriptor, enum |
 | `factions.wildteleport` | — | — | enum, route |
 
 <!-- end inventory -->

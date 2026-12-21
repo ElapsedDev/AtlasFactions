@@ -18,6 +18,7 @@ import com.massivecraft.factions.event.FactionDisbandEvent.PlayerDisbandReason;
 import com.massivecraft.factions.event.PowerRegenEvent;
 import com.massivecraft.factions.gateway.GatewayBridge;
 import com.massivecraft.factions.gateway.GatewayEvent;
+import com.massivecraft.factions.gateway.PortalApproval;
 import com.massivecraft.factions.integration.economy.EconomyHook;
 import com.massivecraft.factions.integration.essentials.EssentialsHook;
 import com.massivecraft.factions.integration.regions.RegionHook;
@@ -79,6 +80,10 @@ public abstract class MemoryFPlayer implements FPlayer {
     protected transient Candidate candidate = new Candidate();
     @Getter @Setter
     private transient volatile RecruitmentPrompt recruitmentPrompt;
+    @Getter
+    protected transient volatile PortalApproval portalApproval;
+
+
     protected String title;
     protected String enteringPasswordWarp = "";
 
@@ -176,6 +181,7 @@ public abstract class MemoryFPlayer implements FPlayer {
 
     public MemoryFPlayer(MemoryFPlayer other) {
         this.candidate = other.candidate.copy();
+        this.portalApproval = other.portalApproval;
         this.name = other.name;
         this.factionId = other.factionId;
         this.id = other.id;
@@ -230,6 +236,10 @@ public abstract class MemoryFPlayer implements FPlayer {
         this.settings.put(setting.name(), !getSetting(setting));
     }
 
+    public void setPortalApproval(PortalApproval approval) {
+        this.portalApproval = approval == null || approval.isEmpty() ? null : approval;
+    }
+
     public boolean isAlt() {
         return isAlt;
     }
@@ -278,6 +288,7 @@ public abstract class MemoryFPlayer implements FPlayer {
     public void setFaction(Faction faction, boolean alt) {
         if (loggedIn) MemberActivity.stop(this);
         Faction oldFaction = this.getFaction();
+        if (oldFaction != faction || alt) portalApproval = null;
         if (role == Role.LEADER && (oldFaction != faction || alt)) GatewayBridge.leaderDeparted(oldFaction, id);
         if (!isAlt() && (oldFaction != faction || alt)) GatewayBridge.playerDeparted(oldFaction, id);
         if (oldFaction != null) {
@@ -286,6 +297,9 @@ public abstract class MemoryFPlayer implements FPlayer {
             }
 
             oldFaction.removeFPlayer(this);
+            if (oldFaction instanceof MemoryFaction && (oldFaction != faction || alt)) {
+                ((MemoryFaction) oldFaction).getDuties().leave(id, GameTime.millis());
+            }
         }
         synchronized (candidate) {
             recruitmentPrompt = null;
@@ -350,7 +364,10 @@ public abstract class MemoryFPlayer implements FPlayer {
         if (!event.isCancelled()) {
             Role previous = this.role;
             this.role = event.getTo();
-            if (previous == Role.LEADER && this.role != previous) GatewayBridge.leaderDeparted(getFaction(), id);
+            if (previous == Role.LEADER && this.role != previous) {
+                if (portalApproval != null) setPortalApproval(portalApproval.withoutLeadership());
+                GatewayBridge.leaderDeparted(getFaction(), id);
+            }
             if (announce && previous != null && this.role != null && this.role != previous) {
                 GatewayEvent change = this.role.value > previous.value ? GatewayEvent.PROMOTED : GatewayEvent.DEMOTED;
                 GatewayBridge.publish(getFaction(), change, name, this.role.name());
@@ -460,6 +477,7 @@ public abstract class MemoryFPlayer implements FPlayer {
     }
 
     public void resetFactionData(boolean doSpoutUpdate) {
+        portalApproval = null;
         recruitmentPrompt = null;
         if (loggedIn) MemberActivity.stop(this);
         // clean up any territory ownership in old faction, if there is one
@@ -469,6 +487,9 @@ public abstract class MemoryFPlayer implements FPlayer {
             if (!isAlt()) GatewayBridge.playerDeparted(currentFaction, id);
             if (isAlt()) currentFaction.removeAltPlayer(this);
             currentFaction.removeFPlayer(this);
+            if (currentFaction instanceof MemoryFaction) {
+                ((MemoryFaction) currentFaction).getDuties().leave(id, GameTime.millis());
+            }
             if (currentFaction.isNormal()) {
                 currentFaction.clearClaimOwnership(this);
                 GatewayBridge.publish(currentFaction, GatewayEvent.MEMBER_LEFT, name, "");

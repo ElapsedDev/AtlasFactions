@@ -10,6 +10,10 @@ public final class PortalAction {
     private PortalAction() {
     }
 
+    public static boolean isChat(String type) {
+        return "chat".equals(type) || "serverchat".equals(type);
+    }
+
     public static boolean valid(String type, String value, String role, String permission) {
         if (type == null || value == null || role == null || permission == null) return false;
         if ("permission".equals(type)) {
@@ -18,8 +22,8 @@ public final class PortalAction {
         }
         if (!role.isEmpty() || !permission.isEmpty()) return false;
         if ("open".equals(type)) return "yes".equals(value) || "no".equals(value);
-        if (!"chat".equals(type) && !"description".equals(type)) return false;
-        return !value.trim().isEmpty() && value.length() <= ("chat".equals(type) ? 180 : 90)
+        if (!isChat(type) && !"description".equals(type)) return false;
+        return !value.trim().isEmpty() && value.length() <= (isChat(type) ? 180 : 90)
                 && !value.trim().startsWith("/") && !value.matches("(?s).*[\\p{C}\\p{Zl}\\p{Zp}§%<>].*")
                 && !value.matches("(?i).*&[0-9a-fklmnorx].*");
     }

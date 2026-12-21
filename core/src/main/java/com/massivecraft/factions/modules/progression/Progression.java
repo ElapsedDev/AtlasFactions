@@ -31,9 +31,19 @@ public final class Progression {
     }
 
     public static void record(Faction faction, FPlayer member, ProgressSource source, int units) {
+        Runnable notification = credit(faction, member, source, units);
+        if (notification != null) notification.run();
+    }
+
+    // Compound updates can commit under the faction lock and publish after releasing it.
+    public static Runnable credit(Faction faction, FPlayer member, ProgressSource source, int units) {
+        return credit(faction, member, source, units, 0L);
+    }
+
+    public static Runnable credit(Faction faction, FPlayer member, ProgressSource source, int units, long acceptedAt) {
         ProgressionSettings settings = AtlasConfig.getInstance().getFaction().getProgression();
-        if (!settings.enabled() || !settings.getSources().containsKey(source)) return;
-        record(settings, faction, member, Collections.singletonMap(source, units), null);
+        if (!settings.enabled() || !settings.getSources().containsKey(source)) return null;
+        return credit(settings, faction, member, Collections.singletonMap(source, units), null, acceptedAt);
     }
 
     public static void enemyKill(FPlayer killer, FPlayer victim) {
@@ -44,15 +54,29 @@ public final class Progression {
 
     public static void recordAction(Faction faction, FPlayer member, ProgressSource source, FPlayer victim,
                                     int missionUnits, boolean completed) {
-        ProgressionSettings settings = AtlasConfig.getInstance().getFaction().getProgression();
-        if (!settings.enabled()) return;
+        if (!AtlasConfig.getInstance().getFaction().getProgression().enabled()) return;
+        Map<ProgressSource, Integer> credits = missionCredits(missionUnits, completed);
+        Runnable notification = creditAction(faction, member, source, victim, credits, 0L);
+        if (notification != null) notification.run();
+    }
+
+    public static Map<ProgressSource, Integer> missionCredits(int units, boolean completed) {
         Map<ProgressSource, Integer> credits = new EnumMap<>(ProgressSource.class);
-        if (missionUnits > 0) credits.put(ProgressSource.MISSIONS, missionUnits);
+        if (units > 0) credits.put(ProgressSource.MISSIONS, units);
         if (completed) credits.put(ProgressSource.MISSION_COMPLETIONS, 1);
-        if (source != null && settings.getSources().containsKey(source)) {
-            if (source != ProgressSource.ENEMY_KILLS || isEnemy(faction, victim)) credits.put(source, 1);
+        return credits;
+    }
+
+    // Include the direct source in the same award as its mission and duty. Eligibility uses the pre-action level.
+    public static Runnable creditAction(Faction faction, FPlayer member, ProgressSource source, FPlayer victim,
+                                        Map<ProgressSource, Integer> credits, long acceptedAt) {
+        ProgressionSettings settings = AtlasConfig.getInstance().getFaction().getProgression();
+        if (!settings.enabled()) return null;
+        if (source != null && settings.getSources().containsKey(source)
+                && (source != ProgressSource.ENEMY_KILLS || isEnemy(faction, victim))) {
+            credits.put(source, 1);
         }
-        if (!credits.isEmpty()) record(settings, faction, member, credits, victim);
+        return credits.isEmpty() ? null : credit(settings, faction, member, credits, victim, acceptedAt);
     }
 
     private static boolean isEnemy(Faction faction, FPlayer victim) {
@@ -61,22 +85,22 @@ public final class Progression {
         return other != faction && other.isNormal() && faction.getRelationTo(other) == Relation.ENEMY;
     }
 
-    private static void record(ProgressionSettings settings, Faction faction, FPlayer member,
-                               Map<ProgressSource, Integer> credits, FPlayer victim) {
+    private static Runnable credit(ProgressionSettings settings, Faction faction, FPlayer member,
+                                   Map<ProgressSource, Integer> credits, FPlayer victim, long acceptedAt) {
         if (member == null || !(faction instanceof MemoryFaction) || !faction.isNormal() || member.isAdminBypassing()
-                || (member.isAlt() && !settings.isIncludeAlts()) || FactionsPlugin.getInstance().isLocked()) return;
+                || (member.isAlt() && !settings.isIncludeAlts()) || FactionsPlugin.getInstance().isLocked()) return null;
 
         FactionProgress.Award award;
         synchronized (faction) {
-            if (member.getFaction() != faction || settings != AtlasConfig.getInstance().getFaction().getProgression()) return;
+            if (member.getFaction() != faction || settings != AtlasConfig.getInstance().getFaction().getProgression()) return null;
             int capacity = Integer.MAX_VALUE - Math.max(0, faction.getPoints());
             award = ((MemoryFaction) faction).getProgress().contribute(settings, credits, member.getId(),
-                    victim == null ? null : victim.getId(), GameTime.millis(), capacity);
-            if (award == null) return;
+                    victim == null ? null : victim.getId(), acceptedAt > 0 ? acceptedAt : GameTime.millis(), capacity);
+            if (award == null) return null;
             if (award.getPoints() > 0) faction.addPoints(award.getPoints());
         }
 
-        publish(faction, member.getName(), settings, award);
+        return () -> publish(faction, member.getName(), settings, award);
     }
 
     public static int bonus(Faction faction, Effect effect) {

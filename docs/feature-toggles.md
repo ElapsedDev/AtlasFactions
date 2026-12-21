@@ -104,6 +104,19 @@ For a quiet timer, set `reminder-minutes: 0` and `notify-overdue: false` in that
 
 Set `coordination.alert-sound` and `coordination.panic-sound` to empty strings to silence the sounds. Members can also mute individual channels in `/f alerts settings`.
 
+## Duties and attendance
+
+| `factions.yml` | Default | What it controls |
+| --- | --- | --- |
+| `duties.enabled` | true | Master switch for [duties and attendance](features/duties.md). Saved deadlines continue to run. |
+| `duties.attendance` | true | Weekly reporting, inactivity notices, events and check-ins. |
+| `duties.events` | true | Timed event assignments and check-ins. Requires attendance. |
+| `duties.groups` | true | Named rosters, new group assignments and group standings. Existing shifts retain their owners. |
+| `duties.rotations` | true | New wall and buffer rotations. Requires groups and tracking. |
+| `duties.tracking` | true | Create and advance automatic check and mission duties. |
+| `duties.rewards` | false | Allow completed duties to credit the optional `tasks` metric and XP source. |
+| `duties.gateway` | false | Enable [private totals and event counts](gateway.md#private-duty-totals) for linked factions. |
+
 ## Recruitment
 
 | `factions.yml` | Default | What it controls |
@@ -235,6 +248,9 @@ Use the `BASEREGION` faction action to limit base selection. Use `factions.top` 
 | `gateway.enabled` | false | Connect the Minecraft plugin to the separate gateway process. Turning off sync leaves the external service running. |
 | `gateway.member-stats` | false | Include member contribution data when statistics are enabled. |
 | `gateway.coordinates` | false | Include location details in supported events. Free-text alerts can still contain coordinates typed by players. |
+| `gateway.portal` | false | Allow the optional [portal integration](gateway.md) for linked players. |
+| `gateway.web-chat` | false | Allow faction chat through the portal with player approval. |
+| `gateway.server-chat` | false | Allow public chat with `factions.webchat.server`, 2FA and separate player approval. |
 
 Use `gateway.top-entries: 0` to omit standings. To keep progression local, turn off `progression.gateway` in `factions.yml`. Review [gateway setup and subscriptions](gateway.md) before enabling outbound delivery.
 

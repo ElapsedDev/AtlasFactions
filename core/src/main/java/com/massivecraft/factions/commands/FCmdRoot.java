@@ -51,6 +51,9 @@ import java.util.logging.Level;
 
 public class FCmdRoot extends FCommand implements CommandExecutor {
 
+    public final CmdDuties cmdTasks = new CmdDuties(false);
+    public final CmdDuties cmdAttendance = new CmdDuties(true);
+
     public final CmdRecruitment cmdProfile = new CmdRecruitment(Permission.PROFILE, TL.COMMAND_PROFILE_DESCRIPTION, "profile");
     public final CmdRecruitment cmdLff = new CmdRecruitment(Permission.LFF, TL.COMMAND_LFF_DESCRIPTION, "lff");
     public final CmdRecruitment cmdRecruit = new CmdRecruitment(Permission.RECRUIT, TL.COMMAND_RECRUIT_DESCRIPTION, "recruit");
@@ -263,6 +266,8 @@ public class FCmdRoot extends FCommand implements CommandExecutor {
         addSubCommand(cmdPTop, () -> config.getFactionTop().isEnabled());
         addSubCommand(cmdMission, () -> config.getFaction().isMissionsCommand());
         this.addSubCommand(new CmdApi());
+        addSubCommand(cmdTasks, () -> config.getDuties().isEnabled());
+        addSubCommand(cmdAttendance, () -> config.getDuties().reportsEnabled());
         addSubCommand(cmdProfile, () -> config.getRecruitment().playersEnabled());
         addSubCommand(cmdLff, () -> config.getRecruitment().playersEnabled());
         addSubCommand(cmdRecruit, () -> config.getRecruitment().factionsEnabled());

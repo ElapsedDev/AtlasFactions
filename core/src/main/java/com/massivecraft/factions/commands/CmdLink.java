@@ -15,7 +15,7 @@ public final class CmdLink extends FCommand {
 
     public CmdLink() {
         addAlias("link");
-        optionalArgs.put("reset|revoke|chat|control|profile|faction", null);
+        optionalArgs.put("reset|revoke|chat|serverchat|control|profile|faction", null);
         requirements = new CommandRequirements.Builder(Permission.LINK).memberOnly().build();
     }
 
@@ -35,11 +35,11 @@ public final class CmdLink extends FCommand {
         }
         if (!reset && context.args.size() == 1) {
             String option = context.args.get(0).toLowerCase(java.util.Locale.ROOT);
-            if (option.matches("chat|control|profile|faction")) {
+            if (option.matches("chat|serverchat|control|profile|faction")) {
                 Boolean enabled = gateway.togglePortal(context.fPlayer, option);
                 if (enabled == null) TL.COMMAND_LINK_PORTAL_UNAVAILABLE.send(context.player);
                 else TL.COMMAND_LINK_PORTAL.send(context.player,
-                        new Refactor("<option>", option.equals("profile") || option.equals("faction") ? "public " + option : option),
+                        new Refactor("<option>", approvalLabel(option)),
                         new Refactor("<status>", enabled ? "enabled" : "disabled"));
                 return;
             }
@@ -59,6 +59,16 @@ public final class CmdLink extends FCommand {
             TL.COMMAND_LINK_BUSY.send(context.player);
         } else {
             TL.COMMAND_LINK_CODE.send(context.player, new Refactor("<code>", code));
+        }
+    }
+
+    private static String approvalLabel(String option) {
+        switch (option) {
+            case "profile":
+            case "faction": return "public " + option;
+            case "chat": return "faction chat";
+            case "serverchat": return "public server chat";
+            default: return option;
         }
     }
 

@@ -13,6 +13,8 @@ gateway:
   url: "http://127.0.0.1:8787"
   portal: false
   web-chat: false
+  # Public chat uses built-in checks only. Leave off if external channel or mute plugins are required.
+  server-chat: false
   interval-ticks: 5
   timeout-ms: 3000
   event-queue: 1000

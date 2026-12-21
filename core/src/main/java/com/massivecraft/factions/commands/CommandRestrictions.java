@@ -55,6 +55,11 @@ public final class CommandRestrictions {
         return permanent ? new CommandRestrictions(true, Collections.emptySet(), null) : NONE;
     }
 
+    public static CommandRestrictions forOfflineMember(FPlayer member) {
+        if (!member.getFaction().isPermanent() || Conf.permanentFactionMemberDenyCommands.isEmpty()) return NONE;
+        return new CommandRestrictions(true, Collections.emptySet(), null);
+    }
+
     public boolean allows(String alias, String path) {
         if (this == NONE) return true;
         String root = FactionsPlugin.getInstance().getReferenceCommand();

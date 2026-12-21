@@ -6,6 +6,7 @@ import com.google.gson.JsonParser;
 import com.massivecraft.factions.Conf;
 import com.massivecraft.factions.FPlayer;
 import com.massivecraft.factions.config.settings.RecruitmentSettings;
+import com.massivecraft.factions.gateway.PortalApproval;
 import com.massivecraft.factions.modules.recruitment.Application;
 import com.massivecraft.factions.modules.recruitment.Candidate;
 import com.massivecraft.factions.persist.MemoryFPlayers;
@@ -33,6 +34,7 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -224,6 +226,57 @@ class JSONFPlayersStoreTest {
         assertEquals(Role.NORMAL, reloaded.getRole());
         assertTrue(reloaded.willAutoLeave());
         assertTrue(StorageTestSupport.readVersionedData(file).has(PLAYER_ID));
+    }
+
+    @Test
+    void portalConsentSurvivesValidationCopyAndExplicitRemoval() throws Exception {
+        File file = temporaryDirectory.resolve("players.json").toFile();
+        String content = "{\"formatVersion\":1,\"data\":{\"" + PLAYER_ID
+                + "\":{\"factionId\":\"42\",\"role\":\"LEADER\",\"featureData\":{\"other:setting\":7}}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFPlayersStore store = new JSONFPlayersStore(file, gson);
+        JSONFPlayer leader = (JSONFPlayer) store.load().get(PLAYER_ID);
+        assertNull(leader.getPortalApproval());
+        String binding = String.join("", Collections.nCopies(43, "a"));
+        leader.setPortalApproval(new PortalApproval(binding, true, true, true, true, false, true, true));
+        store.save(Collections.singletonMap(PLAYER_ID, new JSONFPlayer(leader)), true);
+        JSONFPlayer restored = (JSONFPlayer) store.load().get(PLAYER_ID);
+        PortalApproval approval = restored.getPortalApproval();
+        assertEquals(binding, approval.getBinding());
+        assertTrue(approval.isPublicProfile() && approval.isPublicFaction() && approval.isChat());
+        assertTrue(approval.isPermissions() && approval.isDescription());
+        assertFalse(approval.isOpen());
+        assertTrue(approval.isServerChat());
+        JsonObject legacy = StorageTestSupport.readVersionedData(file);
+        JsonObject flags = legacy.getAsJsonObject(PLAYER_ID).getAsJsonObject("featureData")
+                .getAsJsonObject("atlasfactions:portal");
+        flags.remove("serverChat");
+        Files.write(file.toPath(), gson.toJson(legacy).getBytes(StandardCharsets.UTF_8));
+        PortalApproval old = ((JSONFPlayer) store.load().get(PLAYER_ID)).getPortalApproval();
+        assertTrue(old.isChat());
+        assertFalse(old.isServerChat());
+        flags.addProperty("serverChat", "true");
+        Files.write(file.toPath(), gson.toJson(legacy).getBytes(StandardCharsets.UTF_8));
+        assertNull(((JSONFPlayer) store.load().get(PLAYER_ID)).getPortalApproval());
+        restored.setPortalApproval(null);
+        store.save(Collections.singletonMap(PLAYER_ID, restored), true);
+        assertNull(((JSONFPlayer) store.load().get(PLAYER_ID)).getPortalApproval());
+        JsonObject features = StorageTestSupport.readVersionedData(file).getAsJsonObject(PLAYER_ID).getAsJsonObject("featureData");
+        assertEquals(7, features.get("other:setting").getAsInt());
+        assertFalse(features.has("atlasfactions:portal"));
+    }
+
+    @Test
+    void malformedApprovalCannotEnableControlsOrPreventLoading() throws Exception {
+        File file = temporaryDirectory.resolve("players.json").toFile();
+        JsonObject approval = gson.toJsonTree(new PortalApproval(String.join("", Collections.nCopies(43, "a")),
+                true, true, true, true, true, true)).getAsJsonObject();
+        approval.addProperty("open", "true");
+        String content = "{\"formatVersion\":1,\"data\":{\"" + PLAYER_ID
+                + "\":{\"factionId\":\"42\",\"role\":\"LEADER\",\"featureData\":{\"atlasfactions:portal\":" + approval + "}}}}";
+        Files.write(file.toPath(), content.getBytes(StandardCharsets.UTF_8));
+        JSONFPlayersStore store = new JSONFPlayersStore(file, gson);
+        assertNull(((JSONFPlayer) store.load().get(PLAYER_ID)).getPortalApproval());
     }
 
     @Test

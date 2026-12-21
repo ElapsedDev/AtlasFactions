@@ -7,6 +7,8 @@ Open `/f menu` to see your faction's online count, points and available shortcut
 | Command | Bukkit permission | Default access |
 | --- | --- | --- |
 | `/f menu` | `factions.menu` | Faction members |
+| [`/f tasks`](duties.md) | `factions.tasks` | Personal assignments. Managers can assign work and review submissions. |
+| [`/f attendance`](duties.md) | `factions.attendance` | Personal results and event check-ins. Team standings require the reporting role and node. |
 | [Player profile](recruitment.md) | `factions.profile` | Preview your own draft |
 | Find players | `factions.lff` | View published player profiles |
 | Recruitment | `factions.recruit` | Find recruiting factions |

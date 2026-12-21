@@ -5,7 +5,7 @@ import java.util.Locale;
 public enum ActivityMetric {
     PLAYTIME, KILLS, DEATHS,
     MONEY_IN, MONEY_OUT, TNT_IN, TNT_OUT, EXP_IN, EXP_OUT, SPAWNERS, MISSIONS, RAID_HITS,
-    WALL_CHECKS, BUFFER_CHECKS;
+    WALL_CHECKS, BUFFER_CHECKS, TASKS;
 
     private final String key = name().toLowerCase(Locale.ROOT).replace('_', '-');
 

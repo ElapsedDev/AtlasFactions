@@ -3,25 +3,35 @@ package com.massivecraft.factions.gateway;
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.massivecraft.factions.FPlayer;
+import com.massivecraft.factions.FPlayers;
 import com.massivecraft.factions.Faction;
 import com.massivecraft.factions.Factions;
 import com.massivecraft.factions.GameTime;
 import com.massivecraft.factions.GameplayTest;
+import com.massivecraft.factions.Records;
 import com.massivecraft.factions.config.AtlasConfig;
 import com.massivecraft.factions.config.ConfigurationTestFiles;
 import com.massivecraft.factions.message.Refactor;
 import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberActivity;
+import com.massivecraft.factions.modules.permissions.Access;
+import com.massivecraft.factions.modules.permissions.PermissableAction;
 import com.massivecraft.factions.modules.progression.ProgressSource;
 import com.massivecraft.factions.modules.progression.Progression;
+import com.massivecraft.factions.modules.records.FactionAction;
 import com.massivecraft.factions.modules.records.FactionBankAction;
+import com.massivecraft.factions.modules.records.FactionPermissionAction;
 import com.massivecraft.factions.persist.MemoryFaction;
+import com.massivecraft.factions.structure.FactionChatMode;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.Role;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockbukkit.mockbukkit.MockBukkit;
 import org.mockbukkit.mockbukkit.entity.PlayerMock;
 
 import java.io.File;
@@ -39,8 +49,12 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.FutureTask;
@@ -67,7 +81,7 @@ class GatewayBridgeTest extends GameplayTest {
     @Test
     void deploymentOverridesAreAbsentFromTheTestJvm() {
         for (String name : List.of("ATLAS_GATEWAY_KEY", "ATLAS_BIND", "ATLAS_PORT", "ATLAS_PRIVATE_PROXY",
-                "ATLAS_TLS_PASSWORD", "ATLAS_STAFF_KEY")) {
+                "ATLAS_TLS_PASSWORD", "ATLAS_STAFF_KEY", "ATLAS_PORTAL_KEY")) {
             assertFalse(System.getenv().containsKey(name), name);
         }
     }
@@ -322,23 +336,26 @@ class GatewayBridgeTest extends GameplayTest {
         GatewayPortal portal = new GatewayPortal();
         String ref = GatewaySnapshot.playerReference(team, member(alice).getId());
         String other = GatewaySnapshot.playerReference(team, member(bob).getId());
+        Map<String, String> bindings = Map.of(ref, GatewayAuth.fingerprint(ref), other, GatewayAuth.fingerprint(other));
+        Set<String> players = Set.of(member(alice).getId(), member(bob).getId());
+        portal.retain(bindings.keySet(), players, bindings);
         assertNull(portal.toggle(other, member(bob), "control"));
         assertTrue(portal.toggle(ref, member(alice), "control"));
         assertTrue(portal.toggle(ref, member(alice), "chat"));
         String session = portal.view(ref, member(alice)).get("session").toString();
         long now = System.currentTimeMillis();
-        Map<String, String> edit = new java.util.HashMap<>();
+        Map<String, String> edit = new HashMap<>();
         edit.put("ref", ref);
         edit.put("session", session);
         edit.put("role", "");
         edit.put("permission", "");
         edit.put("type", "description");
         edit.put("value", "Building together");
-        edit.put("id", java.util.UUID.randomUUID().toString());
+        edit.put("id", UUID.randomUUID().toString());
         edit.put("expires", Long.toString(now + 15000));
         portal.apply(plugin, edit, now);
         assertEquals("Building together", team.getDescription());
-        edit.put("id", java.util.UUID.randomUUID().toString());
+        edit.put("id", UUID.randomUUID().toString());
         edit.put("type", "chat");
         edit.put("value", "Hello Ember");
         portal.apply(plugin, edit, now + 2500);
@@ -350,15 +367,18 @@ class GatewayBridgeTest extends GameplayTest {
         assertEquals(20, ((List<?>) portal.view(other, member(bob)).get("messages")).size());
         assertFalse(portal.toggle(other, member(bob), "chat"));
         assertFalse(portal.view(other, member(bob)).containsKey("messages"));
-        edit.put("id", java.util.UUID.randomUUID().toString());
+        edit.put("id", UUID.randomUUID().toString());
         edit.put("type", "permission");
         edit.put("role", "NORMAL");
         edit.put("permission", "BUILD");
         edit.put("value", "DENY");
         portal.apply(plugin, edit, now + 5000);
         assertEquals(true, ((Map<?, ?>) portal.view(ref, member(alice)).get("receipt")).get("ok"));
+        FactionPermissionAction record = (FactionPermissionAction) Records.getInstance()
+                .getRecords(team, FactionAction.PERMISSION).get(0);
+        assertEquals(member(alice).getId(), record.getUUID());
         member(alice).setRole(Role.NORMAL);
-        edit.put("id", java.util.UUID.randomUUID().toString());
+        edit.put("id", UUID.randomUUID().toString());
         edit.put("type", "description");
         edit.put("role", "");
         edit.put("permission", "");
@@ -366,7 +386,279 @@ class GatewayBridgeTest extends GameplayTest {
         portal.apply(plugin, edit, now + 7500);
         assertEquals("Building together", team.getDescription());
         portal.retire(ref);
+        portal.retain(bindings.keySet(), players, bindings);
         assertEquals(false, portal.view(ref, member(alice)).get("chat"));
+    }
+
+    @Test
+    void offlineLeaderEditsSurviveRestartButNeverTransferToAnotherLinkOrLeader() {
+        PlayerMock alice = player("Alice", Permission.CREATE, Permission.API, Permission.LINK, Permission.OPEN,
+                Permission.DESCRIPTION, Permission.PERMISSIONS);
+        Faction team = create(alice, "Ember");
+        String playerId = member(alice).getId();
+        String ref = GatewaySnapshot.playerReference(team, playerId);
+        Map<String, String> link = Map.of(ref, GatewayAuth.fingerprint(UUID.randomUUID().toString()));
+        GatewayPortal portal = new GatewayPortal();
+        portal.retain(link.keySet(), Set.of(playerId), link);
+        assertTrue(portal.toggle(ref, member(alice), "control"));
+        assertTrue(portal.toggle(ref, member(alice), "faction"));
+        assertTrue(alice.disconnect());
+        portal.clear();
+        reloadPlayers(team);
+        portal.retain(link.keySet(), Set.of(playerId), link);
+        FPlayer leader = FPlayers.getInstance().getById(playerId);
+        Map<String, Object> restored = portal.view(ref, leader);
+        assertEquals(true, restored.get("publicFaction"));
+        assertEquals(true, restored.get("control"));
+        assertEquals(false, restored.get("online"));
+        String session = (String) restored.get("session");
+        long now = System.currentTimeMillis();
+        portal.apply(plugin, edit(ref, session, now, "description", "New home"), now);
+        assertFalse("New home".equals(team.getDescription()));
+        portal.finishChecks(plugin, now + 10);
+        assertEquals("New home", team.getDescription());
+        team.setOpen(false);
+        portal.apply(plugin, edit(ref, session, now, "open", "yes"), now + 2500);
+        portal.finishChecks(plugin, now + 2510);
+        assertTrue(team.getOpen());
+        team.setPermission(Role.NORMAL, PermissableAction.BUILD, Access.ALLOW);
+        portal.apply(plugin, edit(ref, session, now, "permission", "DENY"), now + 5000);
+        portal.finishChecks(plugin, now + 5010);
+        assertEquals(Access.DENY, team.getAccess(Role.NORMAL, PermissableAction.BUILD));
+        FactionPermissionAction record = (FactionPermissionAction) Records.getInstance()
+                .getRecords(team, FactionAction.PERMISSION).get(0);
+        assertEquals(playerId, record.getUUID());
+        portal.apply(plugin, edit(ref, session, now, "open", "no"), now + 7500);
+        portal.finishChecks(plugin, now + 16000);
+        assertTrue(team.getOpen());
+        portal.apply(plugin, edit(ref, session, now + 17000, "open", "no"), now + 17000);
+        leader.setRole(Role.NORMAL);
+        portal.finishChecks(plugin, now + 17010);
+        assertTrue(team.getOpen());
+        leader.setRole(Role.LEADER);
+        assertEquals(false, portal.view(ref, leader).get("control"));
+        assertEquals(false, portal.view(ref, leader).get("publicFaction"));
+    }
+
+    @Test
+    void offlineChangesAreLimitedToTheOriginalApprovalAndCurrentLink() {
+        PlayerMock alice = player("Alice", Permission.CREATE, Permission.API, Permission.LINK, Permission.DESCRIPTION);
+        alice.addAttachment(plugin, Permission.OPEN.node, false);
+        Faction team = create(alice, "Ember");
+        FPlayer leader = member(alice);
+        String ref = GatewaySnapshot.playerReference(team, leader.getId());
+        GatewayPortal portal = new GatewayPortal();
+        portal.retain(Set.of(ref), Set.of(leader.getId()), Map.of(ref, GatewayAuth.fingerprint("first")));
+        assertTrue(portal.toggle(ref, leader, "control"));
+        assertTrue(portal.toggle(ref, leader, "profile"));
+        assertTrue(alice.disconnect());
+        String session = (String) portal.view(ref, leader).get("session");
+        long now = System.currentTimeMillis();
+        team.setOpen(false);
+        portal.apply(plugin, edit(ref, session, now, "open", "yes"), now);
+        portal.finishChecks(plugin, now + 10);
+        assertFalse(team.getOpen());
+        portal.apply(plugin, edit(ref, session, now, "description", "Unconfirmed"), now + 2500);
+        portal.retain(Set.of(ref), Set.of(leader.getId()), Map.of(ref, GatewayAuth.fingerprint("second")));
+        portal.finishChecks(plugin, now + 2510);
+        assertFalse("Unconfirmed".equals(team.getDescription()));
+        assertEquals(false, portal.view(ref, leader).get("publicProfile"));
+        assertEquals(false, portal.view(ref, leader).get("control"));
+    }
+
+    @Test
+    void serverChatCrossesFactionsOnlyWithIndependentConsentAndPermission() {
+        ConfigurationTestFiles.set(plugin, "config.yml", "gateway.server-chat", true);
+        ConfigurationTestFiles.set(plugin, "config.yml", "gateway.web-chat", true);
+        AtlasConfig.getInstance().reload();
+        PlayerMock alice = player("Alice", Permission.CREATE, Permission.LINK, Permission.CHAT, Permission.WEBCHAT_SERVER);
+        PlayerMock bob = player("Bob", Permission.CREATE, Permission.LINK, Permission.CHAT);
+        Faction ember = create(alice, "Ember");
+        Faction tide = create(bob, "Tide");
+        String ref = GatewaySnapshot.playerReference(ember, member(alice).getId());
+        String other = GatewaySnapshot.playerReference(tide, member(bob).getId());
+        GatewayPortal portal = new GatewayPortal();
+        Map<String, String> links = Map.of(ref, GatewayAuth.fingerprint(ref), other, GatewayAuth.fingerprint(other));
+        portal.retain(links.keySet(), Set.of(member(alice).getId(), member(bob).getId()), links);
+        assertTrue(portal.toggle(ref, member(alice), "chat"));
+        assertFalse(portal.view(ref, member(alice)).containsKey("serverMessages"));
+        assertNull(portal.toggle(other, member(bob), "serverchat"));
+        assertTrue(portal.toggle(ref, member(alice), "serverchat"));
+        String session = portal.view(ref, member(alice)).get("session").toString();
+        long now = System.currentTimeMillis();
+        portal.apply(plugin, edit(ref, session, now, "serverchat", "Hello Tide"), now);
+        assertTrue(messages(bob).contains("[Web] Alice: Hello Tide"));
+        member(bob).ignore(member(alice).getId());
+        portal.apply(plugin, edit(ref, session, now, "serverchat", "Ignored"), now + 2500);
+        assertFalse(messages(bob).contains("Ignored"));
+        member(alice).ignore(member(bob).getId());
+        portal.recordServer(member(bob), "Ignored reply", false);
+        member(alice).unignore(member(bob).getId());
+        portal.recordServer(member(bob), "Hi Ember", false);
+        Map<String, Object> view = portal.view(ref, member(alice));
+        assertEquals(3, ((List<?>) view.get("serverMessages")).size());
+        assertTrue(((List<?>) view.get("messages")).isEmpty());
+        assertFalse(portal.view(other, member(bob)).containsKey("serverMessages"));
+        alice.addAttachment(plugin, Permission.WEBCHAT_SERVER.node, false);
+        assertFalse(portal.view(ref, member(alice)).containsKey("serverMessages"));
+        portal.apply(plugin, edit(ref, session, now, "serverchat", "Denied"), now + 5000);
+        assertEquals(false, ((Map<?, ?>) portal.view(ref, member(alice)).get("receipt")).get("ok"));
+        assertFalse(portal.toggle(ref, member(alice), "serverchat"));
+        assertEquals(true, portal.view(ref, member(alice)).get("chat"));
+    }
+
+    @Test
+    void installedLuckPermsWithNoWorkingAdapterCannotFallBackToSavedGrants() {
+        PlayerMock alice = player("Alice", Permission.CREATE, Permission.API, Permission.LINK, Permission.OPEN);
+        Faction team = create(alice, "Ember");
+        team.setOpen(false);
+        FPlayer leader = member(alice);
+        String ref = GatewaySnapshot.playerReference(team, leader.getId());
+        GatewayPortal portal = new GatewayPortal();
+        portal.retain(Set.of(ref), Set.of(leader.getId()), Map.of(ref, GatewayAuth.fingerprint(ref)));
+        assertTrue(portal.toggle(ref, leader, "control"));
+        assertTrue(alice.disconnect());
+        MockBukkit.createMockPlugin("LuckPerms");
+        String session = (String) portal.view(ref, leader).get("session");
+        long now = System.currentTimeMillis();
+        portal.apply(plugin, edit(ref, session, now, "open", "yes"), now);
+        portal.finishChecks(plugin, now + 10);
+        assertFalse(team.getOpen());
+        assertEquals(false, ((Map<?, ?>) portal.view(ref, leader).get("receipt")).get("ok"));
+    }
+
+    private Map<String, String> edit(String ref, String session, long now, String type, String value) {
+        boolean permission = type.equals("permission");
+        return Map.of("id", UUID.randomUUID().toString(), "ref", ref, "session", session, "type", type,
+                "value", value, "expires", Long.toString(now + 15000), "role", permission ? "NORMAL" : "",
+                "permission", permission ? "BUILD" : "");
+    }
+
+    @Test
+    void linkedOfflineChatUsesSignedSyncAndRequiresBothApprovals() throws Exception {
+        try (ServerSocket socket = new ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))) {
+            base = URI.create("http://127.0.0.1:" + socket.getLocalPort());
+        }
+        Files.writeString(directory.resolve("gateway.properties"), "port=" + base.getPort() + "\n");
+        String service = GatewayAuth.fingerprint(UUID.randomUUID().toString());
+        ProcessBuilder builder = new ProcessBuilder(new File(System.getProperty("java.home"), "bin/java").getPath(),
+                "-jar", System.getProperty("gateway.jar")).directory(directory.toFile());
+        builder.environment().put("ATLAS_PORTAL_KEY", service);
+        Process gateway = builder.start();
+        try {
+            start(gateway);
+            Files.copy(directory.resolve("gateway.key"), plugin.getDataFolder().toPath().resolve("gateway.key"));
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.enabled", true);
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.url", base.toString());
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.portal", true);
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.web-chat", true);
+            ConfigurationTestFiles.set(plugin, "config.yml", "gateway.server-chat", true);
+            AtlasConfig.getInstance().reload();
+            plugin.reconfigureTasks();
+            PlayerMock alice = player("Alice", Permission.CREATE);
+            Faction team = create(alice, "Ember");
+            PlayerMock bob = player("Bob", Permission.LINK, Permission.CHAT, Permission.WEBCHAT_SERVER);
+            member(bob).setFaction(team, false);
+            member(bob).setRole(Role.NORMAL);
+            await(() -> plugin.getGateway().connected());
+            dispatch(bob, "link");
+            Matcher code = Pattern.compile("[A-HJ-NP-Z2-9]{16}").matcher(messages(bob));
+            assertTrue(code.find());
+            HttpRequest link = HttpRequest.newBuilder(base.resolve("/v1/player/link"))
+                    .header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(Map.of("code", code.group())))).build();
+            JsonObject credentials = new JsonObject();
+            await(() -> {
+                HttpResponse<String> response = http.send(link, HttpResponse.BodyHandlers.ofString());
+                if (response.statusCode() != 201) return false;
+                credentials.add("token", gson.fromJson(response.body(), JsonObject.class).get("token"));
+                return true;
+            });
+            String bearer = "Bearer " + credentials.get("token").getAsString();
+            HttpRequest profile = HttpRequest.newBuilder(base.resolve("/v1/player")).header("Authorization", bearer)
+                    .header("X-Atlas-Portal", service).header("X-Atlas-Chat", "1").build();
+            await(() -> portalView(profile) != null);
+            assertFalse(portalView(profile).get("canChat").getAsBoolean());
+            dispatch(bob, "link profile");
+            dispatch(bob, "link serverchat");
+            assertTrue(messages(bob).contains("public server chat is now enabled"));
+            await(() -> portalView(profile).get("canServerChat").getAsBoolean());
+            assertFalse(portalView(profile).get("canChat").getAsBoolean());
+            member(alice).setChatMode(FactionChatMode.FACTION);
+            server.getPluginManager().callEvent(new AsyncPlayerChatEvent(false, alice, "Private",
+                    new HashSet<>(server.getOnlinePlayers())));
+            member(alice).setChatMode(FactionChatMode.PUBLIC);
+            AsyncPlayerChatEvent cancelled = new AsyncPlayerChatEvent(false, alice, "Cancelled",
+                    new HashSet<>(server.getOnlinePlayers()));
+            cancelled.setCancelled(true);
+            server.getPluginManager().callEvent(cancelled);
+            server.getPluginManager().callEvent(new AsyncPlayerChatEvent(false, alice, "Restricted",
+                    new HashSet<>(Set.of(alice))));
+            server.getPluginManager().callEvent(new AsyncPlayerChatEvent(false, alice, "Public",
+                    new HashSet<>(server.getOnlinePlayers())));
+            await(() -> portalView(profile).getAsJsonArray("serverMessages").size() > 0);
+            JsonArray history = portalView(profile).getAsJsonArray("serverMessages");
+            assertEquals(1, history.size());
+            assertEquals("Public", history.get(0).getAsJsonObject().get("text").getAsString());
+            dispatch(bob, "link chat");
+            await(() -> portalView(profile).get("canChat").getAsBoolean());
+            String session = portalView(profile).get("session").getAsString();
+            assertTrue(bob.disconnect());
+            HttpRequest.Builder action = HttpRequest.newBuilder(base.resolve("/v1/player/action"))
+                    .header("Authorization", bearer).header("Content-Type", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(Map.of(
+                            "type", "chat", "value", "Checking in", "session", session))));
+            assertEquals(403, http.send(action.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+            action.header("X-Atlas-Portal", service);
+            assertEquals(403, http.send(action.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+            action.header("X-Atlas-Chat", "1");
+            assertEquals(202, http.send(action.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+            await(() -> messages(alice).contains("Checking in"));
+            await(() -> portalView(profile).getAsJsonArray("messages").size() == 1);
+            assertTrue(portalView(profile).getAsJsonObject("receipt").get("ok").getAsBoolean());
+            member(alice).setChatMode(FactionChatMode.FACTION);
+            AsyncPlayerChatEvent reply = new AsyncPlayerChatEvent(false, alice, "Welcome back",
+                    new HashSet<>(server.getOnlinePlayers()));
+            server.getPluginManager().callEvent(reply);
+            assertTrue(reply.isCancelled());
+            await(() -> portalView(profile).getAsJsonArray("messages").size() == 2);
+            JsonObject latest = portalView(profile).getAsJsonArray("messages").get(1).getAsJsonObject();
+            assertFalse(latest.get("web").getAsBoolean());
+            assertEquals("Welcome back", latest.get("text").getAsString());
+
+            reloadPlayers(team);
+            await(() -> {
+                JsonObject restored = portalView(profile);
+                return restored != null && !session.equals(restored.get("session").getAsString());
+            });
+            JsonObject restored = portalView(profile);
+            assertTrue(restored.get("publicProfile").getAsBoolean());
+            assertTrue(restored.get("canChat").getAsBoolean());
+            assertTrue(restored.get("serverChat").getAsBoolean());
+            assertFalse(restored.get("canServerChat").getAsBoolean());
+            assertFalse(restored.has("serverMessages"));
+            assertEquals(0, restored.getAsJsonArray("messages").size());
+            assertFalse(restored.has("receipt"));
+            assertEquals(403, http.send(action.build(), HttpResponse.BodyHandlers.discarding()).statusCode());
+        } finally {
+            plugin.getGateway().close();
+            gateway.destroy();
+            if (!gateway.waitFor(5, TimeUnit.SECONDS)) gateway.destroyForcibly();
+        }
+    }
+
+    private void reloadPlayers(Faction team) {
+        plugin.getGateway().close();
+        FPlayers.getInstance().save(true);
+        FPlayers.getInstance().load();
+        team.refreshFPlayers();
+        plugin.getGateway().configure();
+    }
+
+    private JsonObject portalView(HttpRequest profile) throws Exception {
+        HttpResponse<String> response = http.send(profile, HttpResponse.BodyHandlers.ofString());
+        assertEquals(200, response.statusCode());
+        return gson.fromJson(response.body(), JsonObject.class).getAsJsonObject("portal");
     }
 
     @Test
@@ -575,6 +867,47 @@ class GatewayBridgeTest extends GameplayTest {
         } finally {
             gateway.destroyForcibly();
             gateway.waitFor(10, TimeUnit.SECONDS);
+        }
+    }
+
+    @Test
+    void dutyNotificationsOnlyExposeBatchCountsForAcceptedChanges() throws Exception {
+        PlayerMock leader = player("Alice", Permission.CREATE, Permission.TASKS, Permission.TASKS_MANAGE);
+        Faction team = create(leader, "Ember");
+        PlayerMock builder = player("Bob", Permission.TASKS, Permission.ATTENDANCE);
+        member(builder).setFaction(team, false);
+        String ref = GatewaySnapshot.reference(team);
+        List<String> events = new CopyOnWriteArrayList<>();
+        HttpServer receiver = receiver();
+        receiver.createContext("/internal/v1/sync", exchange -> {
+            readBatch(exchange).getAsJsonArray("events").forEach(event -> {
+                JsonObject row = event.getAsJsonObject();
+                events.add(row.get("type").getAsString() + "/" + row.get("player").getAsString()
+                        + "/" + row.get("detail").getAsString());
+            });
+            reply(exchange, List.of(ref));
+        });
+        receiver.start();
+        try {
+            ConfigurationTestFiles.set(plugin, "factions.yml", "duties.gateway", true);
+            configure(receiver);
+            await(() -> plugin.getGateway().connected());
+            dispatch(leader, "tasks assign Bob 10 normal Private job");
+            dispatch(builder, "tasks submit 1");
+            dispatch(leader, "tasks return 1");
+            dispatch(builder, "tasks submit 1");
+            dispatch(leader, "tasks approve 1");
+            dispatch(leader, "tasks approve 1");
+            dispatch(leader, "tasks event Bob 0 1 Private location");
+            dispatch(builder, "attendance checkin 2");
+            dispatch(leader, "tasks assign all 5 high Refill");
+            dispatch(leader, "tasks cancel 3");
+            await(() -> events.size() >= 9);
+            assertEquals(List.of("TASK_ASSIGNED//1", "TASK_SUBMITTED//1", "TASK_RETURNED//1",
+                    "TASK_SUBMITTED//1", "TASK_COMPLETED//1", "TASK_ASSIGNED//1", "EVENT_CHECKED_IN//1",
+                    "TASK_ASSIGNED//2", "TASK_CANCELLED//1"), events);
+        } finally {
+            receiver.stop(0);
         }
     }
 

@@ -3,6 +3,7 @@ package com.massivecraft.factions.modules.missions;
 import org.bukkit.entity.EntityType;
 import org.bukkit.inventory.ItemStack;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class Mission {
@@ -37,6 +38,15 @@ public class Mission {
         this.entityType = entityType;
         this.commands = commands;
         this.id = id;
+    }
+
+    public Mission copy() {
+        Mission copy = new Mission(type, requiredAmount, commands == null ? null : new ArrayList<>(commands), id);
+        copy.currentStatus = currentStatus;
+        copy.points = points;
+        copy.itemStack = itemStack == null ? null : itemStack.clone();
+        copy.entityType = entityType;
+        return copy;
     }
 
     public void increment(int amount) {

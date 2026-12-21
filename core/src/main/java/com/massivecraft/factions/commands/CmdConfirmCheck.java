@@ -11,12 +11,17 @@ import com.massivecraft.factions.message.TL;
 import com.massivecraft.factions.modules.activity.MemberActivity;
 import com.massivecraft.factions.modules.checks.CheckType;
 import com.massivecraft.factions.modules.checks.DefenseChecks;
+import com.massivecraft.factions.modules.duties.Duties;
+import com.massivecraft.factions.modules.duties.Duty;
 import com.massivecraft.factions.modules.progression.ProgressSource;
 import com.massivecraft.factions.modules.progression.Progression;
 import com.massivecraft.factions.persist.MemoryFaction;
 import com.massivecraft.factions.structure.Permission;
 import com.massivecraft.factions.structure.Role;
 import com.massivecraft.factions.util.Times;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 public final class CmdConfirmCheck extends FCommand {
 
@@ -56,21 +61,34 @@ public final class CmdConfirmCheck extends FCommand {
             return;
         }
         long cooldown;
-        synchronized (checks) {
-            if (context.fPlayer.getFaction() != context.faction) return;
-            long now = GameTime.millis();
-            String id = context.fPlayer.getId();
-            cooldown = checks.confirm(type, id, rules.getCooldown(), settings.getHistoryLimit(), now);
+        Runnable dutyNotice = null;
+        Runnable progressionNotice = null;
+        // Match the JSON snapshot's faction-then-checks lock order. Publish only after the whole check is committed.
+        synchronized (context.faction) {
+            long now;
+            synchronized (checks) {
+                if (context.fPlayer.getFaction() != context.faction) return;
+                now = GameTime.millis();
+                String id = context.fPlayer.getId();
+                cooldown = checks.confirm(type, id, rules.getCooldown(), settings.getHistoryLimit(), now);
+                if (cooldown == 0) {
+                    MemberActivity.record(context.faction, id, context.fPlayer.isAlt(), type.getMetric(), 1, now);
+                }
+            }
             if (cooldown == 0) {
-                MemberActivity.record(context.faction, id, context.fPlayer.isAlt(), type.getMetric(), 1, now);
+                Map<ProgressSource, Integer> credits = new EnumMap<>(ProgressSource.class);
+                dutyNotice = Duties.credit(context.faction, context.fPlayer,
+                        type == CheckType.WALLS ? Duty.Kind.WALLS : Duty.Kind.BUFFERS, 1, now, credits);
+                ProgressSource source = type == CheckType.WALLS ? ProgressSource.WALL_CHECKS : ProgressSource.BUFFER_CHECKS;
+                progressionNotice = Progression.creditAction(context.faction, context.fPlayer, source, null, credits, now);
             }
         }
         if (cooldown == 0) {
+            if (dutyNotice != null) dutyNotice.run();
             GatewayEvent event = type == CheckType.WALLS ? GatewayEvent.WALLS_CHECKED : GatewayEvent.BUFFERS_CHECKED;
             GatewayBridge.publish(context.faction, event, context.player.getName(),
                     "Next check in " + rules.getInterval() / 60000 + " min");
-            Progression.record(context.faction, context.fPlayer,
-                    type == CheckType.WALLS ? ProgressSource.WALL_CHECKS : ProgressSource.BUFFER_CHECKS, 1);
+            if (progressionNotice != null) progressionNotice.run();
         }
         TL result = cooldown == 0 ? TL.COMMAND_CHECK_ACCEPTED : TL.COMMAND_CHECK_COOLDOWN;
         long duration = cooldown == 0 ? rules.getInterval() : ((cooldown + 999) / 1000) * 1000;
